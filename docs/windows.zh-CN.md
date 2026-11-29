@@ -35,7 +35,7 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 ## 更多驱动
 
 - GPU 和显示：[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52)（旋转、亮度、HDMI 热插拔和音频），
-  在 [woa-rk3576 0.5.0](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.5.0) 的驱动包里。没有它时，桌面由 CPU 画到固件的帧缓冲里，只有一个固定分辨率。
+  在 [woa-rk3576 0.6.0](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.6.0) 的驱动包里。没有它时，桌面由 CPU 画到固件的帧缓冲里，只有一个固定分辨率。
 - NPU：[woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu)，需要在设置里打开 "NPU (experimental)"。也在驱动包里。
 - ROCK 4D 的 Wi-Fi 和蓝牙（USB 的 AIC8800D80）：还没有驱动。
 

@@ -3,7 +3,7 @@
 [English](choose-system.md) | 简体中文
 
 适用于装了两个系统的板子：Windows 和 Armbian（比如用 Maskrom Studio 一起装的），或者两个 Windows
-（eMMC 上的 Windows 10 和 NVMe 上的 Windows 11）。
+（eMMC 上的 Windows 10 和 NVMe 上的 Windows 11）。需要 [0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) 或更新的固件。
 
 ## 开机时
 

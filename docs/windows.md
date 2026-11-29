@@ -40,7 +40,7 @@ boot with bugcheck 0x5C ([firmware menus](firmware-menus.md#options-for-operatin
 ## More drivers
 
 - GPU and display: [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52)
-  (rotation, brightness, HDMI hot-plug and audio), in the [woa-rk3576 0.5.0](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.5.0)
+  (rotation, brightness, HDMI hot-plug and audio), in the [woa-rk3576 0.6.0](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.6.0)
   driver package. Without it the CPU draws the desktop into the firmware's
   framebuffer at one fixed mode.
 - NPU: [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu), with

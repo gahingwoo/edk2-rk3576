@@ -40,7 +40,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 
 ## 上手
 
-1. 下载映像：[最新正式版](https://github.com/gahingwoo/edk2-rk3576/releases/latest)（0.5.0），
+1. 下载映像：[最新正式版](https://github.com/gahingwoo/edk2-rk3576/releases/latest)（0.6.0），
    或 `main` 的 [`ci` 构建](docs/flash.zh-CN.md#滚动的-ci-构建)。
 2. 写入（见[刷写固件](docs/flash.zh-CN.md)）：用 [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)、
    [flash.gahingwoo.com](https://flash.gahingwoo.com/)（Chrome 或 Edge）或 `rkdeveloptool`。
