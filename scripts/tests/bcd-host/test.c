@@ -21,7 +21,8 @@
  * And the default boot entry: device paths matched by partition and file
  * (full and short form, case, Boot#### renumbering does not matter, other
  * partitions and files do not match, malformed paths match nothing), and
- * which ESP the setting picks.
+ * which ESP the setting picks.  The system picker: when it is shown and
+ * what each key does.
  *
  * Arguments are real BCD files: what is read from each is printed.
  */
@@ -400,6 +401,36 @@ static void default_tests(void)
         CHECK(WbpPickDefault(WBP_DEFAULT_USB, 0, kind, seen, 2) == WBP_PICK_NONE, "no USB Windows");
         CHECK(WbpPickDefault(WBP_DEFAULT_OFF, 1, kind, seen, 2) == WBP_PICK_NONE, "off");
         CHECK(WbpPickDefault(0, 0, kind, seen, 0) == WBP_PICK_NONE, "no Windows at all");
+        CHECK(WbpPickDefault(WBP_DEFAULT_ARMBIAN, 0, kind, seen, 2) == 1, "Armbian: the Windows behind it as remembered");
+        CHECK(WbpPickDefault(WBP_DEFAULT_ARMBIAN, 1, kind, seen, 2) == WBP_PICK_TARGET, "Armbian: a remembered target behind it");
+    }
+
+    /* the system picker */
+    {
+        wbp_u32 n = 99;
+        CHECK(WbpPickerShown(3, 2, 0, 0, 0), "two systems, 3 s: shown");
+        CHECK(!WbpPickerShown(0, 2, 0, 0, 0), "timeout 0: never");
+        CHECK(!WbpPickerShown(3, 1, 0, 0, 0), "one system: not shown");
+        CHECK(!WbpPickerShown(3, 0, 0, 0, 0), "no system: not shown");
+        CHECK(!WbpPickerShown(3, 2, 1, 0, 0), "BootNext goes first");
+        CHECK(!WbpPickerShown(3, 2, 0, 1, 0), "OsIndications asks for setup");
+        CHECK(!WbpPickerShown(3, 2, 0, 0, 1), "a hotkey typed before");
+        CHECK(WbpPickerKey(WBP_SCAN_UP, 0, 2, &n) == WBP_KEY_UP, "Up");
+        CHECK(WbpPickerKey(WBP_SCAN_LEFT, 0, 2, &n) == WBP_KEY_UP, "Left");
+        CHECK(WbpPickerKey(WBP_SCAN_DOWN, 0, 2, &n) == WBP_KEY_DOWN, "Down");
+        CHECK(WbpPickerKey(WBP_SCAN_RIGHT, 0, 2, &n) == WBP_KEY_DOWN, "Right");
+        CHECK(WbpPickerKey(0, 0x0D, 2, &n) == WBP_KEY_START, "Enter");
+        CHECK(WbpPickerKey(0, 0x0A, 2, &n) == WBP_KEY_START, "LF (serial)");
+        CHECK(WbpPickerKey(WBP_SCAN_ESC, 0, 2, &n) == WBP_KEY_LEAVE, "Esc");
+        CHECK(WbpPickerKey(WBP_SCAN_F2, 0, 2, &n) == WBP_KEY_LEAVE, "F2");
+        CHECK(WbpPickerKey(WBP_SCAN_F1, 0, 2, &n) == WBP_KEY_LEAVE, "F1");
+        CHECK(WbpPickerKey(WBP_SCAN_F4, 0, 2, &n) == WBP_KEY_LEAVE, "F4");
+        CHECK(WbpPickerKey(WBP_SCAN_F9, 0, 2, &n) == WBP_KEY_LEAVE, "F9");
+        CHECK(WbpPickerKey(0, '2', 2, &n) == WBP_KEY_PICK && n == 1, "2 starts the second");
+        CHECK(WbpPickerKey(0, '3', 2, &n) == WBP_KEY_NONE, "3 with two systems: nothing");
+        CHECK(WbpPickerKey(0, '0', 2, &n) == WBP_KEY_NONE, "0: nothing");
+        CHECK(WbpPickerKey(0, 'x', 2, &n) == WBP_KEY_NONE, "a letter: nothing");
+        CHECK(WbpPickerKey(0, '1', 0, &n) == WBP_KEY_NONE, "no systems: no number");
     }
     {
         WBP_PARTITION l[3], p;

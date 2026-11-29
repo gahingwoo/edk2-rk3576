@@ -13,6 +13,10 @@
          or while there is none, the Windows found first (the first entry
          of WindowsBootPartitions that is present)
     1-4  the Windows on eMMC, NVMe, SD, USB (the first of that kind)
+    5    "Armbian (U-Boot)" while it is listed: PlatformBm.c makes that
+         option active and puts it first, so the boot order starts it;
+         the Windows behind it, and the default while it is not listed,
+         are picked as for 0
     255  off: BootOrder is left alone
 
   A boot target is a device path; an entry matches it by partition and file
@@ -32,7 +36,7 @@
   at a reset before the OS has started, BootOrder was changed in setup
   (Boot Maintenance Manager) or the UEFI Shell in this boot, never by an
   OS, whose changes come after ExitBootServices.  That entry becomes
-  DefaultBootTarget, and a disk-kind setting (1-4) goes back to 0.
+  DefaultBootTarget, and any other setting (1-5) goes back to 0.
 
   Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
 
@@ -76,6 +80,8 @@ DefaultModeName (
       return "Windows on SD card";
     case WBP_DEFAULT_USB:
       return "Windows on USB";
+    case WBP_DEFAULT_ARMBIAN:
+      return FromTarget ? "remembered entry (behind Armbian)" : "first Windows found (behind Armbian)";
     default:
       return "?";
   }
@@ -93,7 +99,7 @@ DefaultMode (
   UINT8  Mode;
 
   Mode = PcdGet8 (PcdDefaultBootOs);
-  if ((Mode > WBP_DEFAULT_USB) && (Mode != WBP_DEFAULT_OFF)) {
+  if ((Mode > WBP_DEFAULT_ARMBIAN) && (Mode != WBP_DEFAULT_OFF)) {
     Mode = WBP_DEFAULT_REMEMBERED;
   }
 
@@ -192,7 +198,7 @@ PlatformApplyDefaultBootEntry (
     return;
   }
 
-  Stored   = (Mode == WBP_DEFAULT_REMEMBERED) ? DefaultReadTarget () : NULL;
+  Stored   = ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) ? DefaultReadTarget () : NULL;
   EspCount = PlatformWindowsFound (Kind, Seen, DEFAULT_MAX_ESPS);
   Pick     = WbpPickDefault (Mode, Stored != NULL, Kind, Seen, (wbp_u32)EspCount);
   if (Pick == WBP_PICK_TARGET) {
@@ -428,4 +434,37 @@ PlatformWatchDefaultBootEntry (
   if (!EFI_ERROR (Status)) {
     ResetNotify->RegisterResetNotify (ResetNotify, DefaultOnReset);
   }
+}
+
+BOOLEAN
+PlatformDefaultIsArmbian (
+  VOID
+  )
+{
+  return DefaultMode () == WBP_DEFAULT_ARMBIAN;
+}
+
+BOOLEAN
+PlatformIsWindowsOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  UINT8                     Kind[DEFAULT_MAX_ESPS];
+  UINT32                    Seen[DEFAULT_MAX_ESPS];
+  UINTN                     EspCount;
+  UINTN                     Index;
+  EFI_DEVICE_PATH_PROTOCOL  *Target;
+  BOOLEAN                   Match;
+
+  Match    = FALSE;
+  EspCount = PlatformWindowsFound (Kind, Seen, DEFAULT_MAX_ESPS);
+  for (Index = 0; (Index < EspCount) && !Match; Index++) {
+    Target = PlatformWindowsTarget (Index);
+    if (Target != NULL) {
+      Match = DefaultSameTarget (Target, Option->FilePath);
+      FreePool (Target);
+    }
+  }
+
+  return Match;
 }

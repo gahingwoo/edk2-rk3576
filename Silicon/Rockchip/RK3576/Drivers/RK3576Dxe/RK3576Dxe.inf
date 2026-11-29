@@ -139,6 +139,7 @@
   gRK3588TokenSpaceGuid.PcdScreenshotTargetDefault
   gRockchipTokenSpaceGuid.PcdNetworkTimeSyncDefault
   gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault
 
 [Pcd]
   # Dynamic display PCDs: variable write service must be available (see [Depex]).
@@ -154,6 +155,7 @@
   gRK3588TokenSpaceGuid.PcdScreenshotTarget
   gRockchipTokenSpaceGuid.PcdNetworkTimeSync
   gRockchipTokenSpaceGuid.PcdDefaultBootOs
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeout
   # ComboPHY dynamic PCDs
   gRK3576TokenSpaceGuid.PcdComboPhy0Mode
   gRK3576TokenSpaceGuid.PcdComboPhy1Mode

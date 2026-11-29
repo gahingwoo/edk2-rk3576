@@ -28,6 +28,7 @@
 [Sources]
   CpuMaxFreqAsk.c
   DefaultBoot.c
+  OsPicker.c
   PlatformBm.c
   PlatformBm.h
   PlatformBmStrings.uni
@@ -68,6 +69,7 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
   gEfiMdePkgTokenSpaceGuid.PcdDefaultTerminalType
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault
 
 [Pcd]
@@ -78,6 +80,7 @@
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultStopBits
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
   gRockchipTokenSpaceGuid.PcdDefaultBootOs
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeout
 
 [Guids]
   gEfiGlobalVariableGuid

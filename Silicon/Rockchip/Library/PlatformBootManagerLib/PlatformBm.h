@@ -17,6 +17,7 @@
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/UefiBootManagerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
@@ -114,6 +115,42 @@ PlatformApplyDefaultBootEntry (
 **/
 VOID
 PlatformWatchDefaultBootEntry (
+  VOID
+  );
+
+/**
+  TRUE when "Default Boot Entry" is Armbian (U-Boot) (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformDefaultIsArmbian (
+  VOID
+  );
+
+/**
+  TRUE when Option boots one of the Windows installations
+  PlatformSyncWindowsBootOptions found this boot (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformIsWindowsOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  TRUE when Option is "Armbian (U-Boot)" (PlatformBm.c).
+**/
+BOOLEAN
+PlatformIsArmbianOnceOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  With two or more systems to start, list them on the screen for the
+  OsPickerTimeout seconds and start the one chosen, or the default
+  (OsPicker.c).  Last in AfterConsole.  Returns when nothing was started,
+  or what was started came back.
+**/
+VOID
+PlatformPickOs (
   VOID
   );
 

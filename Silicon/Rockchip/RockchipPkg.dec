@@ -214,6 +214,13 @@
   gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault|0|UINT8|0x05000012
 
   #
+  # Setup "OS Selection Timeout" default (PlatformBootManagerLib, OsPicker.c):
+  # seconds the system picker waits when there are two systems or more to
+  # start, 0 never shows it.
+  #
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|3|UINT8|0x05000014
+
+  #
   # Shared display PCDs: build-time defaults.
   # Moved here verbatim from RK3588.dec (token numbers unchanged) so the
   # SoC-independent display stack no longer has to pull in another SoC's
@@ -296,3 +303,5 @@
   gRockchipTokenSpaceGuid.PcdNetworkTimeSync|1|UINT8|0x05000011
   # Setup "Default Boot Entry": the variable DefaultBootOs (RK3576Dxe formset)
   gRockchipTokenSpaceGuid.PcdDefaultBootOs|0|UINT8|0x05000013
+  # Setup "OS Selection Timeout": the variable OsPickerTimeout (RK3576Dxe formset)
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeout|3|UINT8|0x05000015

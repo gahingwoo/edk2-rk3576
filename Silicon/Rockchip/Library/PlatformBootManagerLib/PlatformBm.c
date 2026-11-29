@@ -1048,6 +1048,14 @@ PlatformKeepOptionOffFront (
   FreePool (BootOrder);
 }
 
+BOOLEAN
+PlatformIsArmbianOnceOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  return IsFvFileOption (Option, &gRockchipArmbianOnceFileGuid);
+}
+
 /**
   "Armbian (U-Boot)" is listed only while it has something to boot: a U-Boot
   FIT on the SD card (or on the eMMC when this firmware runs from the card,
@@ -1057,9 +1065,12 @@ PlatformKeepOptionOffFront (
   option on the next boot.  With no card the SD disk has no media and the
   check costs a sector read or two on the eMMC.
 
-  The option is never active, so the boot order never picks it, and it is
-  added at the end of BootOrder and kept off its front.  The variables are
-  only written when something changes.
+  Normally the option is not active, so the boot order never picks it, and
+  it is added at the end of BootOrder and kept off its front.  When "Default
+  Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
+  first instead, so the boot order starts it after the countdown, while
+  BootNext and the boot menu still go first.  The variables are only written
+  when something changes.
 **/
 STATIC
 VOID
@@ -1072,14 +1083,33 @@ PlatformSyncArmbianOnceOption (
   EFI_BOOT_MANAGER_LOAD_OPTION  *BootOptions;
   UINTN                         BootOptionCount;
   UINTN                         Index;
-  BOOLEAN                       Listed = FALSE;
+  BOOLEAN                       Listed;
+  BOOLEAN                       Default;
+  BOOLEAN                       Active;
+  EFI_STATUS                    WriteStatus;
 
   if (!PlatformFvHasFile (&gRockchipArmbianOnceFileGuid)) {
     return;
   }
 
   ArmbianOnceConnectSd ();
-  Status = ArmbianOnceProbe (&Where);
+  Status  = ArmbianOnceProbe (&Where);
+  Default = PlatformDefaultIsArmbian ();
+
+  Listed      = FALSE;
+  BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
+  for (Index = 0; Index < BootOptionCount; Index++) {
+    if (IsFvFileOption (&BootOptions[Index], &gRockchipArmbianOnceFileGuid)) {
+      Listed = TRUE;
+      break;
+    }
+  }
+
+  EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
+
+  if (!EFI_ERROR (Status) && !Listed) {
+    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, L"Armbian (U-Boot)", 0, NULL);
+  }
 
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
   for (Index = 0; Index < BootOptionCount; Index++) {
@@ -1093,26 +1123,41 @@ PlatformSyncArmbianOnceOption (
       //
       EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
       DEBUG ((DEBUG_INFO, "%a: Boot%04x removed: %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Status));
+      continue;
+    }
+
+    Active = (BOOLEAN)((BootOptions[Index].Attributes & LOAD_OPTION_ACTIVE) != 0);
+    if (Active != Default) {
+      BootOptions[Index].Attributes ^= LOAD_OPTION_ACTIVE;
+      WriteStatus                    = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: Boot%04x made %a: %r\n",
+        __func__,
+        (UINT32)BootOptions[Index].OptionNumber,
+        Default ? "active (the default)" : "inactive",
+        WriteStatus
+        ));
+    }
+
+    if (Default) {
+      PlatformMoveBootOptionToFront (BootOptions[Index].OptionNumber);
     } else {
-      Listed = TRUE;
       PlatformKeepOptionOffFront (BootOptions[Index].OptionNumber);
     }
   }
 
   EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
 
-  if (!EFI_ERROR (Status) && !Listed) {
-    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, L"Armbian (U-Boot)", 0, NULL);
-  }
-
   DEBUG ((
     DEBUG_INFO,
-    "%a: %a (%r)%s%s\n",
+    "%a: %a (%r)%s%s%a\n",
     __func__,
     EFI_ERROR (Status) ? "not listed" : "listed",
     Status,
     (Where != NULL) ? L", U-Boot on " : L"",
-    (Where != NULL) ? Where : L""
+    (Where != NULL) ? Where : L"",
+    (!EFI_ERROR (Status) && Default) ? ", the default" : ""
     ));
 }
 
@@ -1609,7 +1654,8 @@ PlatformBootManagerAfterConsole (
   //
   // Disks are connected and the boot manager has not read the options yet.
   // Windows first, then the default entry to the front of BootOrder
-  // (DefaultBoot.c); Armbian once is kept off the front behind it.
+  // (DefaultBoot.c); Armbian once is kept off the front behind it, or put
+  // in front of it when it is the default.
   //
   PlatformSyncWindowsBootOptions ();
   PlatformApplyDefaultBootEntry ();
@@ -1709,6 +1755,12 @@ PlatformBootManagerAfterConsole (
   // setup or the Shell, which then sets the default (DefaultBoot.c).
   //
   PlatformWatchDefaultBootEntry ();
+
+  //
+  // With two systems or more, the picker (OsPicker.c) takes the place of
+  // the countdown: it starts the choice, or the default, from here.
+  //
+  PlatformPickOs ();
 }
 
 /**

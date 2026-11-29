@@ -394,6 +394,7 @@ WbpDpSameTarget (const wbp_u8 *A, wbp_u32 Asize, const wbp_u8 *B, wbp_u32 Bsize)
 #define WBP_DEFAULT_NVME        2u
 #define WBP_DEFAULT_SD          3u
 #define WBP_DEFAULT_USB         4u
+#define WBP_DEFAULT_ARMBIAN     5u    /* "Armbian (U-Boot)" when it is listed, else as 0 */
 #define WBP_DEFAULT_OFF         255u  /* leave BootOrder as it is */
 
 /*
@@ -408,7 +409,9 @@ WbpDpSameTarget (const wbp_u8 *A, wbp_u32 Asize, const wbp_u8 *B, wbp_u32 Bsize)
  *                  WBP_NOT_SEEN
  *
  * Returns the ESP index, WBP_PICK_TARGET, or WBP_PICK_NONE (off, or no
- * ESP of the kind asked for).
+ * ESP of the kind asked for).  WBP_DEFAULT_ARMBIAN picks the Windows as 0
+ * does: it is the one behind Armbian, and the default when Armbian is not
+ * there.
  */
 #define WBP_NOT_SEEN     0xFFFFFFFFu
 #define WBP_PICK_TARGET  0xFFFFFFFEu
@@ -426,7 +429,7 @@ WbpPickDefault (
   wbp_u32  Index;
   wbp_u32  Best;
 
-  if (Mode == WBP_DEFAULT_REMEMBERED) {
+  if ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) {
     if (HasTarget) {
       return WBP_PICK_TARGET;
     }
@@ -454,6 +457,85 @@ WbpPickDefault (
   }
 
   return WBP_PICK_NONE;
+}
+
+/* ---- the boot-time system picker (OsPicker.c) ---- */
+
+#define WBP_PICKER_TIMEOUT_MAX  30u   /* seconds; OsPickerTimeout above it reads as the default */
+
+/*
+ * Whether the picker is shown this boot.
+ *
+ *   Timeout      OsPickerTimeout, seconds (0: never)
+ *   Systems      how many systems it would list (Windows entries, Armbian)
+ *   HasBootNext  BootNext is set: that boot goes first, unasked
+ *   ToFirmwareUi OsIndications asks for setup
+ *   HotkeyTyped  a setup or boot hotkey was typed before the picker
+ */
+WBP_INLINE int
+WbpPickerShown (
+  wbp_u32  Timeout,
+  wbp_u32  Systems,
+  int      HasBootNext,
+  int      ToFirmwareUi,
+  int      HotkeyTyped
+  )
+{
+  return (Timeout != 0) && (Systems >= 2) && !HasBootNext && !ToFirmwareUi && !HotkeyTyped;
+}
+
+/*
+ * What a key does in the picker.
+ */
+#define WBP_KEY_NONE   0u   /* nothing (the countdown still stops) */
+#define WBP_KEY_UP     1u
+#define WBP_KEY_DOWN   2u
+#define WBP_KEY_START  3u   /* start the highlighted system */
+#define WBP_KEY_PICK   4u   /* start system number *Number (0-based) */
+#define WBP_KEY_LEAVE  5u   /* leave the picker to the boot manager (Esc, F1, F2, F4, F9) */
+
+#define WBP_SCAN_UP     0x01u
+#define WBP_SCAN_DOWN   0x02u
+#define WBP_SCAN_RIGHT  0x03u
+#define WBP_SCAN_LEFT   0x04u
+#define WBP_SCAN_F1     0x0Bu
+#define WBP_SCAN_F2     0x0Cu
+#define WBP_SCAN_F4     0x0Eu
+#define WBP_SCAN_F9     0x13u
+#define WBP_SCAN_ESC    0x17u
+
+WBP_INLINE wbp_u32
+WbpPickerKey (
+  wbp_u32  ScanCode,
+  wbp_u32  UnicodeChar,
+  wbp_u32  Systems,
+  wbp_u32  *Number
+  )
+{
+  if ((ScanCode == WBP_SCAN_UP) || (ScanCode == WBP_SCAN_LEFT)) {
+    return WBP_KEY_UP;
+  }
+
+  if ((ScanCode == WBP_SCAN_DOWN) || (ScanCode == WBP_SCAN_RIGHT)) {
+    return WBP_KEY_DOWN;
+  }
+
+  if (  (ScanCode == WBP_SCAN_ESC) || (ScanCode == WBP_SCAN_F1) || (ScanCode == WBP_SCAN_F2)
+     || (ScanCode == WBP_SCAN_F4) || (ScanCode == WBP_SCAN_F9))
+  {
+    return WBP_KEY_LEAVE;
+  }
+
+  if ((UnicodeChar == 0x0Du) || (UnicodeChar == 0x0Au)) {
+    return WBP_KEY_START;
+  }
+
+  if ((UnicodeChar >= '1') && (UnicodeChar <= '9') && (UnicodeChar - '1' < Systems)) {
+    *Number = UnicodeChar - '1';
+    return WBP_KEY_PICK;
+  }
+
+  return WBP_KEY_NONE;
 }
 
 /*
