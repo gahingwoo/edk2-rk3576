@@ -27,9 +27,13 @@
 
 [Sources]
   CpuMaxFreqAsk.c
+  DefaultBoot.c
   PlatformBm.c
   PlatformBm.h
   PlatformBmStrings.uni
+  WindowsBcd.h
+  WindowsBootPlan.h
+  WindowsBoot.c
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
@@ -73,6 +77,7 @@
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultParity
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultStopBits
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
+  gRockchipTokenSpaceGuid.PcdDefaultBootOs
 
 [Guids]
   gEfiGlobalVariableGuid
@@ -86,6 +91,7 @@
   gEfiFileSystemInfoGuid
   gEfiFileSystemVolumeLabelInfoIdGuid
   gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
   gEfiTtyTermGuid
   gUefiShellFileGuid
   gRockchipEventPlatformBmAfterConsoleGuid
@@ -98,10 +104,12 @@
 [Protocols]
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
+  gEdkiiPlatformSpecificResetFilterProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiGraphicsOutputProtocolGuid
   gEfiFirmwareVolume2ProtocolGuid
   gEfiLoadedImageProtocolGuid
+  gEfiPartitionInfoProtocolGuid
   gEfiPciRootBridgeIoProtocolGuid
   gEfiSimpleFileSystemProtocolGuid
   gEfiAbsolutePointerProtocolGuid
