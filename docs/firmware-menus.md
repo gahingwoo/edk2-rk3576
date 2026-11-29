@@ -87,9 +87,14 @@ help the last one used would always boot next. "Default Boot Entry"
   Manager > Boot Options > Change Boot Order (or with `bcfg` in the UEFI
   Shell). Until you do, the first Windows the firmware found.
 - Windows on eMMC / NVMe / SD card / USB: that disk's Windows.
+- Armbian (U-Boot): Armbian, while the entry is listed; otherwise as
+  Remembered.
 - Off: the boot order is left as the OS set it.
 
-The boot menu and an OS's "restart into" (BootNext) still boot once. The
+With two or more systems the firmware lists them at boot for "OS
+Selection Timeout" seconds (default 3, 0 = no list): see
+[choosing the system at boot](choose-system.md). The boot menu and an OS's
+"restart into" (BootNext) still boot once. The
 serial log lines `PlatformApplyDefaultBootEntry:` and
 `PlatformWatchDefaultBootEntry:` show the choice.
 

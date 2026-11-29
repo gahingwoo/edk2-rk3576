@@ -67,8 +67,10 @@ Google 地址。它在后台运行，不会拖慢启动；拿到地址后 10 秒
 - Remembered（默认）：你在 Boot Maintenance Manager > Boot Options > Change Boot Order
   （或 UEFI Shell 的 `bcfg`）里移到最上面的启动项。还没这样做时，是固件最先找到的 Windows。
 - Windows on eMMC / NVMe / SD card / USB：那块盘上的 Windows。
+- Armbian (U-Boot)：列出这个启动项时启动 Armbian，否则同 Remembered。
 - Off：启动顺序保持操作系统设的样子。
 
+有两个或更多系统时，开机时固件会把它们列出 "OS Selection Timeout" 秒（默认 3，0 为不显示）：见[开机时选择系统](choose-system.zh-CN.md)。
 启动菜单和操作系统的"重启到"（BootNext）仍然可以启动一次。串口日志里
 `PlatformApplyDefaultBootEntry:` 和 `PlatformWatchDefaultBootEntry:` 开头的行说明选了哪个。
 
