@@ -29,8 +29,9 @@ again. With one system there is no list.
 
 1. Press Esc or F2 during the boot (two fingers on a touchscreen).
 2. Open **RK3576 Platform Configuration**, **Boot**.
-3. **Default Boot Entry**: Remembered (the first Windows found, or the
-   entry you moved to the top of the boot order), a Windows by disk
+3. **Default Boot Entry**: Remembered (the entry you moved to the top of
+   the boot order; until then the Windows that was first in the boot order
+   when this firmware first started), a Windows by disk
    (eMMC, NVMe, SD card, USB), or **Armbian (U-Boot)**.
 4. **OS Selection Timeout**: seconds the list stays up, 0 to 30. 0 turns
    the list off; the default then starts after the usual countdown.

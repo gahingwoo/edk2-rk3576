@@ -9,9 +9,13 @@
   The setting DefaultBootOs (RK3576 Platform Configuration > Boot, read
   through PcdDefaultBootOs) says which entry:
 
-    0    remembered: the boot target in the variable DefaultBootTarget,
-         or while there is none, the Windows found first (the first entry
-         of WindowsBootPartitions that is present)
+    0    remembered: the boot target in the variable DefaultBootTarget.
+         While there is none (a new variable store, or the first boot
+         after an update from a firmware without it), the Windows entry
+         that is first in BootOrder is taken as the target and stored, so
+         the default a board had before stays; with no Windows entry in
+         BootOrder, the Windows found first (the first entry of
+         WindowsBootPartitions that is present)
     1-4  the Windows on eMMC, NVMe, SD, USB (the first of that kind)
     5    "Armbian (U-Boot)" while it is listed: PlatformBm.c makes that
          option active and puts it first, so the boot order starts it;
@@ -149,6 +153,82 @@ DefaultSameTarget (
 }
 
 /**
+  Store Path as DefaultBootTarget: from the HD() node on for a disk entry,
+  so that it matches the entry whichever form (full or short) it is written
+  in later.
+**/
+STATIC
+EFI_STATUS
+DefaultStoreTarget (
+  IN EFI_DEVICE_PATH_PROTOCOL  *Path
+  )
+{
+  UINTN   Size;
+  UINT32  Hd;
+
+  Size = GetDevicePathSize (Path);
+  Hd   = WbpDpFindHd ((CONST wbp_u8 *)Path, (wbp_u32)Size);
+  if (Hd < Size) {
+    Path  = (EFI_DEVICE_PATH_PROTOCOL *)((UINT8 *)Path + Hd);
+    Size -= Hd;
+  }
+
+  return gRT->SetVariable (
+                DEFAULT_TARGET_VAR,
+                &gPlatformWindowsBootVarGuid,
+                EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+                Size,
+                Path
+                );
+}
+
+/**
+  With no DefaultBootTarget yet: the first shown Windows entry of BootOrder
+  becomes it, so that the default does not change on the first boot of
+  this firmware.  Returns a copy of that entry's path, or NULL when
+  BootOrder holds no Windows entry.
+**/
+STATIC
+EFI_DEVICE_PATH_PROTOCOL *
+DefaultAdoptBootOrder (
+  VOID
+  )
+{
+  EFI_STATUS                    Status;
+  EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
+  UINTN                         Count;
+  UINTN                         Index;
+  EFI_DEVICE_PATH_PROTOCOL      *Path;
+
+  Path    = NULL;
+  Options = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
+  for (Index = 0; Index < Count; Index++) {
+    if (  ((Options[Index].Attributes & LOAD_OPTION_ACTIVE) != 0)
+       && ((Options[Index].Attributes & LOAD_OPTION_HIDDEN) == 0)
+       && PlatformIsWindowsOption (&Options[Index]))
+    {
+      break;
+    }
+  }
+
+  if (Index < Count) {
+    Path   = DuplicateDevicePath (Options[Index].FilePath);
+    Status = DefaultStoreTarget (Options[Index].FilePath);
+    DEBUG ((
+      DEBUG_INFO,
+      "PlatformApplyDefaultBootEntry: no %s yet, Boot%04x \"%s\" (the first Windows in BootOrder) is remembered: %r\n",
+      DEFAULT_TARGET_VAR,
+      (UINT32)Options[Index].OptionNumber,
+      Options[Index].Description,
+      Status
+      ));
+  }
+
+  EfiBootManagerFreeLoadOptions (Options, Count);
+  return Path;
+}
+
+/**
   Index in Options (BootOrder order) of the first active, shown entry, or
   Count.
 **/
@@ -198,7 +278,14 @@ PlatformApplyDefaultBootEntry (
     return;
   }
 
-  Stored   = ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) ? DefaultReadTarget () : NULL;
+  Stored = NULL;
+  if ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) {
+    Stored = DefaultReadTarget ();
+    if (Stored == NULL) {
+      Stored = DefaultAdoptBootOrder ();
+    }
+  }
+
   EspCount = PlatformWindowsFound (Kind, Seen, DEFAULT_MAX_ESPS);
   Pick     = WbpPickDefault (Mode, Stored != NULL, Kind, Seen, (wbp_u32)EspCount);
   if (Pick == WBP_PICK_TARGET) {
@@ -290,9 +377,6 @@ DefaultCheckFirst (
   EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
   UINTN                         Count;
   UINTN                         First;
-  EFI_DEVICE_PATH_PROTOCOL      *Path;
-  UINTN                         Size;
-  UINT32                        Hd;
   UINT8                         Mode;
 
   if (mOsStarted || (mFirstAtConsole == NULL)) {
@@ -311,25 +395,7 @@ DefaultCheckFirst (
     return;
   }
 
-  //
-  // From the HD() node on for a disk entry, so that it matches the entry
-  // whichever form (full or short) it is written in later.
-  //
-  Path = Options[First].FilePath;
-  Size = GetDevicePathSize (Path);
-  Hd   = WbpDpFindHd ((CONST wbp_u8 *)Path, (wbp_u32)Size);
-  if (Hd < Size) {
-    Path  = (EFI_DEVICE_PATH_PROTOCOL *)((UINT8 *)Path + Hd);
-    Size -= Hd;
-  }
-
-  Status = gRT->SetVariable (
-                  DEFAULT_TARGET_VAR,
-                  &gPlatformWindowsBootVarGuid,
-                  EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
-                  Size,
-                  Path
-                  );
+  Status = DefaultStoreTarget (Options[First].FilePath);
   if (!EFI_ERROR (Status) && (Mode != WBP_DEFAULT_REMEMBERED)) {
     Status = PcdSet8S (PcdDefaultBootOs, WBP_DEFAULT_REMEMBERED);
   }

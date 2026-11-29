@@ -272,7 +272,7 @@
 
 #string STR_BOOT_SUBTITLE                                  #language en-US "Boot"
 #string STR_DEFAULT_BOOT_PROMPT                            #language en-US "Default Boot Entry"
-#string STR_DEFAULT_BOOT_HELP                              #language en-US "The entry put first in the boot order at every boot, whatever order an OS left. Windows puts itself first each time it runs; this keeps one choice.\n\nRemembered: the entry moved to the top in Boot Maintenance Manager > Boot Options > Change Boot Order, or, until that is done, the first Windows the firmware found.\n\nArmbian (U-Boot): Armbian, through its own U-Boot, while the boot menu lists Armbian (U-Boot); otherwise as Remembered.\n\nOff: the boot order is left as it is.\n\nBootNext and the boot menu still boot once. Applies at the next boot."
+#string STR_DEFAULT_BOOT_HELP                              #language en-US "The entry put first in the boot order at every boot, whatever order an OS left. Windows puts itself first each time it runs; this keeps one choice.\n\nRemembered: the entry moved to the top in Boot Maintenance Manager > Boot Options > Change Boot Order, or, until that is done, the Windows first in the boot order when this firmware first started (with none there, the first Windows found).\n\nArmbian (U-Boot): Armbian, through its own U-Boot, while the boot menu lists Armbian (U-Boot); otherwise as Remembered.\n\nOff: the boot order is left as it is.\n\nBootNext and the boot menu still boot once. Applies at the next boot."
 #string STR_DEFAULT_BOOT_REMEMBERED                        #language en-US "Remembered"
 #string STR_DEFAULT_BOOT_EMMC                              #language en-US "Windows on eMMC"
 #string STR_DEFAULT_BOOT_NVME                              #language en-US "Windows on NVMe"
@@ -535,7 +535,7 @@
 #string STR_SCREENSHOT_TARGET_INTERNAL                     #language zh-Hans "\wide仅内部存储\narrow"
 #string STR_BOOT_SUBTITLE                                  #language zh-Hans "\wide启动\narrow"
 #string STR_DEFAULT_BOOT_PROMPT                            #language zh-Hans "\wide默认启动项\narrow"
-#string STR_DEFAULT_BOOT_HELP                              #language zh-Hans "\wide每次启动时放在启动顺序最前的启动项，不管操作系统把顺序改成什么样。\narrow Windows \wide每次运行都会把自己放到最前，这个选项让顺序保持一个选择。\narrow\n\n\wide记住的：在\narrow Boot Maintenance Manager > Boot Options > Change Boot Order \wide里移到最上面的启动项；还没这样做时，是固件最先找到的\narrow Windows\wide。\narrow\n\nArmbian (U-Boot)\wide：启动菜单里有\narrow Armbian (U-Boot) \wide时，通过它自己的\narrow U-Boot \wide启动\narrow Armbian\wide；没有时同记住的。\narrow\n\n\wide关：不改启动顺序。\narrow\n\nBootNext \wide和启动菜单仍然可以启动一次。下次启动时生效。\narrow"
+#string STR_DEFAULT_BOOT_HELP                              #language zh-Hans "\wide每次启动时放在启动顺序最前的启动项，不管操作系统把顺序改成什么样。\narrow Windows \wide每次运行都会把自己放到最前，这个选项让顺序保持一个选择。\narrow\n\n\wide记住的：在\narrow Boot Maintenance Manager > Boot Options > Change Boot Order \wide里移到最上面的启动项；还没这样做时，是这个固件第一次启动时启动顺序里最前的\narrow Windows\wide。\narrow\n\nArmbian (U-Boot)\wide：启动菜单里有\narrow Armbian (U-Boot) \wide时，通过它自己的\narrow U-Boot \wide启动\narrow Armbian\wide；没有时同记住的。\narrow\n\n\wide关：不改启动顺序。\narrow\n\nBootNext \wide和启动菜单仍然可以启动一次。下次启动时生效。\narrow"
 #string STR_DEFAULT_BOOT_REMEMBERED                        #language zh-Hans "\wide记住的\narrow"
 #string STR_DEFAULT_BOOT_EMMC                              #language zh-Hans "eMMC \wide上的\narrow Windows"
 #string STR_DEFAULT_BOOT_NVME                              #language zh-Hans "NVMe \wide上的\narrow Windows"

@@ -26,7 +26,7 @@ Choose the system to start
 
 1. 开机时按 Esc 或 F2（触摸屏上双指）。
 2. 打开 **RK3576 Platform Configuration**，**Boot**。
-3. **Default Boot Entry**（默认启动项）：Remembered（最先找到的 Windows，或你移到启动顺序最上面的启动项）、按盘选的
+3. **Default Boot Entry**（默认启动项）：Remembered（你移到启动顺序最上面的启动项；还没移过时，是这个固件第一次启动时启动顺序里最前的 Windows）、按盘选的
    Windows（eMMC、NVMe、SD 卡、USB），或 **Armbian (U-Boot)**。
 4. **OS Selection Timeout**（系统选择等待时间）：列表显示的秒数，0 到 30。设为 0 不显示列表，默认系统在平时的倒计时后启动。
 5. 按 F10 保存，下次开机生效。
