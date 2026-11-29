@@ -594,6 +594,10 @@
   gRockchipTokenSpaceGuid.PcdNetworkStackHttpBootEnabledDefault|FALSE
   # Set the clock from NTP at boot (NetworkTimeSyncDxe)
   gRockchipTokenSpaceGuid.PcdNetworkTimeSyncDefault|1
+  # Default boot entry: the remembered one (PlatformBootManagerLib)
+  gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault|0
+  # System picker timeout, seconds (PlatformBootManagerLib)
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|3
 
 [PcdsPatchableInModule]
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultBaudRate|1500000
@@ -695,6 +699,12 @@
   # Network
   #
   gRockchipTokenSpaceGuid.PcdNetworkTimeSync|L"NetworkTimeSync"|gRK3576DxeFormSetGuid|0x0|gRockchipTokenSpaceGuid.PcdNetworkTimeSyncDefault
+
+  #
+  # Boot
+  #
+  gRockchipTokenSpaceGuid.PcdDefaultBootOs|L"DefaultBootOs"|gRK3576DxeFormSetGuid|0x0|gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeout|L"OsPickerTimeout"|gRK3576DxeFormSetGuid|0x0|gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault
 
 ################################################################################
 #

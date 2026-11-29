@@ -14,7 +14,8 @@ Armbian's own U-Boot, which starts Armbian with its own kernel and device
 tree. The UEFI firmware does not run on that boot.
 
 It works once. The next reboot, power cycle or crash starts the UEFI
-firmware again. The entry is only listed when the firmware finds an Armbian
+firmware again, unless Armbian is the default boot entry
+([choosing the system at boot](choose-system.md)). The entry is only listed when the firmware finds an Armbian
 U-Boot it can start.
 
 ## What you need

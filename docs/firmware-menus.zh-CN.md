@@ -51,6 +51,29 @@ Google 地址。它在后台运行，不会拖慢启动；拿到地址后 10 秒
 除了 BootNext，这些改动在下次复位时丢失，除非打开 "Save OS Variable Changes to eMMC"（实验性，默认关）；
 打开后固件会在操作系统重启或关机时写入 eMMC。只在泰山派 3M 上测过。
 
+## Windows 启动项
+
+每次启动时固件在每个 EFI 系统分区上找 Windows。如果没有启动项能启动它，就新加一个，
+名字取自该分区 BCD 中的 Windows 版本（"Windows 11"），并放在启动顺序最前。名为
+"Windows Boot Manager" 的启动项也照此改名。有两块装了 Windows 的盘时，名字带上盘的类型：
+"Windows 11 (NVMe)"。同一个 Windows 的多个启动项会合并成一个；手动删掉的会在下次启动时加回到最后。
+串口日志里 `PlatformSyncWindowsBootOptions:` 开头的行说明找到了什么、做了什么。
+
+## 默认启动项
+
+每个 Windows 运行时都会把自己放到启动顺序最前，不加干预的话，下次启动的总是上次用过的那个。
+"Default Boot Entry"（RK3576 Platform Configuration > Boot）让一个启动项每次启动都排在最前：
+
+- Remembered（默认）：你在 Boot Maintenance Manager > Boot Options > Change Boot Order
+  （或 UEFI Shell 的 `bcfg`）里移到最上面的启动项。还没这样做时，是固件最先找到的 Windows。
+- Windows on eMMC / NVMe / SD card / USB：那块盘上的 Windows。
+- Armbian (U-Boot)：列出这个启动项时启动 Armbian，否则同 Remembered。
+- Off：启动顺序保持操作系统设的样子。
+
+有两个或更多系统时，开机时固件会把它们列出 "OS Selection Timeout" 秒（默认 3，0 为不显示）：见[开机时选择系统](choose-system.zh-CN.md)。
+启动菜单和操作系统的"重启到"（BootNext）仍然可以启动一次。串口日志里
+`PlatformApplyDefaultBootEntry:` 和 `PlatformWatchDefaultBootEntry:` 开头的行说明选了哪个。
+
 ## 显示
 
 - 显示设置页："Display Mode"、"Output Priority"、"Force Output"、"Duplicate Output"、"HDMI Signaling"。

@@ -27,9 +27,14 @@
 
 [Sources]
   CpuMaxFreqAsk.c
+  DefaultBoot.c
+  OsPicker.c
   PlatformBm.c
   PlatformBm.h
   PlatformBmStrings.uni
+  WindowsBcd.h
+  WindowsBootPlan.h
+  WindowsBoot.c
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
@@ -64,6 +69,7 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
   gEfiMdePkgTokenSpaceGuid.PcdDefaultTerminalType
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault
 
 [Pcd]
@@ -73,6 +79,8 @@
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultParity
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultStopBits
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
+  gRockchipTokenSpaceGuid.PcdDefaultBootOs
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeout
 
 [Guids]
   gEfiGlobalVariableGuid
@@ -86,6 +94,7 @@
   gEfiFileSystemInfoGuid
   gEfiFileSystemVolumeLabelInfoIdGuid
   gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
   gEfiTtyTermGuid
   gUefiShellFileGuid
   gRockchipEventPlatformBmAfterConsoleGuid
@@ -98,10 +107,12 @@
 [Protocols]
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
+  gEdkiiPlatformSpecificResetFilterProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiGraphicsOutputProtocolGuid
   gEfiFirmwareVolume2ProtocolGuid
   gEfiLoadedImageProtocolGuid
+  gEfiPartitionInfoProtocolGuid
   gEfiPciRootBridgeIoProtocolGuid
   gEfiSimpleFileSystemProtocolGuid
   gEfiAbsolutePointerProtocolGuid

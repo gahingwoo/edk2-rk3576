@@ -10,7 +10,7 @@
 **Armbian (U-Boot)**。选中它，板子会重启进入 Armbian 自己的 U-Boot，再由它用 Armbian 自己的内核和设备树启动
 Armbian。这一次启动不经过 UEFI 固件。
 
-只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件。只有固件找到一个能启动的 Armbian U-Boot 时，这个启动项才会出现。
+只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件，除非 Armbian 是默认启动项（见[开机时选择系统](choose-system.zh-CN.md)）。只有固件找到一个能启动的 Armbian U-Boot 时，这个启动项才会出现。
 
 ## 需要什么
 

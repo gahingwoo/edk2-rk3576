@@ -17,6 +17,7 @@
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/UefiBootManagerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
@@ -56,6 +57,109 @@ DisableQuietBoot (
 **/
 VOID
 PlatformAskCpuMaxFreqOnce (
+  VOID
+  );
+
+/**
+  Give each Windows installation a boot option named after its version,
+  first in BootOrder when it is added (WindowsBoot.c).
+**/
+VOID
+PlatformSyncWindowsBootOptions (
+  VOID
+  );
+
+/**
+  Move Boot#### OptionNumber to the front of BootOrder, adding it there if
+  BootOrder does not list it (WindowsBoot.c).
+**/
+VOID
+PlatformMoveBootOptionToFront (
+  IN UINTN  OptionNumber
+  );
+
+//
+// Vendor GUID of WindowsBootPartitions and DefaultBootTarget.
+//
+extern EFI_GUID  gPlatformWindowsBootVarGuid;
+
+/**
+  The Windows ESPs the last PlatformSyncWindowsBootOptions found: kind and
+  first-sighting place of each, and its boot target (WindowsBoot.c).
+**/
+UINTN
+PlatformWindowsFound (
+  OUT UINT8   *Kind,
+  OUT UINT32  *SeenIndex,
+  IN  UINTN   Max
+  );
+
+EFI_DEVICE_PATH_PROTOCOL *
+PlatformWindowsTarget (
+  IN UINTN  Index
+  );
+
+/**
+  Put the default boot entry first in BootOrder (DefaultBoot.c).  After
+  PlatformSyncWindowsBootOptions.
+**/
+VOID
+PlatformApplyDefaultBootEntry (
+  VOID
+  );
+
+/**
+  Note the first boot option now, and from here on take a different first
+  option, put there in setup or the UEFI Shell before the OS starts, as the
+  new default (DefaultBoot.c).  At the end of AfterConsole.
+**/
+VOID
+PlatformWatchDefaultBootEntry (
+  VOID
+  );
+
+/**
+  TRUE when "Default Boot Entry" is Armbian (U-Boot) (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformDefaultIsArmbian (
+  VOID
+  );
+
+/**
+  TRUE when Option boots one of the Windows installations
+  PlatformSyncWindowsBootOptions found this boot (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformIsWindowsOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  TRUE when Option is "Armbian (U-Boot)" (PlatformBm.c).
+**/
+BOOLEAN
+PlatformIsArmbianOnceOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  TRUE while an OS installation runs: a FAT volume holds \sources\boot.wim
+  or \EFI\Rockchip\os-setup-pending (OsPicker.c).
+**/
+BOOLEAN
+PlatformOsSetupPending (
+  VOID
+  );
+
+/**
+  With two or more systems to start, list them on the screen for the
+  OsPickerTimeout seconds and start the one chosen, or the default
+  (OsPicker.c).  Last in AfterConsole.  Returns when nothing was started,
+  or what was started came back.
+**/
+VOID
+PlatformPickOs (
   VOID
   );
 

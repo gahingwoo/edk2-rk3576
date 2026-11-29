@@ -20,7 +20,8 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
    [flash.gahingwoo.com](https://flash.gahingwoo.com/).
 3. Windows 11 23H2 (all three boards): [Windows](windows.md).
 4. Linux: [Linux](linux.md). Armbian with its own U-Boot, once from the
-   boot manager: [Armbian (U-Boot)](armbian-boot.md).
+   boot manager: [Armbian (U-Boot)](armbian-boot.md). Two systems on one
+   board: [choosing the system at boot](choose-system.md).
 5. Something wrong: [troubleshooting](troubleshooting.md),
    [known issues](known-issues.md).
 
