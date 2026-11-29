@@ -37,6 +37,7 @@ Maskrom Studio 同时安装 Windows 和 Armbian 时会设置这两项。
 
 - 只有固件找得到 Armbian 的 U-Boot 时才能选 Armbian (U-Boot)（见 [Armbian (U-Boot)](armbian-boot.zh-CN.md)）。
   找不到时按 Remembered 处理。
+- 一次只认一个 Armbian：SD 卡和 eMMC 上都有 Armbian 时，列表里仍然只有一项 Armbian (U-Boot)，用的是 SD 卡上的 U-Boot，它通常也会启动 SD 卡上的系统。要启动 eMMC 上的 Armbian，先拔掉 SD 卡。
 - 操作系统要求的重启（"重启到"、BootNext）直接启动目标，不显示列表。
 - 安装 Windows 期间不显示列表，也不把 Armbian 当默认系统启动，这样 Windows 安装才能完成。固件根据 FAT 卷上的
   `\sources\boot.wim`（Windows 安装盘或 WinPE，也包括一直插着的 U 盘）或 `\EFI\Rockchip\os-setup-pending`

@@ -43,6 +43,10 @@ Maskrom Studio sets both when it installs Windows and Armbian together.
 - Armbian (U-Boot) is a choice only while the firmware finds Armbian's
   U-Boot ([Armbian (U-Boot)](armbian-boot.md)). Without it the default
   works as Remembered.
+- One Armbian at a time: with Armbian on both the SD card and the eMMC there
+  is still one Armbian (U-Boot) entry, and the SD card's U-Boot is used. Its
+  U-Boot usually starts the SD card's system too. Take the card out to start
+  the Armbian on the eMMC.
 - A restart that an OS asks for ("restart into", BootNext) goes there
   without the list.
 - While a Windows installation runs, there is no list and Armbian is not
