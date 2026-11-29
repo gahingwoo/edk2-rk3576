@@ -1069,7 +1069,8 @@ PlatformIsArmbianOnceOption (
   it is added at the end of BootOrder and kept off its front.  When "Default
   Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
   first instead, so the boot order starts it after the countdown, while
-  BootNext and the boot menu still go first.  The variables are only written
+  BootNext and the boot menu still go first.  Not while an OS installation
+  runs (PlatformOsSetupPending), whose restarts must reach that OS.  The variables are only written
   when something changes.
 **/
 STATIC
@@ -1094,7 +1095,7 @@ PlatformSyncArmbianOnceOption (
 
   ArmbianOnceConnectSd ();
   Status  = ArmbianOnceProbe (&Where);
-  Default = PlatformDefaultIsArmbian ();
+  Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
 
   Listed      = FALSE;
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);

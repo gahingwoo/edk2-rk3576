@@ -470,6 +470,7 @@ WbpPickDefault (
  *   Systems      how many systems it would list (Windows entries, Armbian)
  *   HasBootNext  BootNext is set: that boot goes first, unasked
  *   ToFirmwareUi OsIndications asks for setup
+ *   SetupPending an OS installation runs (\EFI\Rockchip\os-setup-pending)
  *   HotkeyTyped  a setup or boot hotkey was typed before the picker
  */
 WBP_INLINE int
@@ -478,10 +479,11 @@ WbpPickerShown (
   wbp_u32  Systems,
   int      HasBootNext,
   int      ToFirmwareUi,
+  int      SetupPending,
   int      HotkeyTyped
   )
 {
-  return (Timeout != 0) && (Systems >= 2) && !HasBootNext && !ToFirmwareUi && !HotkeyTyped;
+  return (Timeout != 0) && (Systems >= 2) && !HasBootNext && !ToFirmwareUi && !SetupPending && !HotkeyTyped;
 }
 
 /*

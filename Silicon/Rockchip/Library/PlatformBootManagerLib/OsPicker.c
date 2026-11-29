@@ -29,6 +29,14 @@
  *  boots something once), when OsIndications asks for setup, or when a
  *  setup or boot hotkey was typed before it appeared.
  *
+ *  Nor while an OS installation runs: a FAT volume holds \sources\boot.wim
+ *  (a Windows installer or WinPE, which the boot order then starts) or
+ *  \EFI\Rockchip\os-setup-pending (put on the new Windows ESP by an
+ *  installer, Maskrom Studio, until SetupComplete.cmd takes it away).  Then
+ *  the boot order is followed unasked and Armbian is not started as the
+ *  default (PlatformBm.c), so that the restarts of a Windows setup reach
+ *  Windows.
+ *
  *  English only, as the setup menus.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
@@ -48,6 +56,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
+#include <Protocol/SimpleFileSystem.h>
 #include <Protocol/SimpleTextIn.h>
 #include <Protocol/SimpleTextOut.h>
 
@@ -65,6 +74,8 @@ STATIC_ASSERT (SCAN_F9 == WBP_SCAN_F9, "WindowsBootPlan.h scan codes");
 STATIC_ASSERT (SCAN_ESC == WBP_SCAN_ESC, "WindowsBootPlan.h scan codes");
 
 #define PICKER_MAX_SYSTEMS  9
+#define OS_SETUP_PENDING    L"\\EFI\\Rockchip\\os-setup-pending"
+#define OS_SETUP_WIM        L"\\sources\\boot.wim"
 #define PICKER_NO_DEFAULT   MAX_UINTN
 
 typedef struct {
@@ -80,6 +91,69 @@ STATIC CONST CHAR16  *mFooter[] = {
   L"",
   L"Change the default in Setup: RK3576 Platform Configuration > Boot.",
 };
+
+/**
+  Is an OS installation running: does a FAT volume hold OS_SETUP_PENDING
+  or OS_SETUP_WIM?  Looked at once per boot, the first time it is asked (after the disks are
+  connected).
+**/
+BOOLEAN
+PlatformOsSetupPending (
+  VOID
+  )
+{
+  STATIC BOOLEAN                   Known;
+  STATIC BOOLEAN                   Pending;
+  EFI_STATUS                       Status;
+  EFI_HANDLE                       *Handles;
+  UINTN                            HandleCount;
+  UINTN                            Index;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+  EFI_FILE_PROTOCOL                *Root;
+  EFI_FILE_PROTOCOL                *File;
+  CHAR16                           *Text;
+  CONST CHAR16                     *Found;
+
+  if (Known) {
+    return Pending;
+  }
+
+  Known   = TRUE;
+  Pending = FALSE;
+  Status  = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
+  if (EFI_ERROR (Status)) {
+    return FALSE;
+  }
+
+  for (Index = 0; (Index < HandleCount) && !Pending; Index++) {
+    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
+    if (EFI_ERROR (Status) || EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+      continue;
+    }
+
+    Found = NULL;
+    if (!EFI_ERROR (Root->Open (Root, &File, OS_SETUP_PENDING, EFI_FILE_MODE_READ, 0))) {
+      Found = OS_SETUP_PENDING;
+    } else if (!EFI_ERROR (Root->Open (Root, &File, OS_SETUP_WIM, EFI_FILE_MODE_READ, 0))) {
+      Found = OS_SETUP_WIM;
+    }
+
+    if (Found != NULL) {
+      File->Close (File);
+      Pending = TRUE;
+      Text    = ConvertDevicePathToText (DevicePathFromHandle (Handles[Index]), FALSE, FALSE);
+      DEBUG ((DEBUG_INFO, "%a: %s on %s: an OS installation runs, the boot order is followed unasked\n", __func__, Found, (Text != NULL) ? Text : L"?"));
+      if (Text != NULL) {
+        FreePool (Text);
+      }
+    }
+
+    Root->Close (Root);
+  }
+
+  FreePool (Handles);
+  return Pending;
+}
 
 /**
   The timeout setting, with a value out of range read as the default.
@@ -322,13 +396,14 @@ PlatformPickOs (
   }
 
   Hotkey = PickerFlushKeys ();
-  if (!WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), Hotkey)) {
+  if (!WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), PlatformOsSetupPending (), Hotkey)) {
     DEBUG ((
       DEBUG_INFO,
-      "%a: not shown (%u systems%a%a)\n",
+      "%a: not shown (%u systems%a%a%a)\n",
       __func__,
       (UINT32)SystemCount,
       PickerHasBootNext () ? ", BootNext set" : "",
+      PlatformOsSetupPending () ? ", an OS installation runs" : "",
       Hotkey ? ", a hotkey was typed" : ""
       ));
     EfiBootManagerFreeLoadOptions (Options, Count);

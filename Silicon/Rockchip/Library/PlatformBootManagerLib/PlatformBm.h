@@ -144,6 +144,15 @@ PlatformIsArmbianOnceOption (
   );
 
 /**
+  TRUE while an OS installation runs: a FAT volume holds \sources\boot.wim
+  or \EFI\Rockchip\os-setup-pending (OsPicker.c).
+**/
+BOOLEAN
+PlatformOsSetupPending (
+  VOID
+  );
+
+/**
   With two or more systems to start, list them on the screen for the
   OsPickerTimeout seconds and start the one chosen, or the default
   (OsPicker.c).  Last in AfterConsole.  Returns when nothing was started,

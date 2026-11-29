@@ -408,13 +408,14 @@ static void default_tests(void)
     /* the system picker */
     {
         wbp_u32 n = 99;
-        CHECK(WbpPickerShown(3, 2, 0, 0, 0), "two systems, 3 s: shown");
-        CHECK(!WbpPickerShown(0, 2, 0, 0, 0), "timeout 0: never");
-        CHECK(!WbpPickerShown(3, 1, 0, 0, 0), "one system: not shown");
-        CHECK(!WbpPickerShown(3, 0, 0, 0, 0), "no system: not shown");
-        CHECK(!WbpPickerShown(3, 2, 1, 0, 0), "BootNext goes first");
-        CHECK(!WbpPickerShown(3, 2, 0, 1, 0), "OsIndications asks for setup");
-        CHECK(!WbpPickerShown(3, 2, 0, 0, 1), "a hotkey typed before");
+        CHECK(WbpPickerShown(3, 2, 0, 0, 0, 0), "two systems, 3 s: shown");
+        CHECK(!WbpPickerShown(0, 2, 0, 0, 0, 0), "timeout 0: never");
+        CHECK(!WbpPickerShown(3, 1, 0, 0, 0, 0), "one system: not shown");
+        CHECK(!WbpPickerShown(3, 0, 0, 0, 0, 0), "no system: not shown");
+        CHECK(!WbpPickerShown(3, 2, 1, 0, 0, 0), "BootNext goes first");
+        CHECK(!WbpPickerShown(3, 2, 0, 1, 0, 0), "OsIndications asks for setup");
+        CHECK(!WbpPickerShown(3, 2, 0, 0, 0, 1), "a hotkey typed before");
+        CHECK(!WbpPickerShown(3, 2, 0, 0, 1, 0), "an OS installation runs");
         CHECK(WbpPickerKey(WBP_SCAN_UP, 0, 2, &n) == WBP_KEY_UP, "Up");
         CHECK(WbpPickerKey(WBP_SCAN_LEFT, 0, 2, &n) == WBP_KEY_UP, "Left");
         CHECK(WbpPickerKey(WBP_SCAN_DOWN, 0, 2, &n) == WBP_KEY_DOWN, "Down");
