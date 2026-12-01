@@ -62,6 +62,7 @@
 
 #include <Uefi.h>
 #include <Guid/GlobalVariable.h>
+#include <Guid/MdeModuleHii.h>
 #include <Library/BaseLib.h>
 #include <Library/BootLogoLib.h>
 #include <Library/DebugLib.h>
