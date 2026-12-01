@@ -1,6 +1,6 @@
 /** @file
  *
- *  The "Boot Settings" page (BootSettings.vfr): Boot Style, Default System
+ *  The "Boot Settings" page (BootSettingsVfr.vfr): Boot Style, Default System
  *  and the picker's timeout, one form reached from the front page, from
  *  Boot Maintenance Manager and from RK3576 Platform Configuration > Boot.
  *
@@ -56,7 +56,7 @@
 
 #define BOOT_SETTINGS_MAX_SYSTEMS  9   // as the picker
 
-extern UINT8  BootSettingsBin[];
+extern UINT8  BootSettingsVfrBin[];
 extern UINT8  PlatformBootManagerLibStrings[];
 
 STATIC CHAR16  mStorageName[] = L"BootSettings";
@@ -531,7 +531,7 @@ PlatformInstallBootSettings (
   mHiiHandle = HiiAddPackages (
                  &gRockchipBootSettingsFormSetGuid,
                  mDriverHandle,
-                 BootSettingsBin,
+                 BootSettingsVfrBin,
                  PlatformBootManagerLibStrings,
                  NULL
                  );

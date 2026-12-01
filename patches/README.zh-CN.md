@@ -210,7 +210,7 @@ to change the language for the current system"，现在是 "Changes the language
 ### `0022-UiApp-boot-settings-first-on-the-front-page.patch`
 
 要在 0016 之上打（同一个文件）。首页按注册顺序列出类为 `gEfiIfrFrontPageGuid` 的表单集。同时带有
-`gEfiIfrBootMaintenanceGuid` 类的表单集（平台的"启动设置"，PlatformBootManagerLib 的 `BootSettings.vfr`）
+`gEfiIfrBootMaintenanceGuid` 类的表单集（平台的"启动设置"，PlatformBootManagerLib 的 `BootSettingsVfr.vfr`）
 现在排在最前，其他的顺序不变。
 
 ### `0023-BootMaintenanceManagerUiLib-boot-settings-first-and-Advanced-Boot-Options.patch`

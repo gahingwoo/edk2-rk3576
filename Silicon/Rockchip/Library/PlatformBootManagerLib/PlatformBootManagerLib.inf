@@ -27,7 +27,7 @@
 
 [Sources]
   BootSettings.c
-  BootSettings.vfr
+  BootSettingsVfr.vfr
   CpuMaxFreqAsk.c
   DefaultBoot.c
   OsPicker.c

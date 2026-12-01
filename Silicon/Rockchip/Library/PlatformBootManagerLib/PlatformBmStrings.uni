@@ -1,7 +1,7 @@
 /** @file
  *
  *  The boot prompt drawn under the logo, the system picker's texts
- *  (OsPicker.c) and the "Boot Settings" page (BootSettings.vfr), in the
+ *  (OsPicker.c) and the "Boot Settings" page (BootSettingsVfr.vfr), in the
  *  languages of the setup UI.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
@@ -32,7 +32,7 @@
 #string STR_PICKER_CONTINUE    #language en-US "Continue normal boot"
 #string STR_PICKER_SETUP       #language en-US "Enter Setup"
 
-// The "Boot Settings" page (BootSettings.vfr, BootSettings.c).
+// The "Boot Settings" page (BootSettingsVfr.vfr, BootSettings.c).
 #string STR_NULL_STRING                 #language en-US ""
 #string STR_BOOT_SETTINGS_TITLE         #language en-US "Boot Settings"
 #string STR_BOOT_SETTINGS_HELP          #language en-US "The default system, and whether the list of systems is shown at boot."

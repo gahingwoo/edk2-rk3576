@@ -116,7 +116,7 @@ formset
 
     //
     // The boot settings: no question here, they are on the Boot Settings
-    // page (PlatformBootManagerLib, BootSettings.vfr), which reads and
+    // page (PlatformBootManagerLib, BootSettingsVfr.vfr), which reads and
     // writes them through its own storage.  Declared for the record of the
     // setup variables (scripts/features.py); created at boot below.
     //
@@ -431,7 +431,7 @@ formset
 
       //
       // The boot settings have a page of their own (PlatformBootManagerLib,
-      // BootSettings.vfr), also on the front page and in Boot Maintenance
+      // BootSettingsVfr.vfr), also on the front page and in Boot Maintenance
       // Manager.  The questions are only there.
       //
       subtitle text = STRING_TOKEN(STR_NULL_STRING);
