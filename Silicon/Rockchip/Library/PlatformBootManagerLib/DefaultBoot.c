@@ -32,6 +32,11 @@
   it) holds the path from the HD() node on for a disk entry, the whole path
   for another.
 
+  A remembered target that no boot option starts and whose partition is
+  not connected is left over from a Windows that is gone
+  (DefaultTargetIsGone): it is forgotten and the boot order's Windows
+  taken, as on a first boot.
+
   Every boot, after the Windows entries are synced, the entry for the
   default is moved to the front of BootOrder when it is not there.
   BootNext is not touched, so a one-shot boot (the boot menu, an OS's
@@ -232,6 +237,71 @@ DefaultAdoptBootOrder (
 }
 
 /**
+  Is Target a disk entry whose partition is not here and that no boot
+  option starts?  Then it is left over from a Windows that is gone (its
+  partition deleted or reformatted, its option deleted), not one whose disk
+  is unplugged: the firmware never deletes a Windows option, so an option
+  stays while its disk is away, and PlatformSyncWindowsBootOptions adds one
+  back for every ESP with Windows that is connected.  A path with no HD()
+  node is never taken as gone.
+**/
+STATIC
+BOOLEAN
+DefaultTargetIsGone (
+  IN EFI_DEVICE_PATH_PROTOCOL  *Target
+  )
+{
+  EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
+  UINTN                         Count;
+  UINTN                         Index;
+  EFI_HANDLE                    *Handles;
+  UINTN                         HandleCount;
+  EFI_DEVICE_PATH_PROTOCOL      *Path;
+  UINT32                        Size;
+  UINT32                        Hd;
+  UINT32                        TargetSize;
+  UINT32                        TargetHd;
+  BOOLEAN                       Found;
+
+  TargetSize = (UINT32)GetDevicePathSize (Target);
+  TargetHd   = WbpDpFindHd ((CONST wbp_u8 *)Target, TargetSize);
+  if (TargetHd >= TargetSize) {
+    return FALSE;
+  }
+
+  Found   = FALSE;
+  Options = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
+  for (Index = 0; (Index < Count) && !Found; Index++) {
+    Found = DefaultSameTarget (Target, Options[Index].FilePath);
+  }
+
+  EfiBootManagerFreeLoadOptions (Options, Count);
+  if (Found) {
+    return FALSE;
+  }
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiPartitionInfoProtocolGuid, NULL, &HandleCount, &Handles))) {
+    return TRUE;
+  }
+
+  for (Index = 0; (Index < HandleCount) && !Found; Index++) {
+    Path = DevicePathFromHandle (Handles[Index]);
+    if (Path == NULL) {
+      continue;
+    }
+
+    Size = (UINT32)GetDevicePathSize (Path);
+    Hd   = WbpDpFindHd ((CONST wbp_u8 *)Path, Size);
+    if (Hd < Size) {
+      Found = WbpDpSameNode ((CONST wbp_u8 *)Target + TargetHd, (CONST wbp_u8 *)Path + Hd) != 0;
+    }
+  }
+
+  FreePool (Handles);
+  return !Found;
+}
+
+/**
   Index in Options (BootOrder order) of the first active, shown entry, or
   Count.
 **/
@@ -260,6 +330,7 @@ PlatformApplyDefaultBootEntry (
   VOID
   )
 {
+  EFI_STATUS                    Status;
   UINT8                         Mode;
   UINT8                         Kind[DEFAULT_MAX_ESPS];
   UINT32                        Seen[DEFAULT_MAX_ESPS];
@@ -284,6 +355,28 @@ PlatformApplyDefaultBootEntry (
   Stored = NULL;
   if ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) {
     Stored = DefaultReadTarget ();
+    if ((Stored != NULL) && DefaultTargetIsGone (Stored)) {
+      //
+      // Left over from a Windows that is gone: forget it, once, and take
+      // the boot order's Windows as on the first boot.
+      //
+      Status = gRT->SetVariable (DEFAULT_TARGET_VAR, &gPlatformWindowsBootVarGuid, 0, 0, NULL);
+      Text   = ConvertDevicePathToText (Stored, FALSE, FALSE);
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: remembered entry %s has no boot option and its partition is gone, forgotten: %r\n",
+        __func__,
+        (Text != NULL) ? Text : L"?",
+        Status
+        ));
+      if (Text != NULL) {
+        FreePool (Text);
+      }
+
+      FreePool (Stored);
+      Stored = NULL;
+    }
+
     if (Stored == NULL) {
       Stored = DefaultAdoptBootOrder ();
     }

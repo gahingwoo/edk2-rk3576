@@ -142,5 +142,5 @@ For tools that set the default boot entry offline. GUID
 
 | Variable | Contents |
 |---|---|
-| `DefaultBootTarget` | The entry `DefaultBootOs` = 0 (Remembered) puts first: a device path, from the `HD()` node on for a disk entry, e.g. `HD(1,GPT,<partition GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`. Matched by partition GUID, partition number and file path (no case), not by Boot#### number. Absent: the firmware stores the first Windows entry of BootOrder here at its next boot (the first Windows found when BootOrder has none). |
+| `DefaultBootTarget` | The entry `DefaultBootOs` = 0 (Remembered) puts first: a device path, from the `HD()` node on for a disk entry, e.g. `HD(1,GPT,<partition GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`. Matched by partition GUID, partition number and file path (no case), not by Boot#### number. Absent: the firmware stores the first Windows entry of BootOrder here at its next boot (the first Windows found when BootOrder has none). The same happens when no boot option starts the stored entry and its partition is not there (a Windows that was removed). |
 | `WindowsBootPartitions` | The partitions Windows was found on, first sighting first: 24-byte records (16-byte signature, UINT32 partition number, UINT8 signature type, 3 zero bytes), 16 at most. |
