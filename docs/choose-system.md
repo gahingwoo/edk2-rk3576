@@ -4,8 +4,10 @@ English | [简体中文](choose-system.zh-CN.md)
 
 For a board with two systems: Windows and Armbian (for example a Maskrom
 Studio install with both), or two Windows (Windows 10 on the eMMC and
-Windows 11 on an NVMe drive). Needs firmware
-[0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) or later.
+Windows 11 on an NVMe drive). The list needs firmware
+[0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) or later;
+Boot Settings, the two extra lines in the list and the Chinese texts need
+[0.6.1](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.1).
 
 ## At boot
 

@@ -45,7 +45,7 @@ Serial console: 1500000 8N1.
 
 1. Download an image: the
    [latest release](https://github.com/gahingwoo/edk2-rk3576/releases/latest)
-   (0.6.0), or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
+   (0.6.1), or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
 2. Write it ([flashing](docs/flash.md)) with
    [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio),
    [flash.gahingwoo.com](https://flash.gahingwoo.com/) (Chrome or Edge) or
