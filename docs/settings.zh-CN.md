@@ -23,8 +23,6 @@
 | RK3576 Platform Configuration | CPU 最高频率 | `CpuMaxFreq` | 1608 MHz, 最高（2208 / 2016 MHz） | 1608 MHz | 1608 MHz | 1608 MHz |
 | RK3576 Platform Configuration | GPU 电压 | `GpuRail775` | 750 mV（594 MHz）, 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） |
 | RK3576 Platform Configuration | 截图保存位置 | `ScreenshotTarget` | 自动（U盘优先）, 仅 U盘, 仅 SD 卡, 仅内部存储 | 自动（U盘优先） | 自动（U盘优先） | 自动（U盘优先） |
-| RK3576 Platform Configuration | 默认启动项 | `DefaultBootOs` | 记住的, eMMC 上的 Windows, NVMe 上的 Windows, ... (共 7 项) | 记住的 | 记住的 | 记住的 |
-| RK3576 Platform Configuration | 系统选择等待时间 | `OsPickerTimeout` | 0 到 30 | 3 | 3 | 3 |
 | RK3576 Platform Configuration | 网络对时 | `NetworkTimeSync` | 禁用, 启用 | 启用 | 启用 | 启用 |
 | RK3576 Platform Configuration | 将系统修改的变量保存到 eMMC | `RtVarEmmcCommit` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 系统配置表模式 | `ConfigTableMode` | ACPI, 设备树, 两者都提供 | 两者都提供 | 两者都提供 | 两者都提供 |
@@ -80,8 +78,6 @@
 | `CpuMaxFreq` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `GpuRail775` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `ScreenshotTarget` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
-| `DefaultBootOs` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
-| `OsPickerTimeout` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `NetworkTimeSync` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `RtVarEmmcCommit` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `ConfigTableMode` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 4 |
@@ -119,8 +115,14 @@
 属性：NV 非易失，BS 启动服务，RT 运行时。操作系统可以改 RT 变量；在 eMMC 板子上，只有打开
 "Save OS Variable Changes to eMMC" 才会保存这种改动（见[固件菜单](firmware-menus.zh-CN.md#操作系统写入的启动项)）。
 
-`DefaultBootOs` 的取值：0 Remembered，1 到 4 为 eMMC、NVMe、SD 卡、USB 上的 Windows，5 Armbian (U-Boot)，255 Off。
-`OsPickerTimeout`：秒数，0 到 30，0 为开机时不显示列表（见[开机时选择系统](choose-system.zh-CN.md)）。
+启动设置（首页）没有自己的变量：默认系统是 `BootOrder` 里的第一个系统，`DefaultBootOs` 为 5 时是 Armbian (U-Boot)；
+开机方式是 `BootStyle`；选择菜单等待时间是 `OsPickerTimeout`。这三个变量的 GUID 和属性（NV、BS、RT）与 RK3576 平台配置的变量相同
+（见[开机时选择系统](choose-system.zh-CN.md)）：
+
+- `DefaultBootOs`：0 Remembered（默认），1 到 4 为 eMMC、NVMe、SD 卡、USB 上的 Windows，5 Armbian (U-Boot)，255 Off。
+  设置页面不再设置 1 到 4 和 255，工具可以设置，固件照样执行。
+- `BootStyle`：0 快速启动（默认），1 常规启动。
+- `OsPickerTimeout`：秒数，1 到 30，默认 3。旧固件的 0（不显示列表）按常规启动处理。
 
 ## 设置页以外的变量
 
@@ -128,5 +130,5 @@
 
 | 变量 | 内容 |
 |---|---|
-| `DefaultBootTarget` | "Default Boot Entry" 为 Remembered 时放在最前的启动项：一个设备路径，磁盘上的启动项从 `HD()` 节点开始，例如 `HD(1,GPT,<分区 GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`。按分区 GUID、分区号和文件路径（不分大小写）匹配，不按 Boot#### 编号。没有这个变量时，固件在下次启动时把 BootOrder 里第一个 Windows 启动项存进来（BootOrder 里没有 Windows 时用最先找到的 Windows）。 |
+| `DefaultBootTarget` | `DefaultBootOs` 为 0（Remembered）时放在最前的启动项：一个设备路径，磁盘上的启动项从 `HD()` 节点开始，例如 `HD(1,GPT,<分区 GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`。按分区 GUID、分区号和文件路径（不分大小写）匹配，不按 Boot#### 编号。没有这个变量时，固件在下次启动时把 BootOrder 里第一个 Windows 启动项存进来（BootOrder 里没有 Windows 时用最先找到的 Windows）。 |
 | `WindowsBootPartitions` | 找到过 Windows 的分区，最先找到的在前：每条 24 字节（16 字节签名、UINT32 分区号、UINT8 签名类型、3 个零字节），最多 16 条。 |

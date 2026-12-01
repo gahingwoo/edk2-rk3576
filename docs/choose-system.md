@@ -16,11 +16,16 @@ Choose the system to start
 
   > 1. Windows 10 (eMMC)          (default)
     2. Armbian (U-Boot)
+
+    3. Continue normal boot
+    4. Enter Setup
 ```
 
 - Up/Down (drag on a touchscreen) and Enter (tap) start a system. The keys
   1 to 9 start that one directly. Any key stops the countdown.
 - Esc (two fingers) opens Setup and the Boot Manager, as on a normal boot.
+- Continue normal boot: the logo countdown, then the boot order. Enter
+  Setup: the setup front page.
 - Do nothing and the default starts.
 
 Choosing here starts that system once. The next boot offers the default
@@ -28,17 +33,20 @@ again. With one system there is no list.
 
 ## Changing the default
 
-1. Press Esc or F2 during the boot (two fingers on a touchscreen).
-2. Open **RK3576 Platform Configuration**, **Boot**.
-3. **Default Boot Entry**: Remembered (the entry you moved to the top of
-   the boot order; until then the Windows that was first in the boot order
-   when this firmware first started), a Windows by disk
-   (eMMC, NVMe, SD card, USB), or **Armbian (U-Boot)**.
-4. **OS Selection Timeout**: seconds the list stays up, 0 to 30. 0 turns
-   the list off; the default then starts after the usual countdown.
-5. Press F10 to save. It applies at the next boot.
+1. Press Esc or F2 during the boot (two fingers on a touchscreen), or
+   choose Enter Setup in the list.
+2. Open **Boot Settings**. It is the first entry of the front page and of
+   Boot Maintenance Manager; RK3576 Platform Configuration > Boot links to
+   it too.
+3. **Boot Style**: Quick start (the list) or Normal boot (no list).
+4. **Default System**: one of the systems in the list. It is the first of
+   the boot order, so a new order in **Advanced Boot Options** > Change
+   Boot Order changes it too.
+5. **OS Selection Timeout**: seconds the list stays up, 1 to 30.
+6. Press F10 to save. It applies at the next boot.
 
-Maskrom Studio sets both when it installs Windows and Armbian together.
+Maskrom Studio sets the default and the timeout when it installs Windows
+and Armbian together.
 
 ## Good to know
 

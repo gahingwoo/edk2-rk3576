@@ -4,7 +4,7 @@
 
 `third_party/edk2/` 是上游 [tianocore/edk2](https://github.com/tianocore/edk2)
 的 submodule，由 `scripts/setup-host.sh` 固定在 edk2-stable202602。在里面直接改的东西，
-checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 19 个：
+checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 23 个：
 几个修复（没有它们固件照样能编译，但运行不正常）；菜单依赖的简体中文字符串，以及首页、弹窗和鼠标方面的改动；
 还有两个 UART 跟踪补丁，只在需要时才打。
 
@@ -206,6 +206,18 @@ to change the language for the current system"，现在是 "Changes the language
 只有一份不分语言的描述，所以中文的启动管理器里它们还是英文，而首页已经是"重置所有设置"。现在启动项的
 文件路径以固件卷文件结尾、且描述完全相同时，启动管理器按菜单语言显示这两项；变量本身不变，启动维护管理器
 里的页面仍显示存储的描述。帮助里的 "Device Path : " 也有了中文。
+
+### `0022-UiApp-boot-settings-first-on-the-front-page.patch`
+
+要在 0016 之上打（同一个文件）。首页按注册顺序列出类为 `gEfiIfrFrontPageGuid` 的表单集。同时带有
+`gEfiIfrBootMaintenanceGuid` 类的表单集（平台的"启动设置"，PlatformBootManagerLib 的 `BootSettingsVfr.vfr`）
+现在排在最前，其他的顺序不变。
+
+### `0023-BootMaintenanceManagerUiLib-boot-settings-first-and-Advanced-Boot-Options.patch`
+
+要在 0006 之上打（同一个字符串文件）。启动维护管理器本来就列出类为 `gEfiIfrBootMaintenanceGuid` 的表单集，
+现在把它们放在最前，而不是 "Boot From File" 之后，所以"启动设置"是它的第一项。"Boot Options" 改名为
+"Advanced Boot Options"（中文"高级启动选项"），里面的页面不变。
 
 ## 可选的补丁（`--with-debug`）
 

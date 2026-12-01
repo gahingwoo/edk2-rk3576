@@ -1,0 +1,52 @@
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
+index d79212e..090b318 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
+@@ -24,6 +24,13 @@ UiCustomizeBMMPage (
+   IN VOID            *StartOpCodeHandle
+   )
+ {
++  //
++  // patches/0023: the formsets of class gEfiIfrBootMaintenanceGuid (the
++  // platform's "Boot Settings") first, then "Boot Option" ("Advanced Boot
++  // Options"): the simple page before the full one.
++  //
++  BmmListThirdPartyDrivers (HiiHandle, &gEfiIfrBootMaintenanceGuid, NULL, StartOpCodeHandle);
++
+   //
+   // Create "Boot Option" menu.
+   //
+@@ -41,11 +48,6 @@ UiCustomizeBMMPage (
+   //
+   BmmCreateBootFromFileMenu (HiiHandle, StartOpCodeHandle);
+ 
+-  //
+-  // Find third party drivers which need to be shown in the Bmm page.
+-  //
+-  BmmListThirdPartyDrivers (HiiHandle, &gEfiIfrBootMaintenanceGuid, NULL, StartOpCodeHandle);
+-
+   //
+   // Create empty line.
+   //
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
+index 8ceba05..49b5889 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
+@@ -20,7 +20,7 @@
+                                        #language fr-FR  "Missing String"
+ #string STR_FORM_MAIN_TITLE            #language en-US  "Boot Maintenance Manager"
+                                        #language fr-FR  "Boot Maintenance Manager"
+-#string STR_FORM_BOOT_SETUP_TITLE      #language en-US  "Boot Options"
++#string STR_FORM_BOOT_SETUP_TITLE      #language en-US  "Advanced Boot Options"
+                                        #language fr-FR  "Boot Options"
+ #string STR_BOOT_MAINT_MANAGER_HELP    #language en-US  "This selection will take you to the Boot Maintenance Manager"
+                                        #language fr-FR  "This selection will take you to the Boot Maintenance Manager"
+@@ -300,7 +300,7 @@
+ #string STR_NONE                       #language zh-Hans "\wide无\narrow"
+ #string STR_MISSING_STRING             #language zh-Hans "\wide缺失字符串\narrow"
+ #string STR_FORM_MAIN_TITLE            #language zh-Hans "\wide启动维护管理器\narrow"
+-#string STR_FORM_BOOT_SETUP_TITLE      #language zh-Hans "\wide启动选项\narrow"
++#string STR_FORM_BOOT_SETUP_TITLE      #language zh-Hans "\wide高级启动选项\narrow"
+ #string STR_BOOT_MAINT_MANAGER_HELP    #language zh-Hans "\wide选择此项进入启动维护管理器。\narrow"
+ #string STR_FORM_BOOT_SETUP_HELP       #language zh-Hans "\wide修改系统启动选项\narrow"
+ #string STR_FORM_DRIVER_SETUP_TITLE    #language zh-Hans "\wide驱动程序选项\narrow"

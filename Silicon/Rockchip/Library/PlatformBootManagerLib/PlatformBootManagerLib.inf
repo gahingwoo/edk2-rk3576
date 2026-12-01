@@ -26,6 +26,8 @@
 #
 
 [Sources]
+  BootSettings.c
+  BootSettingsVfr.vfr
   CpuMaxFreqAsk.c
   DefaultBoot.c
   OsPicker.c
@@ -103,12 +105,18 @@
   gRockchipFullResetFileGuid
   gRockchipArmbianOnceFileGuid
   gRK3576DxeFormSetGuid
+  gRockchipBootSettingsFormSetGuid
+  gEfiIfrTianoGuid
+  gEfiIfrFrontPageGuid                  ## formset class: listed on the front page
+  gEfiIfrBootMaintenanceGuid            ## formset class: listed in Boot Maintenance Manager
 
 [Protocols]
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
   gEdkiiPlatformSpecificResetFilterProtocolGuid
   gEfiDevicePathProtocolGuid
+  gEfiHiiConfigAccessProtocolGuid
+  gEfiHiiConfigRoutingProtocolGuid
   gEfiGraphicsOutputProtocolGuid
   gEfiFirmwareVolume2ProtocolGuid
   gEfiLoadedImageProtocolGuid

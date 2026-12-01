@@ -120,7 +120,7 @@ PlatformWatchDefaultBootEntry (
   );
 
 /**
-  TRUE when "Default Boot Entry" is Armbian (U-Boot) (DefaultBoot.c).
+  TRUE when DefaultBootOs is Armbian (U-Boot) (DefaultBoot.c).
 **/
 BOOLEAN
 PlatformDefaultIsArmbian (
@@ -134,6 +134,64 @@ PlatformDefaultIsArmbian (
 BOOLEAN
 PlatformIsWindowsOption (
   IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  The name of the Windows on ESP Index, from its BCD (WindowsBoot.c).
+**/
+CONST CHAR16 *
+PlatformWindowsName (
+  IN UINTN  Index
+  );
+
+/**
+  The ESP index (PlatformWindowsTarget) of the Windows Option boots, or
+  MAX_UINTN (DefaultBoot.c).
+**/
+UINTN
+PlatformWindowsOptionEsp (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+//
+// A system the picker lists, and Boot Settings > Default System.
+//
+typedef struct {
+  UINTN           Option;     // its place in the Options array
+  CONST CHAR16    *Name;      // what both show
+} PLATFORM_SYSTEM;
+
+/**
+  The systems the picker lists, in BootOrder order: one per Windows the
+  firmware found (its first shown, active option) and "Armbian (U-Boot)"
+  (OsPicker.c).  A Windows is named after its BCD (PlatformWindowsName),
+  whatever its option's description says, so that every page shows the
+  same name.  Fills Systems and returns how many, at most Max.
+**/
+UINTN
+PlatformListSystems (
+  IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN  UINTN                         Count,
+  OUT PLATFORM_SYSTEM               *Systems,
+  IN  UINTN                         Max
+  );
+
+/**
+  "Boot Style": BOOT_STYLE_QUICK (the picker) or BOOT_STYLE_NORMAL
+  (BootSettings.c).
+**/
+UINT8
+PlatformBootStyle (
+  VOID
+  );
+
+/**
+  Add the "Boot Settings" page to the HII database (BootSettings.c).  In
+  AfterConsole, before the picker, which can open Setup.
+**/
+VOID
+PlatformInstallBootSettings (
+  VOID
   );
 
 /**

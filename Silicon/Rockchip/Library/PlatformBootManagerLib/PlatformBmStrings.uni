@@ -1,7 +1,8 @@
 /** @file
  *
- *  The boot prompt drawn under the logo and the system picker's texts
- *  (OsPicker.c), in the languages of the setup UI.
+ *  The boot prompt drawn under the logo, the system picker's texts
+ *  (OsPicker.c) and the "Boot Settings" page (BootSettingsVfr.vfr), in the
+ *  languages of the setup UI.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
  *
@@ -23,11 +24,29 @@
 // translations keep that order, as PrintLib has no positional arguments.
 #string STR_PICKER_TITLE       #language en-US "Choose the system to start"
 #string STR_PICKER_DEFAULT     #language en-US "(default)"
-#string STR_PICKER_WHERE       #language en-US "Change the default in Setup: RK3576 Platform Configuration > Boot."
+#string STR_PICKER_WHERE       #language en-US "Change the default in Setup: Boot Settings."
 #string STR_PICKER_KEYS        #language en-US "Up/Down to move, Enter to start, Esc for Setup."
 #string STR_PICKER_KEYS_TOUCH  #language en-US "Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup."
 #string STR_PICKER_STARTING    #language en-US "Starting %s in %u s."
 #string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
+#string STR_PICKER_CONTINUE    #language en-US "Continue normal boot"
+#string STR_PICKER_SETUP       #language en-US "Enter Setup"
+
+// The "Boot Settings" page (BootSettingsVfr.vfr, BootSettings.c).
+#string STR_NULL_STRING                 #language en-US ""
+#string STR_BOOT_SETTINGS_TITLE         #language en-US "Boot Settings"
+#string STR_BOOT_SETTINGS_HELP          #language en-US "The default system, and whether the list of systems is shown at boot."
+#string STR_BOOT_STYLE_PROMPT           #language en-US "Boot Style"
+#string STR_BOOT_STYLE_HELP             #language en-US "Quick start: at boot, the systems are listed for a few seconds, then the default starts. The list is shown when there are two systems or more.\n\nNormal boot: no list; the logo countdown, then the boot order."
+#string STR_BOOT_STYLE_QUICK            #language en-US "Quick start (system picker)"
+#string STR_BOOT_STYLE_NORMAL           #language en-US "Normal boot"
+#string STR_DEFAULT_SYSTEM_PROMPT       #language en-US "Default System"
+#string STR_DEFAULT_SYSTEM_HELP         #language en-US "The system that starts when none is chosen: the first in the boot order. Choosing one here puts it first; a new order in Advanced Boot Options changes it too."
+#string STR_DEFAULT_SYSTEM_NONE         #language en-US "No system found"
+#string STR_PICKER_TIMEOUT_PROMPT       #language en-US "OS Selection Timeout"
+#string STR_PICKER_TIMEOUT_HELP         #language en-US "Seconds the list of systems is shown at boot. When the time is up the default starts. A choice in the list does not change the default."
+#string STR_BOOT_SETTINGS_ADVANCED      #language en-US "Advanced Boot Options"
+#string STR_BOOT_SETTINGS_ADVANCED_HELP #language en-US "Add and delete boot options, and change the whole boot order."
 
 /*
  * Simplified Chinese.  Every run of CJK text is bracketed by \wide ... \narrow,
@@ -38,8 +57,25 @@
 
 #string STR_PICKER_TITLE       #language zh-Hans "\wide选择要启动的系统\narrow"
 #string STR_PICKER_DEFAULT     #language zh-Hans "\wide（默认）\narrow"
-#string STR_PICKER_WHERE       #language zh-Hans "\wide在设置中更改默认项：\narrowRK3576 \wide平台配置\narrow > \wide启动。\narrow"
+#string STR_PICKER_WHERE       #language zh-Hans "\wide在设置中更改默认项：启动设置。\narrow"
 #string STR_PICKER_KEYS        #language zh-Hans "\wide上下键移动，\narrowEnter \wide启动，\narrowEsc \wide进入设置。\narrow"
 #string STR_PICKER_KEYS_TOUCH  #language zh-Hans "\wide上下键（拖动）移动，\narrowEnter\wide（轻点）启动，\narrowEsc\wide（双指）进入设置。\narrow"
 #string STR_PICKER_STARTING    #language zh-Hans "%s \wide将在\narrow %u \wide秒后启动。\narrow"
 #string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"
+#string STR_PICKER_CONTINUE    #language zh-Hans "\wide继续常规启动\narrow"
+#string STR_PICKER_SETUP       #language zh-Hans "\wide进入固件设置\narrow"
+
+#string STR_NULL_STRING                 #language zh-Hans ""
+#string STR_BOOT_SETTINGS_TITLE         #language zh-Hans "\wide启动设置\narrow"
+#string STR_BOOT_SETTINGS_HELP          #language zh-Hans "\wide默认系统，以及开机时是否列出系统。\narrow"
+#string STR_BOOT_STYLE_PROMPT           #language zh-Hans "\wide开机方式\narrow"
+#string STR_BOOT_STYLE_HELP             #language zh-Hans "\wide快速启动：开机时列出系统几秒，然后启动默认系统。有两个或更多系统时才列出。\narrow\n\n\wide常规启动：不列出系统，先是标志倒计时，然后按启动顺序启动。\narrow"
+#string STR_BOOT_STYLE_QUICK            #language zh-Hans "\wide快速启动（选择系统）\narrow"
+#string STR_BOOT_STYLE_NORMAL           #language zh-Hans "\wide常规启动\narrow"
+#string STR_DEFAULT_SYSTEM_PROMPT       #language zh-Hans "\wide默认系统\narrow"
+#string STR_DEFAULT_SYSTEM_HELP         #language zh-Hans "\wide没有选择时启动的系统，也就是启动顺序里的第一个。在这里选择会把它放到最前；在高级启动选项里改启动顺序也会改变它。\narrow"
+#string STR_DEFAULT_SYSTEM_NONE         #language zh-Hans "\wide没有找到系统\narrow"
+#string STR_PICKER_TIMEOUT_PROMPT       #language zh-Hans "\wide选择菜单等待时间\narrow"
+#string STR_PICKER_TIMEOUT_HELP         #language zh-Hans "\wide开机时列出系统的秒数。时间到了启动默认系统。在列表里选择不会改变默认系统。\narrow"
+#string STR_BOOT_SETTINGS_ADVANCED      #language zh-Hans "\wide高级启动选项\narrow"
+#string STR_BOOT_SETTINGS_ADVANCED_HELP #language zh-Hans "\wide添加和删除启动项，修改完整的启动顺序。\narrow"

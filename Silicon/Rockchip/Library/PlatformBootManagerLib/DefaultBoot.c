@@ -6,8 +6,10 @@
   with Windows on eMMC and NVMe, deletes the other's), so the last one run
   became the default, and a crashing one a boot loop (2026-11-28).
 
-  The setting DefaultBootOs (RK3576 Platform Configuration > Boot, read
-  through PcdDefaultBootOs) says which entry:
+  The variable DefaultBootOs (read through PcdDefaultBootOs) says which
+  entry.  The Boot Settings page (BootSettings.c) sets 5 when Armbian
+  (U-Boot) is chosen as "Default System" and 0 when a Windows is; 1 to 4
+  and 255 are set only by tools:
 
     0    remembered: the boot target in the variable DefaultBootTarget.
          While there is none (a new variable store, or the first boot
@@ -38,7 +40,8 @@
   A choice made by hand: the first active entry of BootOrder is noted at the
   end of AfterConsole.  When a different entry is first at ReadyToBoot or
   at a reset before the OS has started, BootOrder was changed in setup
-  (Boot Maintenance Manager) or the UEFI Shell in this boot, never by an
+  (Boot Settings > Default System, Boot Maintenance Manager > Advanced Boot
+  Options > Change Boot Order) or the UEFI Shell in this boot, never by an
   OS, whose changes come after ExitBootServices.  That entry becomes
   DefaultBootTarget, and any other setting (1-5) goes back to 0.
 
@@ -510,8 +513,8 @@ PlatformDefaultIsArmbian (
   return DefaultMode () == WBP_DEFAULT_ARMBIAN;
 }
 
-BOOLEAN
-PlatformIsWindowsOption (
+UINTN
+PlatformWindowsOptionEsp (
   IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
   )
 {
@@ -524,13 +527,24 @@ PlatformIsWindowsOption (
 
   Match    = FALSE;
   EspCount = PlatformWindowsFound (Kind, Seen, DEFAULT_MAX_ESPS);
-  for (Index = 0; (Index < EspCount) && !Match; Index++) {
+  for (Index = 0; Index < EspCount; Index++) {
     Target = PlatformWindowsTarget (Index);
     if (Target != NULL) {
       Match = DefaultSameTarget (Target, Option->FilePath);
       FreePool (Target);
+      if (Match) {
+        return Index;
+      }
     }
   }
 
-  return Match;
+  return MAX_UINTN;
+}
+
+BOOLEAN
+PlatformIsWindowsOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  return PlatformWindowsOptionEsp (Option) != MAX_UINTN;
 }

@@ -44,6 +44,7 @@
 #include "CpuPerf.h"
 #include "Display.h"
 #include "ComboPhy.h"
+#include <Guid/BootSettingsFormSet.h>
 
 extern UINT8  RK3576DxeHiiBin[];
 extern UINT8  RK3576DxeStrings[];
@@ -375,7 +376,10 @@ SetupNetworkTimeSyncVariables (
 /**
   The same for DefaultBootOs (PlatformBootManagerLib's DefaultBoot.c reads
   it through PcdDefaultBootOs): 0 to 5 and 255 mean something.  And for
-  OsPickerTimeout (OsPicker.c, PcdOsPickerTimeout): 0 to 30 seconds.
+  OsPickerTimeout (OsPicker.c, PcdOsPickerTimeout): 0 to 30 seconds (the
+  Boot Settings page sets 1 to 30; 0, from an older firmware, reads as
+  "normal boot").  And for BootStyle (BootSettings.c): 0 quick start, 1
+  normal boot.
 **/
 STATIC
 VOID
@@ -398,6 +402,20 @@ SetupDefaultBootOsVariables (
   Status = gRT->GetVariable (L"OsPickerTimeout", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > 30)) {
     Status = PcdSet8S (PcdOsPickerTimeout, FixedPcdGet8 (PcdOsPickerTimeoutDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  Size   = sizeof (Var8);
+  Status = gRT->GetVariable (BOOT_STYLE_VARIABLE, &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
+  if (EFI_ERROR (Status) || (Var8 > BOOT_STYLE_NORMAL)) {
+    Var8   = BOOT_STYLE_QUICK;
+    Status = gRT->SetVariable (
+                    BOOT_STYLE_VARIABLE,
+                    &gRK3576DxeFormSetGuid,
+                    EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                    sizeof (Var8),
+                    &Var8
+                    );
     ASSERT_EFI_ERROR (Status);
   }
 }
