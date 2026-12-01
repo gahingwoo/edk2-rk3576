@@ -15,8 +15,10 @@
   counts).  Its name is the description of the default entry in that ESP's
   BCD store ("Windows 11"), "Windows" when the store cannot be read, with
   the disk kind added ("Windows 11 (NVMe)") when more than one ESP has
-  Windows.  An existing option called exactly "Windows Boot Manager" is
-  renamed the same way.  Several options for the same partition become one
+  Windows.  An existing option is renamed the same way when its name
+  differs (Windows' own entry is named after {bootmgr}, "Windows Boot
+  Manager" or an older "Windows 10"); with no readable BCD, only one called
+  "Windows Boot Manager" is.  Several options for the same partition become one
   (WindowsBootPlan.h).
 
   An option is moved to the front of BootOrder only the first time the
@@ -33,8 +35,8 @@
   is a plain firmware application to Windows.
 
   The cost on a normal boot is one file open per ESP, one read of the
-  Boot#### variables and one of WindowsBootPartitions; the BCD is read only
-  when an option is added or renamed.
+  Boot#### variables and one of WindowsBootPartitions, and a read of the BCD
+  of each ESP that has an option.
 
   Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
 
@@ -287,10 +289,11 @@ WindowsFileInfo (
 
 /**
   Read the default entry's description from the ESP's BCD store into Name
-  (WINDOWS_NAME_CHARS), or WINDOWS_FALLBACK_NAME.
+  (WINDOWS_NAME_CHARS), or WINDOWS_FALLBACK_NAME.  TRUE when it was read
+  from the BCD.
 **/
 STATIC
-VOID
+BOOLEAN
 WindowsReadName (
   IN  CONST WINDOWS_ESP  *Esp,
   OUT CHAR16             *Name
@@ -355,7 +358,10 @@ WindowsReadName (
 
   if (Result != WBCD_OK) {
     StrCpyS (Name, WINDOWS_NAME_CHARS, WINDOWS_FALLBACK_NAME);
+    return FALSE;
   }
+
+  return TRUE;
 }
 
 /**
@@ -479,7 +485,7 @@ WindowsFindEsps (
   there is more than one Windows.
 **/
 STATIC
-VOID
+BOOLEAN
 WindowsOptionName (
   IN  CONST WINDOWS_ESP  *Esp,
   IN  UINTN              EspCount,
@@ -487,14 +493,17 @@ WindowsOptionName (
   IN  UINTN              NameChars
   )
 {
-  CHAR16  Description[WINDOWS_NAME_CHARS];
+  CHAR16   Description[WINDOWS_NAME_CHARS];
+  BOOLEAN  FromBcd;
 
-  WindowsReadName (Esp, Description);
+  FromBcd = WindowsReadName (Esp, Description);
   if (EspCount > 1) {
     UnicodeSPrint (Name, NameChars * sizeof (CHAR16), L"%s (%s)", Description, Esp->Kind);
   } else {
     StrCpyS (Name, NameChars, Description);
   }
+
+  return FromBcd;
 }
 
 /**
@@ -640,6 +649,7 @@ PlatformSyncWindowsBootOptions (
   BOOLEAN                       SeenChanged;
   UINTN                         Size;
   BOOLEAN                       WasSeen;
+  BOOLEAN                       FromBcd;
 
   mFoundEspCount = 0;
   ZeroMem (mFoundNames, sizeof (mFoundNames));
@@ -682,7 +692,22 @@ PlatformSyncWindowsBootOptions (
     if (MatchCount > 0) {
       Kept = (MatchCount > 1) ? WindowsMergeOptions (BootOptions, Match, MatchCount, &Esps[EspIndex]) : Match[0];
 
-      if (StrCmp (BootOptions[Kept].Description, WINDOWS_BOOTMGR_NAME) != 0) {
+      //
+      // The kept option takes the name the firmware would give it, so that
+      // Change Boot Order, the Boot Manager, Boot Settings and the picker
+      // all say "Windows 11".  Windows writes its own entry with the
+      // description of {bootmgr} in its BCD ("Windows Boot Manager", or
+      // an older "Windows 10"), and writes it again when it runs; that
+      // costs one variable write at the next boot.  Windows finds its
+      // entry by the {bootmgr} tag in the optional data, not by the name,
+      // so a renamed entry is still its own.  An unreadable BCD renames
+      // only "Windows Boot Manager", to "Windows".
+      //
+      FromBcd = WindowsOptionName (&Esps[EspIndex], EspCount, Name, ARRAY_SIZE (Name));
+      StrCpyS (mFoundNames[EspIndex], ARRAY_SIZE (mFoundNames[EspIndex]), Name);
+      if (  (StrCmp (BootOptions[Kept].Description, Name) == 0)
+         || (!FromBcd && (StrCmp (BootOptions[Kept].Description, WINDOWS_BOOTMGR_NAME) != 0)))
+      {
         DEBUG ((
           DEBUG_INFO,
           "%a: Boot%04x \"%s\" boots Windows on %s\n",
@@ -694,7 +719,13 @@ PlatformSyncWindowsBootOptions (
         continue;
       }
 
-      WindowsOptionName (&Esps[EspIndex], EspCount, Name, ARRAY_SIZE (Name));
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: Boot%04x \"%s\" is renamed\n",
+        __func__,
+        (UINT32)BootOptions[Kept].OptionNumber,
+        BootOptions[Kept].Description
+        ));
       NewDescription = AllocateCopyPool (StrSize (Name), Name);
       if (NewDescription == NULL) {
         continue;
@@ -709,10 +740,9 @@ PlatformSyncWindowsBootOptions (
 
       DEBUG ((
         DEBUG_INFO,
-        "%a: Boot%04x \"%s\" renamed \"%s\"%a: %r\n",
+        "%a: Boot%04x renamed \"%s\"%a: %r\n",
         __func__,
         (UINT32)BootOptions[Kept].OptionNumber,
-        WINDOWS_BOOTMGR_NAME,
         Name,
         WasSeen ? ", BootOrder kept" : " and moved to the front of BootOrder",
         Status
