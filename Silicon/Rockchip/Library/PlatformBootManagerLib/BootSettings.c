@@ -182,7 +182,7 @@ BootSettingsUpdateForm (
     // The name the picker shows (PlatformListSystems), not the option's
     // description.
     //
-    mSystemNames[Each] = HiiSetString (mHiiHandle, mSystemNames[Each], Systems[Each].Name, NULL);
+    mSystemNames[Each] = HiiSetString (mHiiHandle, mSystemNames[Each], (EFI_STRING)Systems[Each].Name, NULL);
     HiiCreateOneOfOptionOpCode (
       OneOf,
       mSystemNames[Each],
