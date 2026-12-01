@@ -129,7 +129,7 @@ STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
   L"Choose the system to start",
   L"(default)",
   L"Change the default in Setup: RK3576 Platform Configuration > Boot.",
-  L"Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup.",
+  L"Up/Down to move, Enter to start, Esc for Setup.",
   L"Starting %s in %u s.",
   L"Going on to the boot menu in %u s.",
 };
@@ -369,6 +369,18 @@ PickerLoadTexts (
   Language = PickerHasScreen () ? NULL : "en-US";   // NULL: PlatformLang
   for (Index = 0; Index < PickerTextCount; Index++) {
     mText[Index] = HiiGetString (HiiHandle, mTextIds[Index], Language);
+  }
+
+  //
+  // The touch gestures only where a touch screen drives the keys, as the
+  // boot prompt under the logo does.
+  //
+  if (PlatformHasTouchKeys ()) {
+    if (mText[PickerKeys] != NULL) {
+      FreePool (mText[PickerKeys]);
+    }
+
+    mText[PickerKeys] = HiiGetString (HiiHandle, STRING_TOKEN (STR_PICKER_KEYS_TOUCH), Language);
   }
 
   DEBUG ((DEBUG_INFO, "%a: texts in %a\n", __func__, (Language != NULL) ? Language : "the platform language"));

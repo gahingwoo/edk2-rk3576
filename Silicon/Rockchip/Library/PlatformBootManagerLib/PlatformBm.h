@@ -172,4 +172,13 @@ PlatformPickOs (
   VOID
   );
 
+/**
+  Whether a touch screen drives the keys (TouchKeysDxe's text input with an
+  absolute pointer).  PlatformBm.c.
+**/
+BOOLEAN
+PlatformHasTouchKeys (
+  VOID
+  );
+
 #endif // PLATFORM_BM_H_

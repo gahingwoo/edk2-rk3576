@@ -24,7 +24,8 @@
 #string STR_PICKER_TITLE       #language en-US "Choose the system to start"
 #string STR_PICKER_DEFAULT     #language en-US "(default)"
 #string STR_PICKER_WHERE       #language en-US "Change the default in Setup: RK3576 Platform Configuration > Boot."
-#string STR_PICKER_KEYS        #language en-US "Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup."
+#string STR_PICKER_KEYS        #language en-US "Up/Down to move, Enter to start, Esc for Setup."
+#string STR_PICKER_KEYS_TOUCH  #language en-US "Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup."
 #string STR_PICKER_STARTING    #language en-US "Starting %s in %u s."
 #string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
 
@@ -38,6 +39,7 @@
 #string STR_PICKER_TITLE       #language zh-Hans "\wide选择要启动的系统\narrow"
 #string STR_PICKER_DEFAULT     #language zh-Hans "\wide（默认）\narrow"
 #string STR_PICKER_WHERE       #language zh-Hans "\wide在设置中更改默认项：\narrowRK3576 \wide平台配置\narrow > \wide启动。\narrow"
-#string STR_PICKER_KEYS        #language zh-Hans "\wide上下键（拖动）移动，\narrowEnter\wide（轻点）启动，\narrowEsc\wide（双指）进入设置。\narrow"
+#string STR_PICKER_KEYS        #language zh-Hans "\wide上下键移动，\narrowEnter \wide启动，\narrowEsc \wide进入设置。\narrow"
+#string STR_PICKER_KEYS_TOUCH  #language zh-Hans "\wide上下键（拖动）移动，\narrowEnter\wide（轻点）启动，\narrowEsc\wide（双指）进入设置。\narrow"
 #string STR_PICKER_STARTING    #language zh-Hans "%s \wide将在\narrow %u \wide秒后启动。\narrow"
 #string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"

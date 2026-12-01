@@ -90,7 +90,6 @@ PlatformBmStrings (
   that is both a text input and an absolute pointer; the console splitter's
   own handle has both too and is left out.
 **/
-STATIC
 BOOLEAN
 PlatformHasTouchKeys (
   VOID
