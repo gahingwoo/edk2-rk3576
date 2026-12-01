@@ -18,9 +18,9 @@ ArmSoM CM5 核心板（RK3576）配 CM5-IO 底板。从 NVMe 启动 Fedora，从
 | USB-A（经过 Hub） | 可用 | 可用 | 可用 |
 | USB-C | USB 2.0 | USB 2.0 | 可用 |
 | 以太网 | 可用 | 可用 | 可用 |
-| GPU | 为系统上电 | wddm-mali-g52 桌面驱动只在 JLCLab (LCKFB) TaishanPi 3M 上跑过 | 可用（Panfrost） |
+| GPU | 为系统上电 | 可用（wddm-mali-g52） | 可用（Panfrost） |
 | HDMI 音频 | 已在 ACPI 里声明 | 未试过 | 无记录 |
-| WiFi、蓝牙 | 不用 | 不能用 | 无记录 |
+| WiFi、蓝牙 | 不用 | Wi-Fi 在 2.4 GHz 可用；蓝牙射频能启动，没试过配对（woa-rk3576 0.6.1 起） | 无记录 |
 
 ## 开始之前
 
@@ -56,7 +56,7 @@ CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-
 | "Armbian (U-Boot)" 单次启动 | **新增** | SPL 改为用主线 U-Boot v2026.10 加 Armbian 的 CM5-IO 板级文件和单次启动补丁编译；现在先试 SD 卡，和 TaishanPi 3M 一样 |
 | 风扇开关（"Fan"，默认开） | 早已具备（main，`fan-onoff`） | 极性仍未确定，见本板 RockchipPlatformLib.c 里的 `PwmFanSetSpeed`："开"会把引脚拉低，只有反相的解读正确时才是全速 |
 | 首次启动询问一次 CPU 频率 | 随 CPU Maximum Frequency **新增** | `cpu-ask-once`（已在 main）会在所有提供 Max 的板子上询问 |
-| Wi-Fi、蓝牙（BW3752-50B1 模组上的 BCM43752） | **已加** | 蓝牙：`\_SB.BTH0`（`RKCP4362`），UART4 M1，BT_REG_ON 为 GPIO1_C7，BT_WAKE 为 GPIO1_D4，配 woa-rk3576 的 bcm4345bt 和 BCM4362A2.hcd。Wi-Fi：设置项“SDIO Wi-Fi”（默认关）打开后固件配置 SDIO 并探测一次网卡，再装 `RKCPFE2D` 的 SSDT，给 bcmwlsdio 用（woa-rk3576 的 `cm5io-wifi-bt` 分支，没跑过）。引脚取自 ArmSoM-CM5-1V1 原理图第 11、17 页，和 TaishanPi 3M 相同，只有串口不同 |
+| Wi-Fi、蓝牙（BW3752-50B1 模组上的 BCM43752） | **已加** | 蓝牙：`\_SB.BTH0`（`RKCP4362`），UART4 M1，BT_REG_ON 为 GPIO1_C7，BT_WAKE 为 GPIO1_D4，配 woa-rk3576 的 bcm4345bt 和 BCM4362A2.hcd。Wi-Fi：设置项“SDIO Wi-Fi”（默认关）打开后固件配置 SDIO 并探测一次网卡，再装 `RKCPFE2D` 的 SSDT，给 woa-rk3576 的 Broadcom SDIO Wi-Fi 驱动用（woa-rk3576 0.6.0 起板测）。引脚取自 ArmSoM-CM5-1V1 原理图第 11、17 页，和 TaishanPi 3M 相同，只有串口不同 |
 | DSI 屏、触摸、触摸按键 | 不适用 | 底板有 DSI 接口，但没有测过屏；TaishanPi 3M 的代码针对它自己的屏 |
 | USB-C 设备等待 / USB-A VBUS 设备树修正 | 不需要 | CM5-IO 的 USB-C 口有供电；USB-A 的稳压器在主线设备树里是 PHY 的电源 |
 
