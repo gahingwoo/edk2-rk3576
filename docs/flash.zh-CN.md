@@ -15,13 +15,13 @@
 | `CM5IO-sdcard-edk2-<版本>.img` | ArmSoM CM5-IO | SD 卡（也可写到 eMMC，没有分区表） |
 | `CM5IO-emmc.sfdisk` | ArmSoM CM5-IO | 单独的 eMMC 分区表 |
 | `ROCK4D-spi-edk2-<版本>.img` | Radxa ROCK 4D | 16 MB SPI NOR，从扇区 0 开始 |
-| `TaishanPi3M-emmc-edk2-<版本>.img` | 立创泰山派 3M | eMMC，带分区表（p1 固件 64 MiB，p2 数据） |
-| `TaishanPi3M-sdcard-edk2-<版本>.img` | 立创泰山派 3M | SD 卡（也可写到 eMMC，没有分区表） |
-| `TaishanPi3M-emmc.sfdisk` | 立创泰山派 3M | 单独的 eMMC 分区表 |
+| `TaishanPi3M-emmc-edk2-<版本>.img` | JLCLab (LCKFB) TaishanPi 3M | eMMC，带分区表（p1 固件 64 MiB，p2 数据） |
+| `TaishanPi3M-sdcard-edk2-<版本>.img` | JLCLab (LCKFB) TaishanPi 3M | SD 卡（也可写到 eMMC，没有分区表） |
+| `TaishanPi3M-emmc.sfdisk` | JLCLab (LCKFB) TaishanPi 3M | 单独的 eMMC 分区表 |
 
 <!-- /generated -->
 
-正式版还带 `TaishanPi3M-spl-<版本>.bin`，即单独的泰山派 3M SPL（写到 eMMC 64 扇区）。
+正式版还带 `TaishanPi3M-spl-<版本>.bin`，即单独的 TaishanPi 3M SPL（写到 eMMC 64 扇区）。
 
 ### 滚动的 ci 构建
 
@@ -34,7 +34,7 @@
 - **Radxa ROCK 4D：** 用 USB-A 对 USB-A 线把上方的 USB 3.0 口接到电脑（USB-C 口只供电），
   按住 MaskROM 键再插电源。
 - **ArmSoM CM5-IO：** 按住 MaskROM 键再上电。MaskROM 口就是 USB-C 口，先拔掉上面接的其他东西。
-- **立创泰山派 3M：** 没有按键。断电，短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
+- **JLCLab (LCKFB) TaishanPi 3M：** 没有按键。断电，短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
   （照片见正式版附件 `TaishanPi3M-msk-pads.png`），把标着 `OTG+DP` 的 USB-C 口接到电脑，上电。
 - 已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
 
@@ -68,7 +68,7 @@ rkdeveloptool rd
 
 ## 只更新固件，保留其他内容
 
-用于已经装了 Windows、Linux 或其他分区的 eMMC（CM5-IO、泰山派 3M）。只写
+用于已经装了 Windows、Linux 或其他分区的 eMMC（CM5-IO、TaishanPi 3M）。只写
 <!-- generated:spl-sector -->64<!-- /generated --> 到 <!-- generated:keep-last -->43647<!-- /generated -->
 扇区（SPL 和固件），在存放 UEFI 设置的 <!-- generated:nvdata-sector -->43648<!-- /generated --> 扇区之前停下。
 网页刷机工具和 Maskrom Studio 里对应 "UEFI firmware, keep the partitions"。
@@ -118,7 +118,7 @@ Maskrom Studio 也能保留设置写入。从 SD 卡启动的 Linux 里用 `flas
 - SD 卡：`dd if=CM5IO-sdcard-edk2-<版本>.img of=/dev/sdX bs=1M status=progress conv=fsync`。
   设置保存在卡上。BootROM 先试 eMMC，所以只要 eMMC 上有引导程序，SD 卡就会被忽略。
 
-## 立创泰山派 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 BootROM 只读 eMMC，所以 eMMC 上至少要有 SPL。
 

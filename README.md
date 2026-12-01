@@ -26,7 +26,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 |---|---|---|---|
 | [ArmSoM CM5-IO](docs/boards/cm5io.md) | `cm5io` | eMMC or SD card | `CM5IO-emmc-edk2-<ver>.img`, `CM5IO-sdcard-edk2-<ver>.img` |
 | [Radxa ROCK 4D](docs/boards/rock4d.md) | `rock4d` | SPI NOR | `ROCK4D-spi-edk2-<ver>.img` |
-| [LCKFB TaishanPi 3M](docs/boards/tspi3m.md) | `tspi3m` | eMMC or SD card | `TaishanPi3M-emmc-edk2-<ver>.img`, `TaishanPi3M-sdcard-edk2-<ver>.img` |
+| [JLCLab (LCKFB) TaishanPi 3M](docs/boards/tspi3m.md) | `tspi3m` | eMMC or SD card | `TaishanPi3M-emmc-edk2-<ver>.img`, `TaishanPi3M-sdcard-edk2-<ver>.img` |
 
 <!-- /generated -->
 
@@ -36,7 +36,7 @@ What has run, on one unit of each board ([testing](docs/dev/testing.md)):
   Ethernet, audio, NPU.
 - CM5-IO: Linux (Fedora from NVMe), Windows 11 23H2 desktop from the eMMC.
 - TaishanPi 3M: Windows 11 23H2 with GPU, DSI touch screen, audio,
-  Bluetooth, NPU; Armbian edge [with limits](docs/linux.md#lckfb-taishanpi-3m).
+  Bluetooth, NPU; Armbian edge [with limits](docs/linux.md#jlclab-lckfb-taishanpi-3m).
 
 What each build contains: [board features](docs/BOARD-FEATURES.md).
 Serial console: 1500000 8N1.
@@ -86,7 +86,7 @@ scripts/package.sh cm5io      # -> out/CM5IO/
 
 ## Acknowledgements
 
-Thanks to [JLC](https://jlc.com/) (嘉立创) for sponsoring the LCKFB
+Thanks to [JLC](https://jlc.com/) (嘉立创) for sponsoring the JLCLab (LCKFB)
 TaishanPi 3M, its MIPI DSI screen, the fan and the EC20 4G module, and to
 [ArmSoM](https://www.armsom.org/) for sponsoring the CM5 module and the
 CM5-IO board.

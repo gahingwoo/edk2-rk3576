@@ -2,7 +2,7 @@
 
 [English](index.md) | 简体中文
 
-Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）：Radxa ROCK 4D、ArmSoM CM5-IO 和立创泰山派 3M。
+Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）：Radxa ROCK 4D、ArmSoM CM5-IO 和 JLCLab (LCKFB) TaishanPi 3M。
 
 ```
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
@@ -10,7 +10,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 
 ## 从一块新板子到 Windows 或 Linux
 
-1. 先看你的板子：[Radxa ROCK 4D](boards/rock4d.zh-CN.md)、[ArmSoM CM5-IO](boards/cm5io.zh-CN.md)、[立创泰山派 3M](boards/tspi3m.zh-CN.md)。
+1. 先看你的板子：[Radxa ROCK 4D](boards/rock4d.zh-CN.md)、[ArmSoM CM5-IO](boards/cm5io.zh-CN.md)、[JLCLab (LCKFB) TaishanPi 3M](boards/tspi3m.zh-CN.md)。
 2. 写入固件：见[刷写固件](flash.zh-CN.md)。最简单的是 [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) 和 [flash.gahingwoo.com](https://flash.gahingwoo.com/)。
 3. Windows 11 23H2（三块板子都可以）：见 [Windows](windows.zh-CN.md)。
 4. Linux：见 [Linux](linux.zh-CN.md)。用 Armbian 自己的 U-Boot、从启动管理器启动一次：[Armbian (U-Boot)](armbian-boot.zh-CN.md)。一块板子上有两个系统：[开机时选择系统](choose-system.zh-CN.md)。

@@ -25,7 +25,7 @@ The three NV regions ship erased (all `0xFF`). Zeros there read as a corrupt
 store rather than an empty one, and variables never initialise. On SPI NOR
 the variable driver reads and writes the flash itself.
 
-## CM5-IO and TaishanPi 3M: SD card or eMMC, 32 MB image
+## CM5-IO and JLCLab (LCKFB) TaishanPi 3M: SD card or eMMC, 32 MB image
 
 <!-- generated:layout-mmc -->
 

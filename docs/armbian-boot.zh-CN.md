@@ -16,18 +16,18 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 | 板子 | 固件 | Armbian 可以放在哪 | 测试情况 |
 |---|---|---|---|
-| 立创泰山派 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡：在一块板上测过。eMMC 分区和 USB 盘：还没测 |
+| JLCLab (LCKFB) TaishanPi 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡：在一块板上测过。eMMC 分区和 USB 盘：还没测 |
 | ArmSoM CM5-IO | 0.5.0 或更新 | SD 卡，固件在 eMMC 上 | SD 卡：在一块板上测过 |
 | Radxa ROCK 4D | 0.5.0 或更新 | 只能是 SD 卡 | SD 卡：在一块板上测过 |
 
-需要一个给你这块板子做的 Armbian 映像，而且要用 Armbian 的主线 U-Boot。泰山派 3M 上测的是 Armbian edge。
+需要一个给你这块板子做的 Armbian 映像，而且要用 Armbian 的主线 U-Boot。TaishanPi 3M 上测的是 Armbian edge。
 用 Rockchip 厂商 U-Boot 的映像（比如板厂自己的 Debian 或 Ubuntu）不支持。CM5-IO 请用 edge 映像。
 
-泰山派 3M 上已经装了 Windows 的话，用 0.5.0 映像按
+TaishanPi 3M 上已经装了 Windows 的话，用 0.5.0 映像按
 [只更新固件，保留其他内容](flash.zh-CN.md#只更新固件保留其他内容)写入固件。Windows 和设置都会保留，
 同时也会写入这个启动项需要的新引导程序。
 
-泰山派 3M 上 Armbian 放在哪：
+TaishanPi 3M 上 Armbian 放在哪：
 
 - **SD 卡。** 用任意映像写入工具把 Armbian 映像写到卡上，开机前插好卡。固件在 eMMC 上时，
   这张卡不会再自己启动 Armbian，只有选这个启动项才会。
@@ -48,7 +48,7 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 在 Armbian 里重启或关机。下一次启动就是 UEFI 固件。
 
-泰山派 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子在重启时会丢掉这个选择。请用启动管理器。
+TaishanPi 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子在重启时会丢掉这个选择。请用启动管理器。
 
 ## 保护好固件
 
@@ -67,12 +67,12 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 **选中后显示错误。** 提示里会说明原因。按任意键回到菜单。
 
-**选中后屏幕是黑的。** 黑一阵子是正常的。泰山派 3M 上 Armbian 的 U-Boot 不使用屏幕，要等 Armbian
+**选中后屏幕是黑的。** 黑一阵子是正常的。TaishanPi 3M 上 Armbian 的 U-Boot 不使用屏幕，要等 Armbian
 的内核启动它的显示驱动才有画面。几分钟后还没画面的话，接 1500000 8N1 的串口可以看到走到了哪一步；
 以 `ArmbianOnce/1` 开头的行来自引导程序。断电再开机就回到 UEFI 固件。
 
 **Armbian 启动了，但没有画面。** 走这条路时 Armbian 用它自己的设备树和设置驱动显示，固件的显示选项不起作用。
-HDMI 测过。泰山派 3M 上，Armbian 第一次看到 DSI 屏时会打开它的屏幕设置然后重启。这次重启会回到 UEFI，
+HDMI 测过。TaishanPi 3M 上，Armbian 第一次看到 DSI 屏时会打开它的屏幕设置然后重启。这次重启会回到 UEFI，
 所以再选一次 Armbian (U-Boot)。DSI 屏走这条路还没测过。
 
 **我想默认启动 Armbian。** 不支持。这个启动项从不进入正常的启动顺序，所以死机或断电后总能回到可用的 UEFI。

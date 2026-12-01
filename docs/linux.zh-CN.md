@@ -12,7 +12,7 @@ Fedora（ROCK 4D 上是 44，CM5-IO 上是 45）用 Fedora ARM64 U 盘装到 NVM
 2. 从启动管理器启动 Fedora 安装 U 盘。
 3. 装到 NVMe 盘上。
 
-## 立创泰山派 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 跑的是 Armbian edge（Linux 7.3.4，GNOME），装在 eMMC 上 Windows 旁边一个 6 GB 的分区里，经 GRUB 启动。
 固件设备树在主线板级文件之外还描述了：ES8388 耳机编解码器、GT9271 触摸屏、PWM 背光、DSI 屏（接上时）、
@@ -40,4 +40,4 @@ ACPI / Device Tree 页的 "Force UEFI GOP Display"：
 - 安装程序不知道 Windows 也在这块 eMMC 上。上面的安装是手动写进 Windows 腾出来的分区的。
 - `rtc-hym8563: no valid clock/calendar values` 是正常的；时间来自网络。
 
-Armbian 官方给泰山派 3M 和 CM5-IO 的映像用 U-Boot 启动，不用本固件。
+Armbian 官方给 TaishanPi 3M 和 CM5-IO 的映像用 U-Boot 启动，不用本固件。

@@ -1,4 +1,4 @@
-# LCKFB TaishanPi 3M
+# JLCLab (LCKFB) TaishanPi 3M
 
 English | [简体中文](tspi3m.zh-CN.md)
 
@@ -38,7 +38,7 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 ## Install the firmware
 
 1. Write the `TaishanPi3M-emmc` image as a whole image
-   ([flashing](../flash.md#lckfb-taishanpi-3m)). This replaces LCKFB's stock
+   ([flashing](../flash.md#jlclab-lckfb-taishanpi-3m)). This replaces LCKFB's stock
    system.
 2. Later updates: "keep the partitions"
    ([flashing](../flash.md#updating-the-firmware-and-keeping-everything-else)),
@@ -82,4 +82,4 @@ leaves the ADC alone.
 
 ## Board facts
 
-[Hardware](../dev/hardware.md#lckfb-taishanpi-3m).
+[Hardware](../dev/hardware.md#jlclab-lckfb-taishanpi-3m).

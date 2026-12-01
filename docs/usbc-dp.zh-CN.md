@@ -2,12 +2,12 @@
 
 [English](usbc-dp.md) | 简体中文
 
-已在 `main` 上，默认关闭。泰山派 3M 或 CM5-IO 的 USB-C 口通过 DisplayPort Alt Mode 接显示器，在 Windows 下作为 HDMI 旁边的第二块屏。这里写固件这一半；Windows 显示驱动那一半见 wddm-mali-g52 的 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md)。**还没有在板子上跑过。** 选项关着时启动流程没有任何变化。
+已在 `main` 上，默认关闭。JLCLab (LCKFB) TaishanPi 3M 或 CM5-IO 的 USB-C 口通过 DisplayPort Alt Mode 接显示器，在 Windows 下作为 HDMI 旁边的第二块屏。这里写固件这一半；Windows 显示驱动那一半见 wddm-mali-g52 的 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md)。**还没有在板子上跑过。** 选项关着时启动流程没有任何变化。
 
 ## 用法
 
 1. **开机前**把 USB-C 显示器、扩展坞或转接头插好。
-2. 固件设置，RK3576 设置：**USB-C DisplayPort (experimental)** 设为 Enabled（只在泰山派 3M 和 CM5-IO 上出现）。
+2. 固件设置，RK3576 设置：**USB-C DisplayPort (experimental)** 设为 Enabled（只在 TaishanPi 3M 和 CM5-IO 上出现）。
 3. 在 Windows 里把显示驱动的 `UsbcDp` 设备参数设为 1。
 
 不支持：开机后再插（Windows 下没有 Type-C 驱动在跑）；给这个口供电的显示器（它把自己报成电源端，这个口得当受电端并交换数据角色）；在 DP 上显示开机画面。
@@ -16,7 +16,7 @@
 
 在 ExitBootServices 时，UsbHcd 的处理函数里，Type-C 测量和 USBDP PHY 的 USB3 初始化之间：
 
-1. `UsbTypeCGetOrientation`：FUSB302 照旧测 CC。一根线上有受电端就给 Rp；泰山派上它的 VBUS 开关打开。
+1. `UsbTypeCGetOrientation`：FUSB302 照旧测 CC。一根线上有受电端就给 Rp；TaishanPi 上它的 VBUS 开关打开。
 2. **`UsbTypeCDpAltModeEnter`**（新增，板级库）：CM5-IO 上打开 VBUS（GPIO2_B6，DTS 里的 `vcc_5v0_typec0`）；按插入方向设置 SBU 偏置脚 GPIO4_C4/C5（正插 0/1，反插 1/0，和主线 `phy-rockchip-usbdp.c` 一样）；然后调用 `Rk3576Fusb302DpAltMode`：
    - 另一根 CC 线上是 Ra（带 e-marker 的线、靠 VCONN 供电的转接头）就打开 VCONN，判断方法同 `tcpm_src_attach`。
    - 以 5 V 电源端兼 DFP 身份走 PD 2.0：Source_Capabilities（一个 5 V 900 mA 的 PDO，支持 USB 通信）、Request、Accept、PS_RDY。发十次 caps 都没有 Request：把 VBUS 关一秒再开，只做一次（在开机菜单期间已经放弃 PD 的受电端，只有 VBUS 掉过之后才会重来）。
@@ -32,7 +32,7 @@
 
 ## 为什么放在固件里，而不是 Windows 的 Type-C 驱动
 
-Windows 对端口控制器有这几条路：UCSI 需要一个 PPM（跑 PD 的 EC 固件），这两块板子都没有；`UcmTcpciCx` 是微软的软件 PD 引擎，带 DisplayPort alt mode 通知，但客户端接口按 TCPCI 设计（FUSB302 不是 TCPCI，客户端要把 TCPCI 语义映射到它基于 FIFO token 的寄存器上）；UcmCx 客户端则要自带一整套 PD 协议栈。这几条都需要 Windows 的 I2C、GPIO 驱动和 FUSB302 的 ACPI 设备；泰山派上 FUSB302 所在的 I2C2 还和 HYM8563 共用，而固件的运行时 RTC 服务正在替 Windows 驱动 HYM8563。
+Windows 对端口控制器有这几条路：UCSI 需要一个 PPM（跑 PD 的 EC 固件），这两块板子都没有；`UcmTcpciCx` 是微软的软件 PD 引擎，带 DisplayPort alt mode 通知，但客户端接口按 TCPCI 设计（FUSB302 不是 TCPCI，客户端要把 TCPCI 语义映射到它基于 FIFO token 的寄存器上）；UcmCx 客户端则要自带一整套 PD 协议栈。这几条都需要 Windows 的 I2C、GPIO 驱动和 FUSB302 的 ACPI 设备；TaishanPi 上 FUSB302 所在的 I2C2 还和 HYM8563 共用，而固件的运行时 RTC 服务正在替 Windows 驱动 HYM8563。
 
 对"开机前插好"这个目标，固件是最省事的地方：不要操作系统驱动，不要 ACPI 设备，运行时也没有总线共享问题，这份代码以后还能用来出开机画面。热插拔需要 Windows 驱动，那是第二阶段（见 wddm-mali-g52 的 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md)）。
 
@@ -53,7 +53,7 @@ Windows 对端口控制器有这几条路：UCSI 需要一个 PPM（跑 PD 的 E
 
 规模：PD 和 alt mode 连头文件约 760 行，PHY/时钟/电源部分约 150 行，选项和板级约 200 行。
 
-## 板上测试（泰山派 3M）
+## 板上测试（TaishanPi 3M）
 
 1. 从 PR 的 `build` 运行里下载 artifact `tspi3m-firmware`，取 `TaishanPi3M-emmc.img`。只写固件那一段，Windows 和 UEFI 设置都保留（[刷写固件](flash.zh-CN.md#只更新固件保留其他内容)）。
 2. 选项关（默认）：USB-C 上接 USB 硬盘启动一次 Windows，必须和以前一样（USB-C 仍是 USB 3，日志没有新行）。

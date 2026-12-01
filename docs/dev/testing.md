@@ -25,7 +25,7 @@ result.
 There is one unit of each board. Results go into the merge commit
 ("Board-verified on the TaishanPi 3M on <date>: ...") and the release notes
 ("How it was tested"). Several branches are often combined into one
-`test-all-<date>` image and run together on the TaishanPi 3M; the merge
+`test-all-<date>` image and run together on the JLCLab (LCKFB) TaishanPi 3M; the merge
 message names that image.
 
 ## Last recorded board runs

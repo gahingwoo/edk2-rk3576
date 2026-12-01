@@ -6,7 +6,7 @@ English | [简体中文](gallery.zh-CN.md)
 
 | | |
 |---|---|
-| ![Windows 11 on the TaishanPi 3M](imgs/tspi3m-win11-desktop.jpg) | Windows 11 23H2 on the LCKFB TaishanPi 3M, from the eMMC. The desktop is drawn on the Mali-G52 by [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52). |
+| ![Windows 11 on the TaishanPi 3M](imgs/tspi3m-win11-desktop.jpg) | Windows 11 23H2 on the JLCLab (LCKFB) TaishanPi 3M, from the eMMC. The desktop is drawn on the Mali-G52 by [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52). |
 | ![Windows 11 on the CM5-IO](imgs/cm5io-win11-desktop.jpg) | Windows 11 23H2 on the ArmSoM CM5-IO, from the eMMC: eight cores, 3.7 GB, the eMMC as C:, the NVMe, the SD card, Ethernet and both USB controllers. |
 | ![HWiNFO on the TaishanPi 3M](imgs/tspi3m-hwinfo.jpg) | HWiNFO on the TaishanPi 3M under Windows: eight cores, 3838 MB, the board and firmware names from SMBIOS, the Mali-G52. |
 | ![GNOME on the CM5-IO](imgs/cm5io-desktop.png) | GNOME About on the CM5-IO: Fedora 45 Workstation, kernel 7.2, 3.7 GiB, Mali-G52 through Panfrost. |

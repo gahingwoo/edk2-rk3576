@@ -20,7 +20,7 @@ column was seen with firmware 0.2.0 and woa-rk3576 0.1.0.
 | USB-A (behind a hub) | works | works | works |
 | USB-C | USB 2.0 | USB 2.0 | works |
 | Ethernet | works | works | works |
-| GPU | powered for the OS | wddm-mali-g52 desktop driver run on the TaishanPi 3M only | works (Panfrost) |
+| GPU | powered for the OS | wddm-mali-g52 desktop driver run on the JLCLab (LCKFB) TaishanPi 3M only | works (Panfrost) |
 | HDMI audio | declared in ACPI | not tried | not recorded |
 | WiFi, Bluetooth | not used | not working | not recorded |
 

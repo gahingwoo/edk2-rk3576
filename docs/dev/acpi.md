@@ -11,7 +11,7 @@ build setting or setup option decides it.
 |---|---|---|
 | ROCK 4D | ACPI + device tree | `Platform/Radxa/ROCK4D/AcpiTables/` |
 | CM5-IO | ACPI + device tree | `Platform/ArmSoM/CM5IO/AcpiTables/` |
-| TaishanPi 3M | ACPI + device tree | `Platform/LCKFB/TaishanPi3M/AcpiTables/` |
+| JLCLab (LCKFB) TaishanPi 3M | ACPI + device tree | `Platform/LCKFB/TaishanPi3M/AcpiTables/` |
 
 "Config Table Mode" in setup switches between ACPI + device tree, ACPI only
 and device tree only where ACPI is built. The SoC tables (MADT, GTDT, PPTT,

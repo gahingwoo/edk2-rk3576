@@ -3,7 +3,7 @@
 English | [简体中文](index.zh-CN.md)
 
 UEFI firmware (EDK2 / TianoCore) for Rockchip RK3576 boards: Radxa ROCK 4D,
-ArmSoM CM5-IO and LCKFB TaishanPi 3M.
+ArmSoM CM5-IO and JLCLab (LCKFB) TaishanPi 3M.
 
 ```
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
@@ -14,7 +14,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 ## From a new board to Windows or Linux
 
 1. Read your board's page: [Radxa ROCK 4D](boards/rock4d.md),
-   [ArmSoM CM5-IO](boards/cm5io.md), [LCKFB TaishanPi 3M](boards/tspi3m.md).
+   [ArmSoM CM5-IO](boards/cm5io.md), [JLCLab (LCKFB) TaishanPi 3M](boards/tspi3m.md).
 2. Write the firmware: [flashing](flash.md). The easiest ways are
    [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) and
    [flash.gahingwoo.com](https://flash.gahingwoo.com/).

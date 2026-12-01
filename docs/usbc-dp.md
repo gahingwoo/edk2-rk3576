@@ -2,7 +2,7 @@
 
 [English](usbc-dp.md) | [简体中文](usbc-dp.zh-CN.md)
 
-On `main`, off by default. A monitor on the USB-C port of a TaishanPi 3M or a CM5-IO
+On `main`, off by default. A monitor on the USB-C port of a JLCLab (LCKFB) TaishanPi 3M or a CM5-IO
 through DisplayPort Alt Mode, as a second display next to HDMI under
 Windows. The firmware's half is described here; the Windows display driver's
 half is wddm-mali-g52's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md). **Not run on a

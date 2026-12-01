@@ -16,17 +16,17 @@
 ## 在板子上
 
 每种板子只有一块。结果写在合并提交里（"Board-verified on the TaishanPi 3M on <date>: ..."）和正式版说明里
-（"How it was tested"）。经常把几个分支合在一个 `test-all-<date>` 映像里一起在泰山派 3M 上跑，合并信息里会写明是哪个映像。
+（"How it was tested"）。经常把几个分支合在一个 `test-all-<date>` 映像里一起在 JLCLab (LCKFB) TaishanPi 3M 上跑，合并信息里会写明是哪个映像。
 
 ## 最近记录的板上运行
 
 | 板子 | 最近一次 | 说明 |
 |---|---|---|
-| 泰山派 3M | 到 2026-11-24 为止的 `main` | 从 eMMC 启动 Windows 11 23H2 和 Armbian |
+| TaishanPi 3M | 到 2026-11-24 为止的 `main` | 从 eMMC 启动 Windows 11 23H2 和 Armbian |
 | CM5-IO | 固件 0.4.x | 用 0.4.x 启动过操作系统 |
 | ROCK 4D | 2026-11-26 的 `main` | 从 NVMe 启动 Windows 11 23H2（用 Maskrom Studio 安装），12 GB 板。Fedora 最后一次是在 0.2.1 之后跑的；0.2.1 的 SPL 由一位用户在 v1.12 板子（XMC 闪存）上跑过 |
 
-## 只在泰山派 3M 上跑过
+## 只在 TaishanPi 3M 上跑过
 
 - 网络校时、RTC 读取、CPU 空闲状态、CPU 频率选项、120 C 过温关机；
 - 在 ResetSystem 时把操作系统对变量的修改写到 eMMC（`efibootmgr -n` 和 `-o`）；

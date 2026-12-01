@@ -5,13 +5,13 @@
 每块板子的固件构建里包含什么，由 `scripts/gen-docs` 根据构建写出的 `features.json`
 （见 [features-json](dev/features-json.md)）生成；本页和代码不一致时 CI 会失败。这里说的是构建了什么，
 不是跑过什么：板上结果见各板子页面（[ROCK 4D](boards/rock4d.zh-CN.md)、[CM5-IO](boards/cm5io.zh-CN.md)、
-[泰山派 3M](boards/tspi3m.zh-CN.md)）。
+[JLCLab (LCKFB) TaishanPi 3M](boards/tspi3m.zh-CN.md)）。
 
 "有，X" 给出默认值；设置项那几行给出默认值，构建里不提供该选项时写"隐藏"。
 
 <!-- generated:feature-matrix -->
 
-| 功能 | CM5-IO | ROCK 4D | 泰山派 3M |
+| 功能 | CM5-IO | ROCK 4D | TaishanPi 3M |
 |---|---|---|---|
 | Windows（ACPI 表） | 有 | 有 | 有 |
 | Armbian (U-Boot) 一次启动 | 有 | 有 | 有 |

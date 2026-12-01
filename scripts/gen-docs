@@ -84,10 +84,11 @@ def boards():
         vendor = dsc.split("/")[1]
         text = open(os.path.join(ROOT, dsc), encoding="utf-8").read()
         m = need(re.search(r'PcdPlatformName\|"([^"]+)"', text), f"PcdPlatformName in {dsc}")
+        name = f"{vendor} {m.group(1)}"
         b = {
             "key": key,
             "platform": c["PLATFORM_NAME"],
-            "name": f"{vendor} {m.group(1)}",
+            "name": DISPLAY_NAMES.get(name, name),
             "short": m.group(1),
             "dsc": dsc,
             "medium": c.get("BOOT_MEDIUM", "spi"),
@@ -236,8 +237,14 @@ ZH = {
     "Values": "取值", "Default": "默认值", "Attributes": "属性",
 }
 
-# Board names as the Chinese pages write them.
-ZH_NAMES = {"LCKFB TaishanPi 3M": "立创泰山派 3M", "TaishanPi 3M": "泰山派 3M"}
+# Board names as the docs show them, where that is not "<vendor directory>
+# <PcdPlatformName>".  The board maker asked for the TaishanPi boards to be
+# shown under JLCLab; the directory and the SMBIOS vendor stay "LCKFB".
+DISPLAY_NAMES = {"LCKFB TaishanPi 3M": "JLCLab (LCKFB) TaishanPi 3M"}
+
+# Board names as the Chinese pages write them (none differ: the Chinese pages
+# use the same Latin names).
+ZH_NAMES = {}
 
 PHRASES = {
     "SPI NOR": "SPI NOR",

@@ -22,7 +22,7 @@ U-Boot it can start.
 
 | Board | Firmware | Where Armbian can be | Tested |
 |---|---|---|---|
-| LCKFB TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card: yes, on one board. eMMC partition and USB disk: not yet |
+| JLCLab (LCKFB) TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card: yes, on one board. eMMC partition and USB disk: not yet |
 | ArmSoM CM5-IO | 0.5.0 or later | SD card, firmware on the eMMC | SD card: yes, on one board |
 | Radxa ROCK 4D | 0.5.0 or later | SD card only | SD card: yes, on one board |
 

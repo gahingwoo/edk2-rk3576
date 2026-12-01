@@ -130,7 +130,7 @@ Chinese, and two code changes:
   are registered again with the new help text.
 - With a touch screen that types keys (a device that is both a text input and
   an absolute pointer, other than the console splitter; TouchKeysDxe on the
-  TaishanPi 3M) the key help names the gestures too: `<Enter>/tap=Select
+  JLCLab (LCKFB) TaishanPi 3M) the key help names the gestures too: `<Enter>/tap=Select
   Entry`, `Esc/2 fingers=Exit`, `/drag=Move Highlight`. Without one the bar
   is exactly as before. All of these fit the bar's columns at 80 columns.
 

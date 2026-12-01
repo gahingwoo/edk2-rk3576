@@ -3,7 +3,7 @@
 [English](hardware.md) | 简体中文
 
 固件所依赖的板级事实。每块板子上什么能用：[ROCK 4D](../boards/rock4d.zh-CN.md)、[CM5-IO](../boards/cm5io.zh-CN.md)、
-[泰山派 3M](../boards/tspi3m.zh-CN.md)。ACPI 设备见 [ACPI](acpi.zh-CN.md)。移植笔记见[历史记录](../history/2026-11-22-hardware-before-rewrite.md)。
+[JLCLab (LCKFB) TaishanPi 3M](../boards/tspi3m.zh-CN.md)。ACPI 设备见 [ACPI](acpi.zh-CN.md)。移植笔记见[历史记录](../history/2026-11-22-hardware-before-rewrite.md)。
 
 ## 所有板子共有
 
@@ -55,7 +55,7 @@ ACPI：映像在设备树之外同时安装 ACPI 表，和 CM5-IO 一样（Confi
 | 音频 | ES8388，在 I2C0 和 SAI1 上，接到一个 3 针排针（CN3），没有耳机孔；固件不描述它。SAI6 上的 HDMI 音频固件会描述（`PcdHdmiAudioPreset` 为 TRUE）。 |
 | 测试过的型号 | 4 GB |
 
-## 立创泰山派 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 | | |
 |---|---|
