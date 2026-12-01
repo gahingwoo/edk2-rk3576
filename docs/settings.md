@@ -24,6 +24,9 @@ several.
 | Device Manager > Network Stack Configuration | IPv6 Stack | `NetworkStackConfigData` @2 | Disabled, Enabled | Disabled | Disabled | Disabled |
 | Device Manager > Network Stack Configuration | PXE Boot | `NetworkStackConfigData` @3 | Disabled, Enabled | Enabled | Enabled | Enabled |
 | Device Manager > Network Stack Configuration | HTTP Boot | `NetworkStackConfigData` @4 | Disabled, Enabled | Disabled | Disabled | Disabled |
+| Boot Settings | Boot Style | `BootStyle` | Quick start (system picker), Normal boot | Quick start (system picker) | Quick start (system picker) | Quick start (system picker) |
+| Boot Settings | Default System | `DefaultBootOs` | Remembered, Windows on eMMC, Windows on NVMe, ... (7 choices) | Remembered | Remembered | Remembered |
+| Boot Settings | OS Selection Timeout | `OsPickerTimeout` | 0 to 30 | 3 | 3 | 3 |
 | RK3576 Platform Configuration | CPU Maximum Frequency | `CpuMaxFreq` | 1608 MHz, Max (2208 / 2016 MHz) | 1608 MHz | 1608 MHz | 1608 MHz |
 | RK3576 Platform Configuration | GPU voltage | `GpuRail775` | 750 mV (594 MHz), 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) |
 | RK3576 Platform Configuration | Save Screenshots To | `ScreenshotTarget` | Automatic (USB stick first), USB stick only, SD card only, Internal storage only | Automatic (USB stick first) | Automatic (USB stick first) | Automatic (USB stick first) |
@@ -79,6 +82,9 @@ several.
 |---|---|---|---|
 | `MemoryAttributeManagerData` | `efab3427-4793-4e9e-aa29-880c9a775b5f` | NV, BS | 1 |
 | `NetworkStackConfigData` | `663413e7-ed00-41f6-a824-a988d0459dc8` | NV, BS | 5 |
+| `BootStyle` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `DefaultBootOs` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `OsPickerTimeout` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `CpuMaxFreq` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `GpuRail775` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `ScreenshotTarget` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
