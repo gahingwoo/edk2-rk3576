@@ -3989,8 +3989,37 @@ Vop2DscCfgDone (
  *      enabled, i.e. a native driver will take the screen.  Without that a
  *      kernel with efifb or simpledrm draws into the running scanout, and
  *      stopping it would leave the screen dark.
- *  Only ever armed by a screen on MIPI0; an HDMI-only boot never registers
- *  the handler and is unchanged.
+ *
+ *  HDMI on VP0 gets the same teardown, minus step 3
+ *
+ *  Linux does have a CRTC for this port (every board here routes HDMI0 to
+ *  VP0 in its device tree), but it does not read the hardware state at
+ *  probe: it believes VP0 is off.  Until its first modeset, Esmart0 keeps
+ *  fetching this firmware's framebuffer, and vop2_enable() turns the VOP
+ *  IOMMU on underneath that DMA.  On the TaishanPi 3M with Armbian 7.3.4,
+ *  two HDMI boots out of three then logged
+ *
+ *    rk_iommu 27d07e00.iommu: Enable stall request timed out, status: 0x00040b
+ *    rk_iommu 27d07e00.iommu: Enable stall request timed out, status: 0x00001d
+ *
+ *  and POST_BUF_EMPTY on vp0, the same failure the DSI path had before the
+ *  teardown above, which 32 DSI boots since have not shown.  A U-Boot boot
+ *  hands Linux a VP0 in standby (its reset state) with no window, so steps
+ *  1 and 2 give Linux exactly what it gets there.
+ *
+ *  Step 3 is not done for HDMI.  Linux's VP0 is the same port, so
+ *  rk3576_set_intf_mux() writes HDMI0_IF_CTRL with MUX = 0 on top of what is
+ *  there, and the HDMI controller and PHY are reset and reprogrammed by
+ *  dw_hdmi_qp and phy-rockchip-samsung-hdptx; none of them is touched here.
+ *
+ *  The HDMI gate is the DSI one with the HDMI controller in place of the DSI
+ *  host: a Linux kernel, force GOP off, and a device tree in which the
+ *  dw-hdmi-qp node is enabled, so rockchip-drm will take the screen.  Every
+ *  case gates on the VOP node too.
+ *
+ *  One record per video port.  A port that also fed anything other than
+ *  HDMI0 or MIPI0 is left scanning, and a port lit for both (duplicate
+ *  output) is stopped only when the device tree has a driver for both.
  * ========================================================================== */
 
 #define RK3576_VP_INT_RAW_STATUS(Vp)   (0xAC + (Vp) * 0x10)
@@ -3999,41 +4028,39 @@ Vop2DscCfgDone (
 #define RK3576_DSP_HOLD_TIMEOUT_US     50000
 #define RK3576_DSP_HOLD_POLL_US        100
 
+#define VOP2_HANDOFF_IFS               (VOP_OUTPUT_IF_MIPI0 | VOP_OUTPUT_IF_HDMI0)
+
 typedef struct {
   BOOLEAN          Armed;
   VOP2             *Vop2;
-  UINT32           Vp;
   VOP2_WIN_DATA    *Win;
-} VOP2_DSI_HANDOFF;
+  UINT32           Interfaces;            /* VOP_OUTPUT_IF_* lit on this port */
+} VOP2_OS_HANDOFF;
 
-STATIC VOP2_DSI_HANDOFF  mDsiHandoff;
+STATIC VOP2_OS_HANDOFF  mHandoff[VOP2_VP_MAX];
+STATIC BOOLEAN          mHandoffRegistered;
 
 /**
-  Will the kernel's device tree bind a native driver to the DSI host?
+  Will the kernel's device tree bind a native driver to a node of this
+  compatible?
 
   Looked up by compatible, so the mainline (/soc/dsi@27d80000) and vendor
   layouts both match.  "okay", "ok" or no status at all means enabled.
 **/
 STATIC
 BOOLEAN
-Vop2DsiHandoffFdtHasDsi (
-  VOID
+Vop2HandoffFdtHasEnabled (
+  IN CONST VOID   *Fdt,
+  IN CONST CHAR8  *Compatible
   )
 {
-  VOID         *Fdt;
   INT32        Node;
   CONST CHAR8  *Status;
   INT32        Length;
 
-  if (EFI_ERROR (EfiGetSystemConfigurationTable (&gFdtTableGuid, &Fdt)) ||
-      (Fdt == NULL) || (FdtCheckHeader (Fdt) != 0))
-  {
-    return FALSE;
-  }
-
-  for (Node = FdtNodeOffsetByCompatible (Fdt, -1, "rockchip,rk3576-mipi-dsi2");
+  for (Node = FdtNodeOffsetByCompatible (Fdt, -1, Compatible);
        Node >= 0;
-       Node = FdtNodeOffsetByCompatible (Fdt, Node, "rockchip,rk3576-mipi-dsi2"))
+       Node = FdtNodeOffsetByCompatible (Fdt, Node, Compatible))
   {
     Status = FdtGetProp (Fdt, Node, "status", &Length);
     if ((Status == NULL) ||
@@ -4047,43 +4074,69 @@ Vop2DsiHandoffFdtHasDsi (
   return FALSE;
 }
 
+/**
+  Will Linux's own drivers take over everything this port was lit for?
+**/
+STATIC
+BOOLEAN
+Vop2HandoffFdtHasDrivers (
+  IN UINT32  Interfaces
+  )
+{
+  VOID  *Fdt;
+
+  if (EFI_ERROR (EfiGetSystemConfigurationTable (&gFdtTableGuid, &Fdt)) ||
+      (Fdt == NULL) || (FdtCheckHeader (Fdt) != 0))
+  {
+    return FALSE;
+  }
+
+  if (!Vop2HandoffFdtHasEnabled (Fdt, "rockchip,rk3576-vop")) {
+    return FALSE;
+  }
+
+  if (((Interfaces & VOP_OUTPUT_IF_MIPI0) != 0) &&
+      !Vop2HandoffFdtHasEnabled (Fdt, "rockchip,rk3576-mipi-dsi2"))
+  {
+    return FALSE;
+  }
+
+  if (((Interfaces & VOP_OUTPUT_IF_HDMI0) != 0) &&
+      !Vop2HandoffFdtHasEnabled (Fdt, "rockchip,rk3576-dw-hdmi-qp"))
+  {
+    return FALSE;
+  }
+
+  return TRUE;
+}
+
 STATIC
 VOID
-EFIAPI
-Vop2DsiHandoffOsHandler (
-  IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
+Vop2HandoffPort (
+  IN UINT32  Vp
   )
 {
   VOP2           *Vop2;
   VOP2_WIN_DATA  *Win;
-  UINT32         Vp;
+  UINT32         Interfaces;
   UINT32         VPOffset;
   UINT32         Waited;
   BOOLEAN        Held;
 
-  if (!mDsiHandoff.Armed) {
+  Vop2       = mHandoff[Vp].Vop2;
+  Win        = mHandoff[Vp].Win;
+  Interfaces = mHandoff[Vp].Interfaces;
+  VPOffset   = Vp * 0x100;
+
+  if ((Interfaces & ~VOP2_HANDOFF_IFS) != 0) {
+    DEBUG ((DEBUG_INFO, "VOP2: handoff: VP%u also feeds 0x%x, left scanning\n", Vp, Interfaces & ~VOP2_HANDOFF_IFS));
     return;
   }
 
-  if (Context->OsType != ExitBootServicesOsLinux) {
-    DEBUG ((DEBUG_INFO, "VOP2: DSI handoff: not a Linux kernel, VP%u left scanning\n", mDsiHandoff.Vp));
+  if (!Vop2HandoffFdtHasDrivers (Interfaces)) {
+    DEBUG ((DEBUG_INFO, "VOP2: handoff: no enabled VOP/DSI/HDMI driver node in the device tree for VP%u, left scanning\n", Vp));
     return;
   }
-
-  if (PcdGet8 (PcdFdtForceGop)) {
-    DEBUG ((DEBUG_INFO, "VOP2: DSI handoff: force GOP on, VP%u left scanning for simple-framebuffer\n", mDsiHandoff.Vp));
-    return;
-  }
-
-  if (!Vop2DsiHandoffFdtHasDsi ()) {
-    DEBUG ((DEBUG_INFO, "VOP2: DSI handoff: no enabled DSI host in the device tree, VP%u left scanning\n", mDsiHandoff.Vp));
-    return;
-  }
-
-  Vop2     = mDsiHandoff.Vop2;
-  Win      = mDsiHandoff.Win;
-  Vp       = mDsiHandoff.Vp;
-  VPOffset = Vp * 0x100;
 
   //
   // 1. The window off.  Window registers are shadowed and latch on this
@@ -4122,8 +4175,9 @@ Vop2DsiHandoffOsHandler (
   MmioWrite32 (Vop2->BaseAddress + RK3568_VP0_INT_CLR + Vp * 0x10, (RK3576_VP_INT_DSP_HOLD_VALID << 16) | RK3576_VP_INT_DSP_HOLD_VALID);
 
   //
-  // 3. The MIPI interface detached from the port, applied immediately:
-  //    EN, CLK_OUT_EN and MUX 0, but PIN_POL (bits 5:4) left at 3.
+  // 3. DSI only: the MIPI interface detached from the port, applied
+  //    immediately: EN, CLK_OUT_EN and MUX 0, but PIN_POL (bits 5:4) left
+  //    at 3.
   //
   //    rk3576_set_intf_mux() in Linux only ORs PIN_POL in and writes 0 for
   //    this panel's NHSYNC|NVSYNC mode, so whatever is here stays.  Measured
@@ -4132,60 +4186,103 @@ Vop2DsiHandoffOsHandler (
   //    and the screen lights; after this handoff wrote PIN_POL 0, Linux ran
   //    0x8010000b, VP2 and DSI looked healthy, and the screen stayed dark.
   //
-  Vop2Writel (
-    Vop2->BaseAddress,
-    RK3576_MIPI0_IF_CTRL,
-    (1U << RK3576_DSP_IF_CFG_DONE_IMD_BIT) | (3U << RK3576_DSP_IF_DCLK_DIV_SHIFT)
-    );
+  //    HDMI0_IF_CTRL is not touched: Linux drives HDMI0 from this same VP0
+  //    and rewrites the register itself.
+  //
+  if ((Interfaces & VOP_OUTPUT_IF_MIPI0) != 0) {
+    Vop2Writel (
+      Vop2->BaseAddress,
+      RK3576_MIPI0_IF_CTRL,
+      (1U << RK3576_DSP_IF_CFG_DONE_IMD_BIT) | (3U << RK3576_DSP_IF_DCLK_DIV_SHIFT)
+      );
+  }
 
   DEBUG ((
     DEBUG_INFO,
-    "VOP2: DSI handoff to Linux: %a off, VP%u standby %a %u us, MIPI0_IF_CTRL = 0x%08x\n",
+    "VOP2: handoff to Linux (%a): %a off, VP%u standby %a %u us\n",
+    (Interfaces == VOP2_HANDOFF_IFS) ? "HDMI0+MIPI0" :
+    ((Interfaces & VOP_OUTPUT_IF_HDMI0) != 0) ? "HDMI0" : "MIPI0",
     (Win != NULL) ? Win->Name : "no window",
     Vp,
     Held ? "after" : "NOT confirmed after",
-    Waited,
-    1U << RK3576_DSP_IF_CFG_DONE_IMD_BIT
+    Waited
     ));
 }
 
+STATIC
+VOID
+EFIAPI
+Vop2HandoffOsHandler (
+  IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
+  )
+{
+  UINT32  Vp;
+
+  for (Vp = 0; Vp < VOP2_VP_MAX; Vp++) {
+    if (!mHandoff[Vp].Armed) {
+      continue;
+    }
+
+    if (Context->OsType != ExitBootServicesOsLinux) {
+      DEBUG ((DEBUG_INFO, "VOP2: handoff: not a Linux kernel, VP%u left scanning\n", Vp));
+      continue;
+    }
+
+    if (PcdGet8 (PcdFdtForceGop)) {
+      DEBUG ((DEBUG_INFO, "VOP2: handoff: force GOP on, VP%u left scanning for simple-framebuffer\n", Vp));
+      continue;
+    }
+
+    Vop2HandoffPort (Vp);
+  }
+}
+
 /**
-  Remember the port and window a MIPI DSI screen was lit with, and have the
-  ExitBootServices hook call Vop2DsiHandoffOsHandler().
+  Remember the port, window and interface a screen was lit with, and have
+  the ExitBootServices hook call Vop2HandoffOsHandler().
 
   Called from Vop2Enable, which runs at BDS when the console is connected,
   long after ExitBootServicesHookDxe has installed its protocol; registering
   here rather than from a depex keeps this driver's dispatch unchanged.
+  Called once per connector, so a port lit for two (duplicate output)
+  collects both interfaces in one record.
 **/
 STATIC
 VOID
-Vop2DsiHandoffArm (
+Vop2HandoffArm (
   IN VOP2        *Vop2,
-  IN CRTC_STATE  *CrtcState
+  IN CRTC_STATE  *CrtcState,
+  IN UINT32      Interface
   )
 {
   EFI_STATUS                             Status;
   EXIT_BOOT_SERVICES_OS_NOTIFY_PROTOCOL  *Notify;
+  UINT32                                 Vp;
 
-  mDsiHandoff.Vop2 = Vop2;
-  mDsiHandoff.Vp   = CrtcState->CrtcID;
-  mDsiHandoff.Win  = Vop2FindWinByPhysID (Vop2, Vop2->VpPlaneMask[CrtcState->CrtcID].PrimaryPlaneId);
-
-  if (mDsiHandoff.Armed) {
-    return;                               /* a mode change: same handler */
-  }
-
-  Status = gBS->LocateProtocol (&gExitBootServicesOsNotifyProtocolGuid, NULL, (VOID **)&Notify);
-  if (!EFI_ERROR (Status)) {
-    Status = Notify->RegisterHandler (Notify, Vop2DsiHandoffOsHandler);
-  }
-
-  if (EFI_ERROR (Status) && (Status != EFI_ALREADY_STARTED)) {
-    DEBUG ((DEBUG_WARN, "VOP2: DSI handoff: cannot hook ExitBootServices (%r); Linux gets a running VP%u\n", Status, CrtcState->CrtcID));
+  Vp = CrtcState->CrtcID;
+  if (Vp >= VOP2_VP_MAX) {
     return;
   }
 
-  mDsiHandoff.Armed = TRUE;
+  mHandoff[Vp].Vop2        = Vop2;
+  mHandoff[Vp].Win         = Vop2FindWinByPhysID (Vop2, Vop2->VpPlaneMask[Vp].PrimaryPlaneId);
+  mHandoff[Vp].Interfaces |= Interface;
+
+  if (!mHandoffRegistered) {
+    Status = gBS->LocateProtocol (&gExitBootServicesOsNotifyProtocolGuid, NULL, (VOID **)&Notify);
+    if (!EFI_ERROR (Status)) {
+      Status = Notify->RegisterHandler (Notify, Vop2HandoffOsHandler);
+    }
+
+    if (EFI_ERROR (Status) && (Status != EFI_ALREADY_STARTED)) {
+      DEBUG ((DEBUG_WARN, "VOP2: handoff: cannot hook ExitBootServices (%r); Linux gets a running VP%u\n", Status, Vp));
+      return;
+    }
+
+    mHandoffRegistered = TRUE;
+  }
+
+  mHandoff[Vp].Armed = TRUE;
 }
 
 EFI_STATUS
@@ -4451,15 +4548,13 @@ Vop2Enable (
  #endif
 
   //
-  // A DSI screen alone on its port: stop it at ExitBootServices when Linux's
-  // own driver will take it (see "Handing a MIPI DSI screen over" above).
-  // A port that also feeds HDMI is left alone.
+  // Stop the port at ExitBootServices when Linux's own driver will take the
+  // screen (see "Handing a MIPI DSI screen over" above).  Every interface lit
+  // on the port is recorded; the handler only acts on HDMI0 and MIPI0 and
+  // leaves a port that fed anything else scanning.
   //
-  if ((Vop2->Version == VOP_VERSION_RK3576) &&
-      ((DisplayState->ConnectorState.OutputInterface & VOP_OUTPUT_IF_MIPI0) != 0) &&
-      ((DisplayState->ConnectorState.OutputInterface & ~VOP_OUTPUT_IF_MIPI0) == 0))
-  {
-    Vop2DsiHandoffArm (Vop2, CrtcState);
+  if (Vop2->Version == VOP_VERSION_RK3576) {
+    Vop2HandoffArm (Vop2, CrtcState, DisplayState->ConnectorState.OutputInterface);
   }
 
   return EFI_SUCCESS;
@@ -4485,6 +4580,14 @@ Vop2Disable (
     FALSE
     );
   Vop2Writel (Vop2->BaseAddress, RK3568_REG_CFG_DONE, CfgDone);
+
+  //
+  // Already stopped by us: nothing to hand off at ExitBootServices.
+  //
+  if (CrtcState->CrtcID < VOP2_VP_MAX) {
+    mHandoff[CrtcState->CrtcID].Armed      = FALSE;
+    mHandoff[CrtcState->CrtcID].Interfaces = 0;
+  }
 
   return EFI_SUCCESS;
 }

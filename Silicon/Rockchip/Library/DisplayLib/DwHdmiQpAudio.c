@@ -103,6 +103,7 @@
 #include <Library/RockchipDisplayLib.h>
 #include <Library/DwHdmiQpLib.h>
 #include <Guid/EventGroup.h>
+#include <Protocol/ExitBootServicesOsNotify.h>
 
 #include <VarStoreData.h>
 
@@ -194,6 +195,49 @@ typedef struct {
 STATIC DW_HDMI_QP_AUDIO_LINK  mAudioLink;
 STATIC EFI_EVENT              mAudioExitBootServicesEvent = NULL;
 
+//
+// The OS being started, from ExitBootServicesHookDxe, whose handlers run
+// before the ExitBootServices event group.  For Linux the VOP2 driver stops
+// the HDMI port in its handler, after which the controller's registers abort
+// on access; Linux programs HDMI audio itself, so the controller is left
+// alone then.  Unknown (no handler registered) keeps the old behaviour.
+//
+STATIC EXIT_BOOT_SERVICES_OS_TYPE  mAudioOsType       = ExitBootServicesOsUnknown;
+STATIC BOOLEAN                     mAudioOsRegistered = FALSE;
+
+STATIC
+VOID
+EFIAPI
+DwHdmiQpAudioOsHandler (
+  IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
+  )
+{
+  mAudioOsType = Context->OsType;
+}
+
+STATIC
+VOID
+DwHdmiQpAudioRegisterOsHandler (
+  VOID
+  )
+{
+  EFI_STATUS                             Status;
+  EXIT_BOOT_SERVICES_OS_NOTIFY_PROTOCOL  *Notify;
+
+  if (mAudioOsRegistered) {
+    return;
+  }
+
+  Status = gBS->LocateProtocol (&gExitBootServicesOsNotifyProtocolGuid, NULL, (VOID **)&Notify);
+  if (!EFI_ERROR (Status)) {
+    Status = Notify->RegisterHandler (Notify, DwHdmiQpAudioOsHandler);
+  }
+
+  if (!EFI_ERROR (Status) || (Status == EFI_ALREADY_STARTED)) {
+    mAudioOsRegistered = TRUE;
+  }
+}
+
 /**
   Whether the sink's EDID declares basic audio: a CEA-861 extension (tag
   0x02, revision 2 or later) with byte 3 bit 6 set.  That bit means the sink
@@ -266,6 +310,12 @@ DwHdmiQpAudioNoteLink (
   mAudioLink.VDisplay = ConnectorState->DisplayMode.VDisplay;
   mAudioLink.VRefresh = ConnectorState->DisplayMode.VRefresh;
   mAudioLink.Valid    = TRUE;
+
+  //
+  // At connector enable (BDS), long after ExitBootServicesHookDxe installed
+  // its protocol, as Vop2HandoffArm does.
+  //
+  DwHdmiQpAudioRegisterOsHandler ();
 }
 
 /**
@@ -480,6 +530,11 @@ DwHdmiQpAudioOnExitBootServices (
   }
 
   if (!mAudioLink.Valid) {
+    return;
+  }
+
+  if (mAudioOsType == ExitBootServicesOsLinux) {
+    DEBUG ((DEBUG_INFO, "HdmiAudio: Linux programs HDMI audio itself, controller left alone\n"));
     return;
   }
 

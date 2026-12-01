@@ -60,6 +60,7 @@
   gEfiEventExitBootServicesGuid
 
 [Protocols]
+  gExitBootServicesOsNotifyProtocolGuid
   gRockchipConnectorProtocolGuid
   gRockchipCrtcProtocolGuid
   gRockchipDsiPanelProtocolGuid
