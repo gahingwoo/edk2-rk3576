@@ -68,6 +68,24 @@ STATIC EFI_GUID  mPlatformBmStringsGuid = {
 };
 
 /**
+  The HII handle of PlatformBmStrings.uni, added to the HII database the
+  first time it is asked for.  NULL when that failed.
+**/
+EFI_HII_HANDLE
+PlatformBmStrings (
+  VOID
+  )
+{
+  STATIC EFI_HII_HANDLE  HiiHandle;
+
+  if (HiiHandle == NULL) {
+    HiiHandle = HiiAddPackages (&mPlatformBmStringsGuid, NULL, PlatformBootManagerLibStrings, NULL);
+  }
+
+  return HiiHandle;
+}
+
+/**
   Is there a touch screen that acts as a keyboard?  It is the one device
   that is both a text input and an absolute pointer; the console splitter's
   own handle has both too and is left out.
@@ -136,7 +154,7 @@ PlatformBmLogoPrompt (
     return Prompt;
   }
 
-  HiiHandle = HiiAddPackages (&mPlatformBmStringsGuid, NULL, PlatformBootManagerLibStrings, NULL);
+  HiiHandle = PlatformBmStrings ();
   Text      = NULL;
   if (HiiHandle != NULL) {
     Text = HiiGetString (

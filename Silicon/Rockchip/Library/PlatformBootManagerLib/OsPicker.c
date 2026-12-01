@@ -37,7 +37,22 @@
  *  default (PlatformBm.c), so that the restarts of a Windows setup reach
  *  Windows.
  *
- *  English only, as the setup menus.
+ *  Language: the picker's own texts (title, "(default)", the hints, the
+ *  countdown) come from PlatformBmStrings.uni through HiiGetString (), in
+ *  the language set in Setup ("Select Language", the PlatformLang
+ *  variable), as the setup menus and the boot prompt under the logo:
+ *  zh-Hans gives Simplified Chinese, anything else English.  The CJK
+ *  glyphs are ZhHansFontDxe's (scripts/gen-zh-hans-font.py, GNU Unifont).
+ *  The system names are the boot option descriptions, shown as they are.
+ *
+ *  Chinese needs a screen: with no graphics console among the text
+ *  outputs (a serial console alone), the picker speaks English.  When
+ *  there is a screen, the serial console gets the same text: TerminalDxe
+ *  (TTYTERM) sends it as UTF-8 and drops the \wide / \narrow markers.
+ *
+ *  A CJK character takes two columns.  Every line is laid out in columns,
+ *  counting the \wide / \narrow markers in the strings (PickerAppend),
+ *  so the highlight bar and the countdown line keep their width.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
  *
@@ -56,6 +71,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
+#include <Protocol/GraphicsOutput.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/SimpleTextIn.h>
 #include <Protocol/SimpleTextOut.h>
@@ -82,15 +98,48 @@ typedef struct {
   EFI_BOOT_MANAGER_LOAD_OPTION    *Option;    // in the Options array
 } PICKER_SYSTEM;
 
-STATIC CONST CHAR16  *mHeader[] = {
-  L"Choose the system to start",
-  L"",
+#define PICKER_LINE_SIZE    256 // CHAR16s, markers and padding included
+
+//
+// The picker's texts, in the order of mTextIds.  The English here is used
+// when the strings cannot be read from the HII database, and must match
+// the en-US strings of PlatformBmStrings.uni.
+//
+typedef enum {
+  PickerTitle,
+  PickerDefault,
+  PickerWhere,
+  PickerKeys,
+  PickerStarting,     // %s the system, %u the seconds
+  PickerGoingOn,      // %u the seconds
+  PickerTextCount
+} PICKER_TEXT;
+
+STATIC CONST EFI_STRING_ID  mTextIds[PickerTextCount] = {
+  STRING_TOKEN (STR_PICKER_TITLE),
+  STRING_TOKEN (STR_PICKER_DEFAULT),
+  STRING_TOKEN (STR_PICKER_WHERE),
+  STRING_TOKEN (STR_PICKER_KEYS),
+  STRING_TOKEN (STR_PICKER_STARTING),
+  STRING_TOKEN (STR_PICKER_GOING_ON),
 };
 
-STATIC CONST CHAR16  *mFooter[] = {
-  L"",
+STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
+  L"Choose the system to start",
+  L"(default)",
   L"Change the default in Setup: RK3576 Platform Configuration > Boot.",
+  L"Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup.",
+  L"Starting %s in %u s.",
+  L"Going on to the boot menu in %u s.",
 };
+
+STATIC CHAR16  *mText[PickerTextCount];
+
+//
+// Lines of text above and below the list of systems.
+//
+#define PICKER_HEADER_LINES  2    // the title and a blank line
+#define PICKER_FOOTER_LINES  2    // a blank line and PickerWhere
 
 /**
   Is an OS installation running: does a FAT volume hold OS_SETUP_PENDING
@@ -261,6 +310,191 @@ PickerFirstInOrder (
   return Index;
 }
 
+/**
+  Is one of the text outputs a graphics console, the one that can draw the
+  CJK glyphs?  GraphicsConsoleDxe puts its text output on the handle of the
+  GOP it draws on; the console splitter's own handle has both too and is
+  left out.
+**/
+STATIC
+BOOLEAN
+PickerHasScreen (
+  VOID
+  )
+{
+  EFI_HANDLE  *Handles;
+  UINTN       Count;
+  UINTN       Index;
+  VOID        *Interface;
+  BOOLEAN     Found;
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiGraphicsOutputProtocolGuid, NULL, &Count, &Handles))) {
+    return FALSE;
+  }
+
+  Found = FALSE;
+  for (Index = 0; (Index < Count) && !Found; Index++) {
+    if (  (Handles[Index] != gST->ConsoleOutHandle)
+       && !EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleTextOutProtocolGuid, &Interface)))
+    {
+      Found = TRUE;
+    }
+  }
+
+  FreePool (Handles);
+  return Found;
+}
+
+/**
+  Read the picker's texts into mText: in the platform language when there
+  is a screen to draw them on, in English otherwise.  What cannot be read
+  stays NULL and PickerText () gives the English literal.
+**/
+STATIC
+VOID
+PickerLoadTexts (
+  VOID
+  )
+{
+  EFI_HII_HANDLE  HiiHandle;
+  CONST CHAR8     *Language;
+  UINTN           Index;
+
+  HiiHandle = PlatformBmStrings ();
+  if (HiiHandle == NULL) {
+    return;
+  }
+
+  Language = PickerHasScreen () ? NULL : "en-US";   // NULL: PlatformLang
+  for (Index = 0; Index < PickerTextCount; Index++) {
+    mText[Index] = HiiGetString (HiiHandle, mTextIds[Index], Language);
+  }
+
+  DEBUG ((DEBUG_INFO, "%a: texts in %a\n", __func__, (Language != NULL) ? Language : "the platform language"));
+}
+
+STATIC
+VOID
+PickerFreeTexts (
+  VOID
+  )
+{
+  UINTN  Index;
+
+  for (Index = 0; Index < PickerTextCount; Index++) {
+    if (mText[Index] != NULL) {
+      FreePool (mText[Index]);
+      mText[Index] = NULL;
+    }
+  }
+}
+
+STATIC
+CONST CHAR16 *
+PickerText (
+  IN PICKER_TEXT  Which
+  )
+{
+  return (mText[Which] != NULL) ? mText[Which] : mEnglish[Which];
+}
+
+/**
+  How many screen columns Text takes: two for each character in a
+  \wide run, one for the others, none for the markers.
+**/
+STATIC
+UINTN
+PickerColumns (
+  IN CONST CHAR16  *Text
+  )
+{
+  UINTN    Columns;
+  BOOLEAN  Wide;
+
+  Columns = 0;
+  Wide    = FALSE;
+  for ( ; *Text != L'\0'; Text++) {
+    if ((*Text == WIDE_CHAR) || (*Text == NARROW_CHAR)) {
+      Wide = (BOOLEAN)(*Text == WIDE_CHAR);
+    } else {
+      Columns += Wide ? 2 : 1;
+    }
+  }
+
+  return Columns;
+}
+
+/**
+  Append Text to Line so that it takes exactly Columns screen columns: cut
+  where the next character would not fit (a wide one is never split), and
+  padded with spaces.  The appended part starts and ends narrow, whatever
+  the console's state was.
+**/
+STATIC
+VOID
+PickerAppend (
+  IN OUT CHAR16        *Line,
+  IN     CONST CHAR16  *Text,
+  IN     UINTN         Columns
+  )
+{
+  UINTN    Length;
+  UINTN    Used;
+  UINTN    Need;
+  BOOLEAN  Wide;
+
+  Length = StrLen (Line);
+  if (Length + 2 >= PICKER_LINE_SIZE) {
+    return;
+  }
+
+  Line[Length++] = NARROW_CHAR;
+  Used           = 0;
+  Wide           = FALSE;
+  for ( ; (*Text != L'\0') && (Length + 2 < PICKER_LINE_SIZE); Text++) {
+    if ((*Text == WIDE_CHAR) || (*Text == NARROW_CHAR)) {
+      Wide           = (BOOLEAN)(*Text == WIDE_CHAR);
+      Line[Length++] = *Text;
+      continue;
+    }
+
+    Need = Wide ? 2 : 1;
+    if (Used + Need > Columns) {
+      break;
+    }
+
+    Line[Length++] = *Text;
+    Used          += Need;
+  }
+
+  Line[Length++] = NARROW_CHAR;
+  for ( ; (Used < Columns) && (Length + 1 < PICKER_LINE_SIZE); Used++) {
+    Line[Length++] = L' ';
+  }
+
+  Line[Length] = L'\0';
+}
+
+/**
+  Draw Text at Column, Row, in Columns columns.
+**/
+STATIC
+VOID
+PickerLine (
+  IN UINTN         Column,
+  IN UINTN         Row,
+  IN CONST CHAR16  *Text,
+  IN UINTN         Columns
+  )
+{
+  CHAR16  Line[PICKER_LINE_SIZE];
+
+  Line[0] = L'\0';
+  PickerAppend (Line, Text, Columns);
+  gST->ConOut->SetCursorPosition (gST->ConOut, Column, Row);
+  gST->ConOut->OutputString (gST->ConOut, Line);
+}
+
 STATIC
 VOID
 PickerDraw (
@@ -276,60 +510,48 @@ PickerDraw (
   )
 {
   EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *Out;
-  CHAR16                           Line[128];
-  CHAR16                           Name[64];
+  CHAR16                           Line[PICKER_LINE_SIZE];
+  CHAR16                           Text[PICKER_LINE_SIZE];
   UINTN                            Index;
   UINTN                            Y;
+  UINTN                            Tag;
 
   Out = gST->ConOut;
   Y   = Row;
-  for (Index = 0; Index < ARRAY_SIZE (mHeader); Index++) {
-    Out->SetCursorPosition (Out, Column, Y++);
-    Out->SetAttribute (Out, EFI_TEXT_ATTR ((Index == 0) ? EFI_WHITE : EFI_LIGHTGRAY, EFI_BLACK));
-    UnicodeSPrint (Line, sizeof (Line), L"%-*s", Width, mHeader[Index]);
-    Out->OutputString (Out, Line);
-  }
+  Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_WHITE, EFI_BLACK));
+  PickerLine (Column, Y++, PickerText (PickerTitle), Width);
+  Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
+  PickerLine (Column, Y++, L"", Width);
 
+  //
+  // "  > 1. Name ... (default)": the name gets what the prefix and the
+  // widest tag leave.
+  //
+  Tag = MAX (PickerColumns (PickerText (PickerDefault)), 9);
   for (Index = 0; Index < SystemCount; Index++) {
     Out->SetCursorPosition (Out, Column, Y++);
     Out->SetAttribute (Out, (Index == Choice) ? EFI_TEXT_ATTR (EFI_BLACK, EFI_LIGHTGRAY) : EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
-    StrnCpyS (Name, ARRAY_SIZE (Name), Systems[Index].Option->Description, ARRAY_SIZE (Name) - 1);
-    UnicodeSPrint (
-      Line,
-      sizeof (Line),
-      L"  %c %d. %-*s%-9s",
-      (Index == Choice) ? L'>' : L' ',
-      (INT32)Index + 1,
-      (Width > 8 + 9) ? Width - 8 - 9 : 1,
-      Name,
-      (Index == Default) ? L"(default)" : L""
-      );
+    UnicodeSPrint (Line, sizeof (Line), L"  %c %d. ", (Index == Choice) ? L'>' : L' ', (INT32)Index + 1);
+    PickerAppend (Line, Systems[Index].Option->Description, (Width > 8 + Tag) ? Width - 8 - Tag : 1);
+    PickerAppend (Line, L"", 1);
+    PickerAppend (Line, (Index == Default) ? PickerText (PickerDefault) : L"", Tag);
     Out->OutputString (Out, Line);
   }
 
   Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
-  for (Index = 0; Index < ARRAY_SIZE (mFooter); Index++) {
-    Out->SetCursorPosition (Out, Column, Y++);
-    UnicodeSPrint (Line, sizeof (Line), L"%-*s", Width, mFooter[Index]);
-    Out->OutputString (Out, Line);
-  }
+  PickerLine (Column, Y++, L"", Width);
+  PickerLine (Column, Y++, PickerText (PickerWhere), Width);
+  PickerLine (Column, Y++, PickerText (PickerKeys), Width);
 
-  Out->SetCursorPosition (Out, Column, Y++);
-  UnicodeSPrint (Line, sizeof (Line), L"%-*s", Width, L"Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup.");
-  Out->OutputString (Out, Line);
-
-  Out->SetCursorPosition (Out, Column, Y++);
   if (Counting && (Default != PICKER_NO_DEFAULT)) {
-    StrnCpyS (Name, ARRAY_SIZE (Name), Systems[Default].Option->Description, ARRAY_SIZE (Name) - 1);
-    UnicodeSPrint (Line, sizeof (Line), L"Starting %s in %u s. %-*s", Name, (UINT32)SecondsLeft, Width, L"");
+    UnicodeSPrint (Text, sizeof (Text), PickerText (PickerStarting), Systems[Default].Option->Description, (UINT32)SecondsLeft);
   } else if (Counting) {
-    UnicodeSPrint (Line, sizeof (Line), L"Going on to the boot menu in %u s. %-*s", (UINT32)SecondsLeft, Width, L"");
+    UnicodeSPrint (Text, sizeof (Text), PickerText (PickerGoingOn), (UINT32)SecondsLeft);
   } else {
-    UnicodeSPrint (Line, sizeof (Line), L"%-*s", Width, L"");
+    Text[0] = L'\0';
   }
 
-  Line[MIN (Width, ARRAY_SIZE (Line) - 1)] = L'\0';
-  Out->OutputString (Out, Line);
+  PickerLine (Column, Y++, Text, Width);
 }
 
 STATIC
@@ -430,7 +652,7 @@ PlatformPickOs (
 
   Width  = MIN (Columns > 2 ? Columns - 2 : Columns, 78);
   Column = (Columns - Width) / 2;
-  Row    = ARRAY_SIZE (mHeader) + SystemCount + ARRAY_SIZE (mFooter) + 2;
+  Row    = PICKER_HEADER_LINES + SystemCount + PICKER_FOOTER_LINES + 2;
   Row    = (Rows > Row) ? (Rows - Row) / 2 : 0;
 
   Status = gBS->CreateEvent (EVT_TIMER, TPL_CALLBACK, NULL, NULL, &Timer);
@@ -443,6 +665,7 @@ PlatformPickOs (
   Events[0] = gST->ConIn->WaitForKey;
   Events[1] = Timer;
 
+  PickerLoadTexts ();
   Out->EnableCursor (Out, FALSE);
   PickerClear ();
 
@@ -500,6 +723,7 @@ PlatformPickOs (
   }
 
   gBS->CloseEvent (Timer);
+  PickerFreeTexts ();
   PickerClear ();
 
   if (Start == PICKER_NO_DEFAULT) {

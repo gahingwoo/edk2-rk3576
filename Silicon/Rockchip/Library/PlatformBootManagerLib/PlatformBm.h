@@ -16,6 +16,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
+#include <Library/HiiLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootManagerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -149,6 +150,14 @@ PlatformIsArmbianOnceOption (
 **/
 BOOLEAN
 PlatformOsSetupPending (
+  VOID
+  );
+
+/**
+  The HII handle of PlatformBmStrings.uni (PlatformBm.c), or NULL.
+**/
+EFI_HII_HANDLE
+PlatformBmStrings (
   VOID
   );
 
