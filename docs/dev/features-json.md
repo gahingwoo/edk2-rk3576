@@ -20,7 +20,7 @@ does not.
 |---|---|
 | FV | the FFS files in `Build/<PLATFORM>/RELEASE_GCC/FV/FVMAIN.Fv`, named through `Guid.xref` (which also lists modules that are not in the FV, so it is only used for names) |
 | PCD | `#define _PCD_VALUE_*` in the `AutoGen.h` (and `AutoGen.c` arrays) of the modules in the FV; two modules disagreeing fails |
-| IFR | the compiled forms (`DEBUG/<vfr>.c`, `<name>Bin[]`) and strings (`OUTPUT/*StrDefs.hpk`) of the modules in the FV |
+| IFR | the compiled forms (`DEBUG/<vfr>.c`, `<name>Bin[]`) and strings (`OUTPUT/*StrDefs.hpk`) of the modules in the FV, and of the libraries in `FORM_LIBRARIES` whose module is |
 | SPL | `out/<PLATFORM>/spl.config` (only when `scripts/build-spl.sh` built the SPL), and the bytes of the image |
 
 ## features.json
@@ -70,6 +70,13 @@ variable store. Names set through a table go in `CREATED_FROM_TABLE` in
 The setup options stored in an EFI variable, for tools that change them
 offline (in the variable store on the boot medium). Source: IFR.
 
+The Boot Settings page keeps its questions in a buffer that its driver
+fills from `BootStyle` and `OsPickerTimeout`, and makes Default System
+(`BootOrder` plus `DefaultBootOs`) at run time. Those three are listed as
+options of their variables, which RK3576Dxe declares as efivarstores:
+`BUFFER_VARIABLES` and `RUNTIME_VARIABLES` in `scripts/features.py` say
+which, and the values the variable takes where the page offers fewer.
+
 | Field | Meaning |
 |---|---|
 | `schema` | 1 |
@@ -82,7 +89,7 @@ offline (in the variable store on the boot medium). Source: IFR.
 | `options[].offset`, `width` | byte offset and size of the value inside the variable; little-endian |
 | `options[].type` | `oneof`, `checkbox`, `numeric`, `string`, `orderedlist` |
 | `options[].default` | the default the form gives, or for `string` the empty string |
-| `options[].defaultSource` | `form`, or the PCD it was read from when the form takes its default from another variable that RK3576Dxe fills from that PCD (the display mode) |
+| `options[].defaultSource` | `form`, or the PCD it was read from when the form takes its default from another variable that RK3576Dxe fills from that PCD (the display mode), or for `DefaultBootOs` the PCD RK3576Dxe creates it from |
 | `options[].values[]` | `oneof`/`orderedlist`/`checkbox`: `value` and `label` (`en-US`, `zh-Hans`) |
 | `options[].min`, `max`, `step` | `numeric` |
 | `options[].minChars`, `maxChars`, `encoding` | `string` (UCS-2, NUL-terminated; `width` is `maxChars` x 2) |
@@ -90,7 +97,7 @@ offline (in the variable store on the boot medium). Source: IFR.
 | `options[].resetRequired` | the page asks for a reset after a change |
 | `options[].hiddenWhen[]`, `grayedOutWhen[]` | the conditions of the enclosing `suppressif`/`grayoutif`, as text over `<variable>@<offset>` (`expression not decoded` otherwise). Variables named `*Supported` are set at every boot by the firmware, not stored |
 | `options[].boardSupport` | for an option hidden by a `<X>Supported` variable: `pcd` (`Pcd<X>Supported`, or null when the firmware probes it at boot) and its `value` in this build |
-| `options[].module`, `formset` | the driver and formset GUID |
+| `options[].module`, `formset` | the driver and formset GUID; for a Boot Settings option, those of the efivarstore (RK3576Dxe) |
 | `omitted[]` | questions that are not here, with `reason`: kept by a driver through HII config access (no variable of their own), not stored, or no default in the build |
 
 ## FEATURES.json

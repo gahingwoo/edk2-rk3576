@@ -63,6 +63,45 @@ DEFAULT_FROM_PCD = {
     'DisplayModeCustomDefault': 'PcdDisplayModeCustomDefault',
 }
 
+# Setup forms built into a library: the library -> the FV module linking it.
+FORM_LIBRARIES = {'PlatformBootManagerLib': 'BdsDxe'}
+
+# The Boot Settings page (PlatformBootManagerLib BootSettingsVfr.vfr) keeps
+# its questions in a buffer, BootSettings, that BootSettings.c fills from
+# and writes back to UINT8 variables RK3576Dxe declares as efivarstores
+# (RK3576DxeHii.vfr, no question there).  A tool writes those variables,
+# so each is listed as an option of its variable (module and formset: the
+# efivarstore's), with the page's prompt, menu and values.
+#   (buffer, field offset) -> the variable, and where it accepts more than
+#   the page offers (RK3576Dxe.c SetupDefaultBootOsVariables).
+BUFFER_VARIABLES = {
+    ('BootSettings', 2): {'variable': 'BootStyle'},
+    # 0 is "no list" (normal boot) to OsPicker.c and PlatformBootStyle; the
+    # page shows that as Boot Style and offers 1 to 30.
+    ('BootSettings', 3): {'variable': 'OsPickerTimeout', 'min': 0},
+}
+
+# "Default System" on that page is made at run time (one choice per
+# Boot####, BootSettings.c), so it is not in the IFR.  It is BootOrder plus
+# DefaultBootOs; a tool sets DefaultBootOs, whose values are DefaultBoot.c's
+# (WindowsBootPlan.h WBP_DEFAULT_*).  The build has no strings for them.
+# Listed after the question on the buffer field 'page'.
+RUNTIME_VARIABLES = [{
+    'variable': 'DefaultBootOs',
+    'page': ('BootSettings', 2),
+    'prompt': {'en-US': 'Default System', 'zh-Hans': '默认系统'},
+    'defaultPcd': 'PcdDefaultBootOsDefault',
+    'values': [
+        (0, 'Remembered', '记住的'),
+        (1, 'Windows on eMMC', 'eMMC 上的 Windows'),
+        (2, 'Windows on NVMe', 'NVMe 上的 Windows'),
+        (3, 'Windows on SD card', 'SD 卡上的 Windows'),
+        (4, 'Windows on USB', 'USB 上的 Windows'),
+        (5, 'Armbian (U-Boot)', 'Armbian (U-Boot)'),
+        (255, 'Off', '关'),
+    ],
+}]
+
 
 def die(msg):
     print(f'features.py: {msg}', file=sys.stderr)
@@ -272,7 +311,7 @@ def decode_ifr(ifr, strings, module):
         t = text(sid) or {}
         return t.get('en-US') or next(iter(t.values()), None)
 
-    varstores, forms, refs, questions, omitted = {}, {}, [], [], []
+    varstores, forms, refs, questions, omitted, buffers = {}, {}, [], [], [], {}
     formset = None
     stack = []          # (opcode, payload) for each open scope
     form = None
@@ -305,6 +344,7 @@ def decode_ifr(ifr, strings, module):
         elif op == 0x24:    # VARSTORE (buffer, through a driver's config access)
             vid = struct.unpack_from('<H', b, 18)[0]
             varstores[vid] = None
+            buffers[vid] = b[22:b.index(b'\0', 22)].decode()
         elif op == 0x01:    # FORM
             fid, title = struct.unpack_from('<HH', b, 2)
             form = fid
@@ -318,10 +358,12 @@ def decode_ifr(ifr, strings, module):
         elif op in (0x05, 0x06, 0x07, 0x1C, 0x23):   # ONE_OF CHECKBOX NUMERIC STRING ORDERED_LIST
             prompt, _help, qid, vid, voff, qflags = struct.unpack_from('<HHHHHB', b, 2)
             kind = {0x05: 'oneof', 0x06: 'checkbox', 0x07: 'numeric', 0x1C: 'string', 0x23: 'orderedlist'}[op]
-            q = {'kind': kind, 'prompt_id': prompt, 'vid': vid, 'offset': voff, 'form': form,
+            q = {'kind': kind, 'prompt_id': prompt, 'vid': vid, 'offset': voff, 'form': form, 'buffer': buffers.get(vid),
                  'reset': bool(qflags & 0x10), 'readonly': bool(qflags & 0x01), 'options': [],
                  'suppress': [p['ops'] for k, p in stack if k == 'suppress'],
                  'grayout': [p['ops'] for k, p in stack if k == 'grayout']}
+            q['prompt'] = text(prompt) or {}
+            q['prompt_text'] = q['prompt'].get('en-US') or f'question {prompt}'
             if op in (0x05, 0x07):
                 f = b[13]
                 w = SIZES[f & 0x0F]
@@ -444,7 +486,7 @@ def expr_text(ops, varstores, qids):
     return t[1:-1] if t.startswith('(') and t.endswith(')') and t.count('(') == 1 else t
 
 
-def settings_from_formset(formset, varstores, forms, refs, questions, pcds, module, strings_qid):
+def settings_from_formset(formset, varstores, forms, refs, questions, pcds, module, strings_qid, efivars):
     parent = {}
     for frm, to in refs:
         if to != frm and to not in parent:
@@ -471,6 +513,11 @@ def settings_from_formset(formset, varstores, forms, refs, questions, pcds, modu
             continue   # made by the VFR compiler for "ideqval Var == n"; not on any page
         vs = varstores.get(q['vid'])
         label = q['prompt_text']
+        field = (q['buffer'], q['offset'])
+        mapped = BUFFER_VARIABLES.get(field) if not vs else None
+        if mapped:
+            vs = efivar(efivars, mapped['variable'], q['width'], module, field)
+            q = dict(q, offset=0, **{k: v for k, v in mapped.items() if k in ('min', 'max')})
         if not vs:
             omitted.append({'prompt': label, 'module': module,
                             'reason': 'not stored in an EFI variable of its own (a driver handles it through HII config access)'
@@ -535,20 +582,57 @@ def settings_from_formset(formset, varstores, forms, refs, questions, pcds, modu
                 v = pcds.get('Pcd' + m.group(1))
                 s['boardSupport'] = {'variable': m.group(1), 'pcd': 'Pcd' + m.group(1), 'value': bool(v)} if v is not None \
                     else {'variable': m.group(1), 'pcd': None, 'value': None}
+        if mapped:
+            s['module'], s['formset'] = vs['module'], vs['formset']
         out.append(s)
+        for r in RUNTIME_VARIABLES:
+            if mapped and r['page'] == field:
+                out.append(runtime_option(r, efivars, pcds, s['menu'], module, field))
     return out, omitted
+
+
+def efivar(efivars, name, width, module, field):
+    """The efivarstore named name, which a buffer field stands for."""
+    vs = efivars.get(name)
+    if not vs or vs['size'] != width:
+        die(f'{module}: {field[0]}@{field[1]} stands for {name}, which no compiled form '
+            f'declares as an efivarstore of {width} bytes (BUFFER_VARIABLES, RUNTIME_VARIABLES)')
+    return vs
+
+
+def runtime_option(r, efivars, pcds, menu, module, field):
+    vs = efivar(efivars, r['variable'], 1, module, field)
+    if r['defaultPcd'] not in pcds:
+        die(f'{r["variable"]}: {r["defaultPcd"]} is not in the build')
+    return {
+        'id': vs['name'],
+        'prompt': r['prompt'],
+        'menu': menu,
+        'variable': {'name': vs['name'], 'guid': vs['guid'], 'attributes': vs['attributes'],
+                     'attributeNames': attr_names(vs['attributes']), 'size': vs['size']},
+        'standalone': True,
+        'offset': 0,
+        'width': 1,
+        'type': 'oneof',
+        'resetRequired': False,
+        'default': pcds[r['defaultPcd']],
+        'defaultSource': r['defaultPcd'],
+        'values': [{'value': v, 'label': {'en-US': en, 'zh-Hans': zh}} for v, en, zh in r['values']],
+        'module': vs['module'],
+        'formset': vs['formset'],
+    }
 
 
 def hii_settings(arch_dir, modules, pcds, stores=None):
     """The settings of the compiled setup forms.  With stores, also appends
     (module, module source directory, efivarstore) for every efivarstore."""
-    settings, omitted = [], []
+    compiled = []
     for root, dirs, files in sorted(os.walk(arch_dir)):
         if os.path.basename(root) != 'DEBUG':
             continue
         moddir = os.path.dirname(root)
         mod = os.path.basename(moddir)
-        if mod not in modules:
+        if mod not in modules and FORM_LIBRARIES.get(mod) not in modules:
             continue
         for f in sorted(files):
             if not f.endswith('.c') or f == 'AutoGen.c':
@@ -564,37 +648,58 @@ def hii_settings(arch_dir, modules, pcds, stores=None):
             outdir = os.path.join(moddir, 'OUTPUT')
             hpk = [x for x in os.listdir(outdir) if x.endswith('StrDefs.hpk')] if os.path.isdir(outdir) else []
             strings = string_packages(os.path.join(outdir, hpk[0])) if hpk else {}
-            formset, varstores, forms, refs, questions = decode_ifr(ifr, strings, mod)
-            if not formset:
+            decoded = decode_ifr(ifr, strings, mod)
+            if not decoded[0]:
                 continue
             if stores is not None:
                 src = os.path.relpath(os.path.dirname(moddir), arch_dir)
-                stores += [(mod, src, v) for v in varstores.values() if v]
-            for q in questions:
-                t = {lang: tbl.get(q['prompt_id']) for lang, tbl in strings.items() if tbl.get(q['prompt_id'])}
-                q['prompt'] = t
-                q['prompt_text'] = t.get('en-US') or f'question {q["prompt_id"]}'
-            qid = qid_map(ifr, varstores)
-            s, om = settings_from_formset(formset, varstores, forms, refs, questions, pcds, mod, qid)
-            for x in s:
-                x['module'] = mod
-                x['formset'] = formset['guid']
-            settings += s
-            omitted += om
+                stores += [(mod, src, v) for v in decoded[1].values() if v]
+            compiled.append((mod, ifr, decoded))
+    return forms_settings(compiled, pcds)
+
+
+def forms_settings(compiled, pcds):
+    """The settings of [(module, IFR, decode_ifr's result)], all formsets
+    together: a buffer field (BUFFER_VARIABLES) takes its variable from
+    another formset's efivarstore."""
+    settings, omitted = [], []
+    efivars = {v['name']: dict(v, module=mod, formset=d[0]['guid'])
+               for mod, _ifr, d in compiled for v in d[1].values() if v}
+    for mod, ifr, (formset, varstores, forms, refs, questions) in compiled:
+        qid = qid_map(ifr, varstores)
+        s, om = settings_from_formset(formset, varstores, forms, refs, questions, pcds, mod, qid, efivars)
+        for x in s:
+            x.setdefault('module', mod)
+            x.setdefault('formset', formset['guid'])
+        settings += s
+        omitted += om
+    # A declared store with no option means the page was not found (0.6.1
+    # shipped without these three, and Maskrom Studio could not set them).
+    ids = {x['id'] for x in settings}
+    lost = [n for n in [m['variable'] for m in BUFFER_VARIABLES.values()] + [r['variable'] for r in RUNTIME_VARIABLES]
+            if n in efivars and n not in ids]
+    if lost:
+        die('efivarstores with no option (is the Boot Settings form in the build?): ' + ', '.join(lost))
     return settings, omitted
 
 
 def qid_map(ifr, varstores):
     """Question id -> (variable name, offset), including the questions the
-    VFR compiler makes for "ideqval Var == n" on a variable with no question."""
-    m, o = {}, 0
+    VFR compiler makes for "ideqval Var == n" on a variable with no question,
+    and the buffer fields BUFFER_VARIABLES maps to a variable."""
+    m, buffers, o = {}, {}, 0
     while o < len(ifr):
         op, ln = ifr[o], ifr[o + 1] & 0x7F
+        if op == 0x24:
+            buffers[struct.unpack_from('<H', ifr, o + 18)[0]] = ifr[o + 22:ifr.index(b'\0', o + 22)].decode()
         if op in (0x05, 0x06, 0x07, 0x1C, 0x23, 0x0F) and ln >= 13:
             _p, _h, qid, vid, voff = struct.unpack_from('<HHHHH', ifr, o + 2)
             vs = varstores.get(vid)
+            mapped = BUFFER_VARIABLES.get((buffers.get(vid), voff))
             if vs:
                 m[qid] = (vs['name'], voff)
+            elif mapped:
+                m[qid] = (mapped['variable'], 0)
         o += ln
     return m
 

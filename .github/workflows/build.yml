@@ -18,6 +18,8 @@ jobs:
         run: make -C scripts/tests/usbpd-host run
       - name: Windows BCD reader (WindowsBcd.h)
         run: make -C scripts/tests/bcd-host run
+      - name: Settings read from the setup forms (features.py)
+        run: python3 scripts/test_features.py
 
   firmware:
     # aarch64: scripts/build.sh uses the native toolchain there, so there is no
