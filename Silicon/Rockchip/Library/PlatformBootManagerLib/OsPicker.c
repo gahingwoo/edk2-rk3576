@@ -104,6 +104,7 @@ STATIC_ASSERT (SCAN_ESC == WBP_SCAN_ESC, "WindowsBootPlan.h scan codes");
 
 typedef struct {
   EFI_BOOT_MANAGER_LOAD_OPTION    *Option;    // in the Options array
+  CONST CHAR16                    *Name;      // PlatformListSystems
 } PICKER_SYSTEM;
 
 #define PICKER_LINE_SIZE    256 // CHAR16s, markers and padding included
@@ -573,7 +574,7 @@ PickerDraw (
     Out->SetCursorPosition (Out, Column, Y++);
     Out->SetAttribute (Out, (Index == Choice) ? EFI_TEXT_ATTR (EFI_BLACK, EFI_LIGHTGRAY) : EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
     UnicodeSPrint (Line, sizeof (Line), L"  %c %d. ", (Index == Choice) ? L'>' : L' ', (INT32)Index + 1);
-    PickerAppend (Line, Systems[Index].Option->Description, (Width > 8 + Tag) ? Width - 8 - Tag : 1);
+    PickerAppend (Line, Systems[Index].Name, (Width > 8 + Tag) ? Width - 8 - Tag : 1);
     PickerAppend (Line, L"", 1);
     PickerAppend (Line, (Index == Default) ? PickerText (PickerDefault) : L"", Tag);
     Out->OutputString (Out, Line);
@@ -599,7 +600,7 @@ PickerDraw (
   PickerLine (Column, Y++, PickerText (PickerKeys), Width);
 
   if (Counting && (Default != PICKER_NO_DEFAULT)) {
-    UnicodeSPrint (Text, sizeof (Text), PickerText (PickerStarting), Systems[Default].Option->Description, (UINT32)SecondsLeft);
+    UnicodeSPrint (Text, sizeof (Text), PickerText (PickerStarting), Systems[Default].Name, (UINT32)SecondsLeft);
   } else if (Counting) {
     UnicodeSPrint (Text, sizeof (Text), PickerText (PickerGoingOn), (UINT32)SecondsLeft);
   } else {
@@ -623,24 +624,48 @@ UINTN
 PlatformListSystems (
   IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
   IN  UINTN                         Count,
-  OUT UINTN                         *Index,
+  OUT PLATFORM_SYSTEM               *Systems,
   IN  UINTN                         Max
   )
 {
-  UINTN  Each;
-  UINTN  Found;
+  UINTN         Each;
+  UINTN         Found;
+  UINTN         Esp;
+  UINT64        EspsListed;
+  CONST CHAR16  *Name;
 
-  Found = 0;
+  Found      = 0;
+  EspsListed = 0;
   for (Each = 0; (Each < Count) && (Found < Max); Each++) {
     if ((Options[Each].Attributes & LOAD_OPTION_HIDDEN) != 0) {
       continue;
     }
 
-    if (  PlatformIsArmbianOnceOption (&Options[Each])
-       || (((Options[Each].Attributes & LOAD_OPTION_ACTIVE) != 0) && PlatformIsWindowsOption (&Options[Each])))
-    {
-      Index[Found++] = Each;
+    if (PlatformIsArmbianOnceOption (&Options[Each])) {
+      Systems[Found].Option = Each;
+      Systems[Found].Name   = Options[Each].Description;
+      Found++;
+      continue;
     }
+
+    if ((Options[Each].Attributes & LOAD_OPTION_ACTIVE) == 0) {
+      continue;
+    }
+
+    //
+    // One line per Windows: a second option for the same partition (one
+    // Windows wrote while this boot ran) is the same system.
+    //
+    Esp = PlatformWindowsOptionEsp (&Options[Each]);
+    if ((Esp >= 64) || ((EspsListed & LShiftU64 (1, Esp)) != 0)) {
+      continue;
+    }
+
+    EspsListed           |= LShiftU64 (1, Esp);
+    Name                  = PlatformWindowsName (Esp);
+    Systems[Found].Option = Each;
+    Systems[Found].Name   = (Name != NULL) ? Name : Options[Each].Description;
+    Found++;
   }
 
   return Found;
@@ -656,7 +681,7 @@ PlatformPickOs (
   EFI_BOOT_MANAGER_LOAD_OPTION     *Options;
   UINTN                            Count;
   PICKER_SYSTEM                    Systems[PICKER_MAX_SYSTEMS];
-  UINTN                            Found[PICKER_MAX_SYSTEMS];
+  PLATFORM_SYSTEM                  Found[PICKER_MAX_SYSTEMS];
   UINTN                            SystemCount;
   UINTN                            ItemCount;
   EFI_BOOT_MANAGER_LOAD_OPTION     BootManagerMenu;
@@ -696,7 +721,8 @@ PlatformPickOs (
   Options     = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
   SystemCount = PlatformListSystems (Options, Count, Found, PICKER_MAX_SYSTEMS);
   for (Index = 0; Index < SystemCount; Index++) {
-    Systems[Index].Option = &Options[Found[Index]];
+    Systems[Index].Option = &Options[Found[Index].Option];
+    Systems[Index].Name   = Found[Index].Name;
   }
 
   ItemCount = SystemCount + PICKER_ACTIONS;
@@ -852,7 +878,7 @@ PlatformPickOs (
     "%a: starting Boot%04x \"%s\"%a\n",
     __func__,
     (UINT32)Systems[Start].Option->OptionNumber,
-    Systems[Start].Option->Description,
+    Systems[Start].Name,
     (Start == Default) ? " (the default)" : ""
     ));
   EfiBootManagerBoot (Systems[Start].Option);

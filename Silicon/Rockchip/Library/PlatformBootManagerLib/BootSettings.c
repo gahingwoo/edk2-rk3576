@@ -107,7 +107,7 @@ BootSettingsSystems (
 {
   EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
   UINTN                         Count;
-  UINTN                         Index[BOOT_SETTINGS_MAX_SYSTEMS];
+  PLATFORM_SYSTEM               Systems[BOOT_SETTINGS_MAX_SYSTEMS];
   UINTN                         SystemCount;
   UINTN                         Each;
   BOOLEAN                       Armbian;
@@ -115,10 +115,10 @@ BootSettingsSystems (
   *Default    = BOOT_SETTINGS_NO_SYSTEM;
   Armbian     = PlatformDefaultIsArmbian ();
   Options     = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
-  SystemCount = PlatformListSystems (Options, Count, Index, BOOT_SETTINGS_MAX_SYSTEMS);
+  SystemCount = PlatformListSystems (Options, Count, Systems, BOOT_SETTINGS_MAX_SYSTEMS);
   for (Each = 0; Each < SystemCount; Each++) {
-    Numbers[Each] = (UINT16)Options[Index[Each]].OptionNumber;
-    if (Armbian && PlatformIsArmbianOnceOption (&Options[Index[Each]])) {
+    Numbers[Each] = (UINT16)Options[Systems[Each].Option].OptionNumber;
+    if (Armbian && PlatformIsArmbianOnceOption (&Options[Systems[Each].Option])) {
       *Default = Numbers[Each];
     }
   }
@@ -128,7 +128,7 @@ BootSettingsSystems (
   // among them (Armbian (U-Boot) is not active unless it is the default).
   //
   for (Each = 0; (Each < SystemCount) && (*Default == BOOT_SETTINGS_NO_SYSTEM); Each++) {
-    if ((Options[Index[Each]].Attributes & LOAD_OPTION_ACTIVE) != 0) {
+    if ((Options[Systems[Each].Option].Attributes & LOAD_OPTION_ACTIVE) != 0) {
       *Default = Numbers[Each];
     }
   }
@@ -153,7 +153,7 @@ BootSettingsUpdateForm (
 {
   EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
   UINTN                         Count;
-  UINTN                         Index[BOOT_SETTINGS_MAX_SYSTEMS];
+  PLATFORM_SYSTEM               Systems[BOOT_SETTINGS_MAX_SYSTEMS];
   UINTN                         SystemCount;
   UINTN                         Each;
   VOID                          *Start;
@@ -176,15 +176,19 @@ BootSettingsUpdateForm (
   Label->Number       = BOOT_SETTINGS_LABEL_SYSTEMS_END;
 
   Options     = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
-  SystemCount = PlatformListSystems (Options, Count, Index, BOOT_SETTINGS_MAX_SYSTEMS);
+  SystemCount = PlatformListSystems (Options, Count, Systems, BOOT_SETTINGS_MAX_SYSTEMS);
   for (Each = 0; Each < SystemCount; Each++) {
-    mSystemNames[Each] = HiiSetString (mHiiHandle, mSystemNames[Each], Options[Index[Each]].Description, NULL);
+    //
+    // The name the picker shows (PlatformListSystems), not the option's
+    // description.
+    //
+    mSystemNames[Each] = HiiSetString (mHiiHandle, mSystemNames[Each], Systems[Each].Name, NULL);
     HiiCreateOneOfOptionOpCode (
       OneOf,
       mSystemNames[Each],
       0,
       EFI_IFR_TYPE_NUM_SIZE_16,
-      Options[Index[Each]].OptionNumber
+      Options[Systems[Each].Option].OptionNumber
       );
   }
 

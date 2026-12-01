@@ -87,6 +87,12 @@ STATIC WINDOWS_ESP    mFoundEsps[WINDOWS_MAX_ESPS];
 STATIC UINT32         mFoundSeen[WINDOWS_MAX_ESPS];
 STATIC UINTN          mFoundEspCount;
 
+//
+// The name of each, as WindowsOptionName makes it, read the first time it
+// is asked for (PlatformWindowsName).
+//
+STATIC CHAR16  mFoundNames[WINDOWS_MAX_ESPS][WINDOWS_NAME_CHARS + 16];
+
 /**
   TRUE if Option carries bcdboot's optional data ("WINDOWS\0..."), that is,
   it is Windows' own entry.
@@ -636,6 +642,7 @@ PlatformSyncWindowsBootOptions (
   BOOLEAN                       WasSeen;
 
   mFoundEspCount = 0;
+  ZeroMem (mFoundNames, sizeof (mFoundNames));
   EspCount       = WindowsFindEsps (Esps);
   if (EspCount == 0) {
     DEBUG ((DEBUG_INFO, "%a: no EFI System Partition with Windows\n", __func__));
@@ -772,6 +779,29 @@ PlatformSyncWindowsBootOptions (
                     );
     DEBUG ((DEBUG_INFO, "%a: %u partition(s) remembered: %r\n", __func__, SeenCount, Status));
   }
+}
+
+/**
+  The name of the Windows on ESP Index of the last
+  PlatformSyncWindowsBootOptions: what an option the firmware adds or
+  renames for it is called ("Windows 11", "Windows 11 (NVMe)"), from that
+  ESP's BCD, whatever an existing option's description says.  NULL for an
+  Index out of range.
+**/
+CONST CHAR16 *
+PlatformWindowsName (
+  IN UINTN  Index
+  )
+{
+  if (Index >= mFoundEspCount) {
+    return NULL;
+  }
+
+  if (mFoundNames[Index][0] == L'\0') {
+    WindowsOptionName (&mFoundEsps[Index], mFoundEspCount, mFoundNames[Index], ARRAY_SIZE (mFoundNames[Index]));
+  }
+
+  return mFoundNames[Index];
 }
 
 /**

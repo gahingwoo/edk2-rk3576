@@ -513,8 +513,8 @@ PlatformDefaultIsArmbian (
   return DefaultMode () == WBP_DEFAULT_ARMBIAN;
 }
 
-BOOLEAN
-PlatformIsWindowsOption (
+UINTN
+PlatformWindowsOptionEsp (
   IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
   )
 {
@@ -527,13 +527,24 @@ PlatformIsWindowsOption (
 
   Match    = FALSE;
   EspCount = PlatformWindowsFound (Kind, Seen, DEFAULT_MAX_ESPS);
-  for (Index = 0; (Index < EspCount) && !Match; Index++) {
+  for (Index = 0; Index < EspCount; Index++) {
     Target = PlatformWindowsTarget (Index);
     if (Target != NULL) {
       Match = DefaultSameTarget (Target, Option->FilePath);
       FreePool (Target);
+      if (Match) {
+        return Index;
+      }
     }
   }
 
-  return Match;
+  return MAX_UINTN;
+}
+
+BOOLEAN
+PlatformIsWindowsOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  return PlatformWindowsOptionEsp (Option) != MAX_UINTN;
 }

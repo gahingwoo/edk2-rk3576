@@ -137,16 +137,42 @@ PlatformIsWindowsOption (
   );
 
 /**
-  The systems the picker lists, in BootOrder order: the shown Windows
-  entries that are active and "Armbian (U-Boot)" (OsPicker.c).  Fills Index
-  with their places in Options (EfiBootManagerGetLoadOptions order) and
-  returns how many, at most Max.
+  The name of the Windows on ESP Index, from its BCD (WindowsBoot.c).
+**/
+CONST CHAR16 *
+PlatformWindowsName (
+  IN UINTN  Index
+  );
+
+/**
+  The ESP index (PlatformWindowsTarget) of the Windows Option boots, or
+  MAX_UINTN (DefaultBoot.c).
+**/
+UINTN
+PlatformWindowsOptionEsp (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+//
+// A system the picker lists, and Boot Settings > Default System.
+//
+typedef struct {
+  UINTN           Option;     // its place in the Options array
+  CONST CHAR16    *Name;      // what both show
+} PLATFORM_SYSTEM;
+
+/**
+  The systems the picker lists, in BootOrder order: one per Windows the
+  firmware found (its first shown, active option) and "Armbian (U-Boot)"
+  (OsPicker.c).  A Windows is named after its BCD (PlatformWindowsName),
+  whatever its option's description says, so that every page shows the
+  same name.  Fills Systems and returns how many, at most Max.
 **/
 UINTN
 PlatformListSystems (
   IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
   IN  UINTN                         Count,
-  OUT UINTN                         *Index,
+  OUT PLATFORM_SYSTEM               *Systems,
   IN  UINTN                         Max
   );
 
