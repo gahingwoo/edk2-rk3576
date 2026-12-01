@@ -2,7 +2,7 @@
 
 [English](windows.md) | 简体中文
 
-Windows 11 23H2（build 22631）可以从 ArmSoM CM5-IO 和立创泰山派 3M 的 eMMC 启动，也可以从 Radxa ROCK 4D
+Windows 11 23H2（build 22631）可以从 ArmSoM CM5-IO 和 JLCLab (LCKFB) TaishanPi 3M 的 eMMC 启动，也可以从 Radxa ROCK 4D
 的 NVMe 启动。Windows 11 24H2 及以后的版本需要 ARMv8.1，在 RK3576（ARMv8.0）上跑不了。Windows 10 22H2
 应该能跑，还没试过。
 
@@ -15,7 +15,7 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 - [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：在电脑上通过 USB 安装，不用 U 盘。在 ROCK 4D 上跑过
   （把 Windows 装到 NVMe）。在 ROCK 4D 上它还能装 NVMe 上的 Windows 加 SD 卡上的 Armbian（固件 0.5.0 或更新）。
 
-两种方法都要求先写入本固件（见[刷写固件](flash.zh-CN.md)）：作为完整映像写到 eMMC（CM5-IO、泰山派 3M），
+两种方法都要求先写入本固件（见[刷写固件](flash.zh-CN.md)）：作为完整映像写到 eMMC（CM5-IO、TaishanPi 3M），
 或写到 SPI NOR（ROCK 4D）。
 
 装好后固件按版本名列出 Windows（"Windows 11"），并且优先启动它（见[固件菜单](firmware-menus.zh-CN.md#windows-启动项)）。
@@ -28,8 +28,8 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 | Windows 下的功能 | 需要的固件 |
 |---|---|
 | eMMC、SD、以太网、USB-A、NVMe（CM5-IO） | 0.4.0 或更新。更早的映像把 eMMC 跑在 148.5 MHz，Windows 下写入的文件可能悄悄损坏。 |
-| 泰山派 3M 的 DSI 屏 | 0.4.0 或更新 |
-| 泰山派 3M 的触摸、蓝牙、耳机孔、HDMI 音频、USB-C | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新 |
+| TaishanPi 3M 的 DSI 屏 | 0.4.0 或更新 |
+| TaishanPi 3M 的触摸、蓝牙、耳机孔、HDMI 音频、USB-C | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新 |
 | ROCK 4D 上的一切 | 0.5.0 或更新（更早的版本没有它的 ACPI 表） |
 
 ## 更多驱动
@@ -41,7 +41,7 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 
 ## 时钟
 
-泰山派 3M 的 RTC 保存不了有效时间，所以不插网线时（见[固件时钟](firmware-menus.zh-CN.md#时钟)），时间要等 Windows
+TaishanPi 3M 的 RTC 保存不了有效时间，所以不插网线时（见[固件时钟](firmware-menus.zh-CN.md#时钟)），时间要等 Windows
 自己同步才对。把 `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation\RealTimeIsUniversal`
 设为 1（REG_DWORD），让 Windows 把固件时钟当作 UTC。更多见 woa-rk3576 的
 [故障排查](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/troubleshooting.zh-CN.md)。

@@ -5,7 +5,7 @@ English | [简体中文](ARMBIAN-CHAINLOAD.zh-CN.md)
 Using it, not building it? Read the user guide: [Armbian (U-Boot)](armbian-boot.md).
 
 Developer notes for the boot manager entry **Armbian (U-Boot)**. Board-tested
-on the TaishanPi 3M (normal boot with the card in, the one-shot Armbian boot,
+on the JLCLab (LCKFB) TaishanPi 3M (normal boot with the card in, the one-shot Armbian boot,
 return to UEFI after reboot and power cycle); listing the entry only when a
 U-Boot is found has not been run on a board. ROCK 4D and CM5-IO:
 board-tested 2026-11-27 (one-shot Armbian boot from the SD card, request
@@ -211,7 +211,7 @@ last put there, and ArmbianOnce uses it as is.
 - **R7**: the SPL brings up the eMMC on every boot, also with the firmware on
   SD (a few ms).
 - **R8**: BootNext set from Windows does not survive a reset on the TaishanPi
-  3M (see [hardware](dev/hardware.md#lckfb-taishanpi-3m)), so "restart into
+  3M (see [hardware](dev/hardware.md#jlclab-lckfb-taishanpi-3m)), so "restart into
   Armbian" works from the boot manager only.
 
 ## Building

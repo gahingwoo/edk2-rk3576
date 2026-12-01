@@ -12,7 +12,7 @@
 
 <!-- generated:settings -->
 
-| 菜单 | 设置项 | 变量 | 取值 | CM5-IO | ROCK 4D | 泰山派 3M |
+| 菜单 | 设置项 | 变量 | 取值 | CM5-IO | ROCK 4D | TaishanPi 3M |
 |---|---|---|---|---|---|---|
 | Device Manager > EFI Memory Attribute Protocol | 启用协议 | `MemoryAttributeManagerData` | Disabled, Enabled | Enabled | Enabled | Enabled |
 | Device Manager > Network Stack Configuration | 网络协议栈 | `NetworkStackConfigData` @0 | Disabled, Enabled | Enabled | Enabled | Enabled |

@@ -47,9 +47,9 @@ Google 地址。它在后台运行，不会拖慢启动；拿到地址后 10 秒
 
 ## 操作系统写入的启动项
 
-在 SPI NOR 上（ROCK 4D），`efibootmgr` 或 `bcdboot` 写的启动项会立即保存。在 eMMC 上（CM5-IO、泰山派 3M），
+在 SPI NOR 上（ROCK 4D），`efibootmgr` 或 `bcdboot` 写的启动项会立即保存。在 eMMC 上（CM5-IO、JLCLab (LCKFB) TaishanPi 3M），
 除了 BootNext，这些改动在下次复位时丢失，除非打开 "Save OS Variable Changes to eMMC"（实验性，默认关）；
-打开后固件会在操作系统重启或关机时写入 eMMC。只在泰山派 3M 上测过。
+打开后固件会在操作系统重启或关机时写入 eMMC。只在 TaishanPi 3M 上测过。
 
 ## Windows 启动项
 
@@ -74,19 +74,19 @@ Armbian (U-Boot) 作为默认系统时，只在列出这个启动项时有效。
 
 - 显示设置页："Display Mode"、"Output Priority"、"Force Output"、"Duplicate Output"、"HDMI Signaling"。
 - "Screen Rotation" 旋转菜单、UEFI Shell 和触摸测试，不影响操作系统。
-- "Screen Brightness (%)"：泰山派 3M 的 DSI 背光，10% 到 100%。
+- "Screen Brightness (%)"：TaishanPi 3M 的 DSI 背光，10% 到 100%。
 - "Force UEFI GOP Display"（ACPI / Device Tree 页）：Linux 沿用固件的画面，还是自己驱动显示（见 [Linux](linux.zh-CN.md)）。
 
 ## 屏幕键盘、鼠标和触摸
 
-- 泰山派 3M 的 DSI 屏：右上角附近的键盘图标打开屏幕键盘，Hide 关闭。可在设置、UEFI Shell、GRUB 和
+- TaishanPi 3M 的 DSI 屏：右上角附近的键盘图标打开屏幕键盘，Hide 关闭。可在设置、UEFI Shell、GRUB 和
   Windows 启动管理器里使用。
 - 任何板子插上 USB 鼠标：出现键盘和光标；滚轮是上下，左键是回车，在键盘外右键是 Esc。还没有在板子上跑过。
-- 触摸（泰山派 3M）：拖动移动光标，点一下是回车，两指或长按是 Esc。启动管理器里的 "Touch Test" 显示触点。
+- 触摸（TaishanPi 3M）：拖动移动光标，点一下是回车，两指或长按是 Esc。启动管理器里的 "Touch Test" 显示触点。
 
 ## 关机
 
-首页的 "Shut Down"、UEFI Shell 的 `reset -s`，或在 Windows 里关机。在泰山派 3M 和 ROCK 4D 上，固件通过 I2C1
+首页的 "Shut Down"、UEFI Shell 的 `reset -s`，或在 Windows 里关机。在 TaishanPi 3M 和 ROCK 4D 上，固件通过 I2C1
 关掉 RK806 电源管理芯片，并为 Windows 发出的 PSCI 调用做好准备。
 
 ## 给操作系统用的选项

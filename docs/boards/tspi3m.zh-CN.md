@@ -1,4 +1,4 @@
-# 立创泰山派 3M
+# JLCLab (LCKFB) TaishanPi 3M
 
 [English](tspi3m.md) | 简体中文
 
@@ -34,7 +34,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 ## 安装固件
 
-1. 把 `TaishanPi3M-emmc` 映像作为完整映像写入（见[刷写固件](../flash.zh-CN.md#立创泰山派-3m)）。
+1. 把 `TaishanPi3M-emmc` 映像作为完整映像写入（见[刷写固件](../flash.zh-CN.md#jlclab-lckfb-taishanpi-3m)）。
    这会替换立创的出厂系统。
 2. 以后更新时选"保留分区"（见[刷写固件](../flash.zh-CN.md#只更新固件保留其他内容)），Windows、Linux 和设置都会保留。
 
@@ -64,4 +64,4 @@ RECOVERY 作为电源按钮，需要 woa-rk3576 的 rk3xsaradc 驱动和设置�
 
 ## 硬件细节
 
-见[硬件](../dev/hardware.zh-CN.md#立创泰山派-3m)。
+见[硬件](../dev/hardware.zh-CN.md#jlclab-lckfb-taishanpi-3m)。

@@ -18,7 +18,7 @@ ArmSoM CM5 核心板（RK3576）配 CM5-IO 底板。从 NVMe 启动 Fedora，从
 | USB-A（经过 Hub） | 可用 | 可用 | 可用 |
 | USB-C | USB 2.0 | USB 2.0 | 可用 |
 | 以太网 | 可用 | 可用 | 可用 |
-| GPU | 为系统上电 | wddm-mali-g52 桌面驱动只在泰山派 3M 上跑过 | 可用（Panfrost） |
+| GPU | 为系统上电 | wddm-mali-g52 桌面驱动只在 JLCLab (LCKFB) TaishanPi 3M 上跑过 | 可用（Panfrost） |
 | HDMI 音频 | 已在 ACPI 里声明 | 未试过 | 无记录 |
 | WiFi、蓝牙 | 不用 | 不能用 | 无记录 |
 
@@ -36,9 +36,9 @@ ArmSoM CM5 核心板（RK3576）配 CM5-IO 底板。从 NVMe 启动 Fedora，从
 
 然后装 [Windows](../windows.zh-CN.md) 或 [Linux](../linux.zh-CN.md)。
 
-## 与泰山派 3M 对齐
+## 与 TaishanPi 3M 对齐
 
-泰山派 3M 固件里的每一项功能，都对照了这块板的硬件（主线设备树、ArmSoM 的厂商设备树、CM5 和
+TaishanPi 3M 固件里的每一项功能，都对照了这块板的硬件（主线设备树、ArmSoM 的厂商设备树、CM5 和
 CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-Boot)" 在板子上跑过（2026-11-27）。
 
 | 功能 | 这块板 | 说明 |
@@ -47,17 +47,17 @@ CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-
 | 温度区、115 C `_CRT`、120 C 硬件过温关机 | 早已具备 | `PcdTsadcEnable` |
 | 视频解码、CPU 空闲状态设置项 | 早已具备 | 公共代码 |
 | HDMI 音频（SAI6） | 早已具备 | `PcdHdmiAudioPreset` |
-| 关机时通过 RK806 断电 | **新增** | 电源芯片接法和泰山派 3M 相同：RK806 在 I2C1 的 0x23，GPIO0_A3 = PMIC_PWR_CTRL1 |
+| 关机时通过 RK806 断电 | **新增** | 电源芯片接法和 TaishanPi 3M 相同：RK806 在 I2C1 的 0x23，GPIO0_A3 = PMIC_PWR_CTRL1 |
 | NPU 设置项 | **新增** | 固件能访问 RK806 后出现（vdd_npu_s0 = BUCK2） |
-| CPU Maximum Frequency | **新增**，默认 1608 MHz | BUCK1/BUCK3 与泰山派 3M 相同；仍会检查 OTP 里的 SoC 型号 |
+| CPU Maximum Frequency | **新增**，默认 1608 MHz | BUCK1/BUCK3 与 TaishanPi 3M 相同；仍会检查 OTP 里的 SoC 型号 |
 | GPU 电压上报（`GpuRail` 变量） | **新增** | 每次启动读取并交给 Windows GPU 驱动 |
-| GPU voltage for 702 MHz (775 mV) | **新增**，默认开 | vdd_gpu_s0 是 I2C1 0x23 上 RK806S-5 的 BUCK5（CM5 原理图第 2、13 页；`rk3576-armsom-cm5.dtsi` dcdc-reg5，550000 到 900000 uV），和泰山派 3M 相同。开：在过热关机已启用时从 750 mV 以 6.25 mV 一步升到 775 mV，每步读回，maliwddm 运行 702 MHz；电源芯片或 BUCK5 读数不符时不动电压，maliwddm 运行 594 MHz；关：750 mV、594 MHz |
+| GPU voltage for 702 MHz (775 mV) | **新增**，默认开 | vdd_gpu_s0 是 I2C1 0x23 上 RK806S-5 的 BUCK5（CM5 原理图第 2、13 页；`rk3576-armsom-cm5.dtsi` dcdc-reg5，550000 到 900000 uV），和 TaishanPi 3M 相同。开：在过热关机已启用时从 750 mV 以 6.25 mV 一步升到 775 mV，每步读回，maliwddm 运行 702 MHz；电源芯片或 BUCK5 读数不符时不动电压，maliwddm 运行 594 MHz；关：750 mV、594 MHz |
 | 模拟音频（ES8388） | **新增** | I2C0 0x10，SAI1 M0（SDO0），输出到 3 针座子 CN3（OUT1；OUT2 只到测试点 T36/T37），麦克风焊盘 T34/T35 接 LIN2/RIN2 差分；`_DSD` `rockchip,output-route` 3、`rockchip,input-select` 4；没有耳机插入检测（CN3 没有检测脚），没有功放 |
-| "Armbian (U-Boot)" 单次启动 | **新增** | SPL 改为用主线 U-Boot v2026.10 加 Armbian 的 CM5-IO 板级文件和单次启动补丁编译；现在先试 SD 卡，和泰山派 3M 一样 |
+| "Armbian (U-Boot)" 单次启动 | **新增** | SPL 改为用主线 U-Boot v2026.10 加 Armbian 的 CM5-IO 板级文件和单次启动补丁编译；现在先试 SD 卡，和 TaishanPi 3M 一样 |
 | 风扇开关（"Fan"，默认开） | 早已具备（main，`fan-onoff`） | 极性仍未确定，见本板 RockchipPlatformLib.c 里的 `PwmFanSetSpeed`："开"会把引脚拉低，只有反相的解读正确时才是全速 |
 | 首次启动询问一次 CPU 频率 | 随 CPU Maximum Frequency **新增** | `cpu-ask-once`（已在 main）会在所有提供 Max 的板子上询问 |
-| Wi-Fi、蓝牙（BW3752-50B1 模组上的 BCM43752） | **已加** | 蓝牙：`\_SB.BTH0`（`RKCP4362`），UART4 M1，BT_REG_ON 为 GPIO1_C7，BT_WAKE 为 GPIO1_D4，配 woa-rk3576 的 bcm4345bt 和 BCM4362A2.hcd。Wi-Fi：设置项“SDIO Wi-Fi”（默认关）打开后固件配置 SDIO 并探测一次网卡，再装 `RKCPFE2D` 的 SSDT，给 bcmwlsdio 用（woa-rk3576 的 `cm5io-wifi-bt` 分支，没跑过）。引脚取自 ArmSoM-CM5-1V1 原理图第 11、17 页，和泰山派 3M 相同，只有串口不同 |
-| DSI 屏、触摸、触摸按键 | 不适用 | 底板有 DSI 接口，但没有测过屏；泰山派 3M 的代码针对它自己的屏 |
+| Wi-Fi、蓝牙（BW3752-50B1 模组上的 BCM43752） | **已加** | 蓝牙：`\_SB.BTH0`（`RKCP4362`），UART4 M1，BT_REG_ON 为 GPIO1_C7，BT_WAKE 为 GPIO1_D4，配 woa-rk3576 的 bcm4345bt 和 BCM4362A2.hcd。Wi-Fi：设置项“SDIO Wi-Fi”（默认关）打开后固件配置 SDIO 并探测一次网卡，再装 `RKCPFE2D` 的 SSDT，给 bcmwlsdio 用（woa-rk3576 的 `cm5io-wifi-bt` 分支，没跑过）。引脚取自 ArmSoM-CM5-1V1 原理图第 11、17 页，和 TaishanPi 3M 相同，只有串口不同 |
+| DSI 屏、触摸、触摸按键 | 不适用 | 底板有 DSI 接口，但没有测过屏；TaishanPi 3M 的代码针对它自己的屏 |
 | USB-C 设备等待 / USB-A VBUS 设备树修正 | 不需要 | CM5-IO 的 USB-C 口有供电；USB-A 的稳压器在主线设备树里是 PHY 的电源 |
 
 上板要检查的内容，先看固件：

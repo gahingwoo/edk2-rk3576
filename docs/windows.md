@@ -3,7 +3,7 @@
 English | [简体中文](windows.zh-CN.md)
 
 Windows 11 23H2 (build 22631) runs from the eMMC of the ArmSoM CM5-IO and the
-LCKFB TaishanPi 3M, and from NVMe on the Radxa ROCK 4D. Windows 11 24H2 and
+JLCLab (LCKFB) TaishanPi 3M, and from NVMe on the Radxa ROCK 4D. Windows 11 24H2 and
 later need ARMv8.1 and cannot run on RK3576 (ARMv8.0). Windows 10 22H2 should
 run and has not been tried.
 

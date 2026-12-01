@@ -10,7 +10,7 @@
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 ```
 
-- BootROM 从 SPI NOR（ROCK 4D）或从 eMMC、SD 卡（CM5-IO、泰山派 3M）加载 idblock（DDR 初始化程序和 U-Boot SPL）。
+- BootROM 从 SPI NOR（ROCK 4D）或从 eMMC、SD 卡（CM5-IO、JLCLab (LCKFB) TaishanPi 3M）加载 idblock（DDR 初始化程序和 U-Boot SPL）。
 - SPL 加载一个 FIT：BL31、EDK2、SPL 自己用的 DTB，以及在 SD 和 eMMC 上的 UEFI 变量存储（[映像布局](image-layout.zh-CN.md)）。
 - BL31 用的是开源的 TF-A v2.14.0（`binaries/bl31.elf`）；只有这个文件不存在时才用 Rockchip 的 BL31。
 - EDK2 作为 BL33 在 EL2 运行，起始地址 `0x40800000`。
@@ -44,7 +44,7 @@ RK3576 的包是独立的，不叠加在 RK3588 的配置上，因为继承来�
 
 三块板子都同时安装 ACPI 表和设备树，Windows 用 ACPI，Linux 用设备树。详见 [ACPI](acpi.zh-CN.md)。
 
-交给 Linux 的设备树是固件自己的，由 `devicetree/mainline/` 编译而来，并在启动时做修正（`FdtPlatformDxe`）：例如泰山派 3M 接了屏幕时加上 DSI 面板和背光，"Force UEFI GOP Display" 打开时加上一个 simple-framebuffer 节点，以及把 USB-A 的 VBUS 供电设为常开。
+交给 Linux 的设备树是固件自己的，由 `devicetree/mainline/` 编译而来，并在启动时做修正（`FdtPlatformDxe`）：例如 TaishanPi 3M 接了屏幕时加上 DSI 面板和背光，"Force UEFI GOP Display" 打开时加上一个 simple-framebuffer 节点，以及把 USB-A 的 VBUS 供电设为常开。
 
 ## 核心补丁
 

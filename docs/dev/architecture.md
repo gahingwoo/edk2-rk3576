@@ -11,7 +11,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 ```
 
 - The BootROM loads the idblock (DDR init blob and U-Boot SPL) from SPI NOR
-  (ROCK 4D) or from the eMMC or SD card (CM5-IO, TaishanPi 3M).
+  (ROCK 4D) or from the eMMC or SD card (CM5-IO, JLCLab (LCKFB) TaishanPi 3M).
 - The SPL loads one FIT: BL31, EDK2, a DTB for itself and, on SD and eMMC,
   the UEFI variable store ([image layout](image-layout.md)).
 - BL31 is the open-source TF-A v2.14.0 (`binaries/bl31.elf`); Rockchip's

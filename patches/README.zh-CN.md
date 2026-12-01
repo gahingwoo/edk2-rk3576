@@ -97,7 +97,7 @@ DisplayEngineDxe 和 CustomizedDisplayLib（底部的按键帮助栏、保存 / 
 - 两者都只在驱动入口加载一次字符串。DisplayEngineDxe 的 depex 不包含变量服务，所以加载时可能还读不到 PlatformLang，
   而且 "Select Language" 之后也不会再加载。现在，当 PlatformLang 和加载时的语言不同，`FormDisplay ()` 和
   `DisplayPageFrame ()` 会重新加载字符串，F9 / F10 热键也会带着新的帮助文字重新注册。
-- 有一块能"打出按键"的触摸屏时（一个设备既是文本输入又是绝对坐标指针，且不是控制台分配器；泰山派 3M 上的
+- 有一块能"打出按键"的触摸屏时（一个设备既是文本输入又是绝对坐标指针，且不是控制台分配器；JLCLab (LCKFB) TaishanPi 3M 上的
   TouchKeysDxe），按键帮助也会写出对应的手势：`<Enter>/tap=Select
   Entry`、`Esc/2 fingers=Exit`、`/drag=Move Highlight`。没有这样的设备时，帮助栏和原来完全一样。
   这些在 80 列下都放得进帮助栏的各列。
@@ -133,7 +133,7 @@ DisplayEngineDxe 和 CustomizedDisplayLib（底部的按键帮助栏、保存 / 
 ### `0012-UiApp-add-Shut-Down-to-the-front-page.patch`
 
 要在 0006 和 0008 之上打。在首页 "Reset" 下面加一项 "Shut Down" / "关机"，调用
-`ResetSystem (EfiResetShutdown)`。在泰山派 3M 上，它通过 Rk806I2cPowerOffDxe 操作 PMIC；
+`ResetSystem (EfiResetShutdown)`。在 TaishanPi 3M 上，它通过 Rk806I2cPowerOffDxe 操作 PMIC；
 在其他板子上，还是原来的 PSCI SYSTEM_OFF。这个补丁还补上了 Reset 分支后面缺的 `break`，
 以前它会一路落到 `default`。
 

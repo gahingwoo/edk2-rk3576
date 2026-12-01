@@ -4,7 +4,7 @@ English | [简体中文](hardware.zh-CN.md)
 
 Board facts the firmware depends on. What works on each board:
 [ROCK 4D](../boards/rock4d.md), [CM5-IO](../boards/cm5io.md),
-[TaishanPi 3M](../boards/tspi3m.md). ACPI devices: [ACPI](acpi.md).
+[JLCLab (LCKFB) TaishanPi 3M](../boards/tspi3m.md). ACPI devices: [ACPI](acpi.md).
 Bring-up notes: [history](../history/2026-11-22-hardware-before-rewrite.md).
 
 ## Common to all boards
@@ -61,7 +61,7 @@ the RK806 power-off, the LEDs and the EEPROM. Windows 11 23H2 ran on it on
 | Audio | ES8388 on I2C0 and SAI1, to a 3-pin header (CN3), no jack; not described by the firmware. HDMI audio on SAI6 is (`PcdHdmiAudioPreset` TRUE). |
 | Tested SKU | 4 GB |
 
-## LCKFB TaishanPi 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 | | |
 |---|---|

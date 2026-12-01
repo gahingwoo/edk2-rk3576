@@ -15,9 +15,9 @@ or `out/` after `scripts/package.sh`. Offsets: [image layout](dev/image-layout.m
 | `CM5IO-sdcard-edk2-<ver>.img` | ArmSoM CM5-IO | SD card (or eMMC, with no partition table) |
 | `CM5IO-emmc.sfdisk` | ArmSoM CM5-IO | the eMMC partition table on its own |
 | `ROCK4D-spi-edk2-<ver>.img` | Radxa ROCK 4D | 16 MB SPI NOR, from sector 0 |
-| `TaishanPi3M-emmc-edk2-<ver>.img` | LCKFB TaishanPi 3M | eMMC, with a partition table (p1 firmware 64 MiB, p2 data) |
-| `TaishanPi3M-sdcard-edk2-<ver>.img` | LCKFB TaishanPi 3M | SD card (or eMMC, with no partition table) |
-| `TaishanPi3M-emmc.sfdisk` | LCKFB TaishanPi 3M | the eMMC partition table on its own |
+| `TaishanPi3M-emmc-edk2-<ver>.img` | JLCLab (LCKFB) TaishanPi 3M | eMMC, with a partition table (p1 firmware 64 MiB, p2 data) |
+| `TaishanPi3M-sdcard-edk2-<ver>.img` | JLCLab (LCKFB) TaishanPi 3M | SD card (or eMMC, with no partition table) |
+| `TaishanPi3M-emmc.sfdisk` | JLCLab (LCKFB) TaishanPi 3M | the eMMC partition table on its own |
 
 <!-- /generated -->
 
@@ -39,7 +39,7 @@ change that is not released yet, and keep the release image to go back to.
   while plugging in the power supply.
 - **ArmSoM CM5-IO:** hold the MaskROM button while powering on. The MaskROM
   port is the USB-C port; unplug anything else from it.
-- **LCKFB TaishanPi 3M:** no button. Power off, short the two `MSK` pads
+- **JLCLab (LCKFB) TaishanPi 3M:** no button. Power off, short the two `MSK` pads
   directly under the `RK3576` silkscreen (photo: `TaishanPi3M-msk-pads.png`
   in the release), connect the USB-C port marked `OTG+DP` and power on.
 - A board running this firmware also enters MaskROM with F4 during the boot
@@ -144,7 +144,7 @@ too small).
   The settings are stored on the card. The BootROM tries the eMMC first, so
   the card is ignored while the eMMC holds a bootloader.
 
-## LCKFB TaishanPi 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 The BootROM reads only the eMMC, so at least the SPL must be on the eMMC.
 

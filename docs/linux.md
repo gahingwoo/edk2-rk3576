@@ -15,7 +15,7 @@ USB stick to NVMe. On the CM5-IO GNOME runs on the Mali-G52 through Panfrost.
 2. Boot the Fedora installer stick from the boot manager.
 3. Install to the NVMe disk.
 
-## LCKFB TaishanPi 3M
+## JLCLab (LCKFB) TaishanPi 3M
 
 Run with Armbian edge (Linux 7.3.4, GNOME) in a 6 GB eMMC partition next to
 Windows, started through GRUB. The firmware's device tree adds to the

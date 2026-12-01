@@ -4,7 +4,7 @@
 
 只是想用、不需要构建？请看用户指南：[Armbian (U-Boot)](armbian-boot.zh-CN.md)。
 
-启动管理器里 **Armbian (U-Boot)** 启动项的开发说明。已在泰山派 3M 上板测（插着卡的正常启动、一次性启动 Armbian、
+启动管理器里 **Armbian (U-Boot)** 启动项的开发说明。已在 JLCLab (LCKFB) TaishanPi 3M 上板测（插着卡的正常启动、一次性启动 Armbian、
 重启和断电后回到 UEFI）；"只在找到 U-Boot 时才列出启动项"还没有在板子上跑过。ROCK 4D 和 CM5-IO：
 2026-11-27 上板测过（从 SD 卡单次启动 Armbian，请求被清掉，重启回到 UEFI 和 Windows）。
 
@@ -37,7 +37,7 @@ eMMC 用户区，512 字节扇区：
 | **0x3FFF（16383）** | **请求记录** | ArmbianOnce；由 SPL 擦除 |
 | 0x4000（16384） | 固件 FIT（BL31 + EDK2 + DTB + nvdata） | 刷写 |
 | **0x10000..0x17FFF（32..48 MiB）** | **槽位：Armbian FIT 的副本** | ArmbianOnce，只在 Armbian 不在 SD 卡上时 |
-| 0x20000（64 MiB） | `package.sh` 布局里的第一个分区（泰山派 3M 上是 Windows ESP） | |
+| 0x20000（64 MiB） | `package.sh` 布局里的第一个分区（TaishanPi 3M 上是 Windows ESP） | |
 
 0x3FFF 扇区在所有 Rockchip 启动介质上都处于 idbloader 和 FIT 之间的全零空隙里，`package.sh` 生成的映像也把它写成零，
 所以刷写会清掉请求。如果有 `firmware`（类型 `8DA63339-0007-60C0-C436-083AC8230908`）以外的分区和槽位重叠，ArmbianOnce 拒绝使用槽位。
@@ -59,7 +59,7 @@ eMMC 用户区，512 字节扇区：
 `arch/arm/mach-rockchip/spl-armbian-once.c` 和 `CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE`，用的是弱钩子
 `board_spl_mmc_get_uboot_raw_sector()` 和 `spl_perform_board_fixups()`。
 
-泰山派 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-rk3576_defconfig` 和 DTS、DDR 程序 v1.08，
+TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-rk3576_defconfig` 和 DTS、DDR 程序 v1.08，
 启动顺序是先 SD 卡。`scripts/build-spl.sh tspi3m` 从固定的输入（U-Boot 标签和提交、`uboot/v2026.10/tspi3m/` 里的板级文件、
 补丁、按 SHA-256 校验的 armbian/rkbin DDR 程序）构建出 `out/TaishanPi3M/idbloader.img`，`package.sh` 会优先使用它。CI 会运行这个脚本。
 
@@ -79,7 +79,7 @@ eMMC 用户区，512 字节扇区：
 
 ## EDK2 这边
 
-`Silicon/Rockchip/Applications/ArmbianOnce` 编译进设置了 `RK_ARMBIAN_ONCE_ENABLE` 的板子（泰山派 3M、ROCK 4D、CM5-IO）。
+`Silicon/Rockchip/Applications/ArmbianOnce` 编译进设置了 `RK_ARMBIAN_ONCE_ENABLE` 的板子（TaishanPi 3M、ROCK 4D、CM5-IO）。
 每次启动，磁盘连接之后，`PlatformBootManagerLib` 会连接 SD 控制器并调用 `ArmbianOnceProbe()`（`ArmbianOnceLib`）。
 当 SPL 支持请求，并且在 SD 卡、eMMC（固件在 SD 卡上时）、USB 或 NVMe 盘的 0x4000 扇区，或已经在 eMMC 槽位里，
 有一个 arm64 U-Boot FIT（`os = "u-boot"`、`arch = "arm64"`，没有其他架构的镜像）时，列出这个启动项。
@@ -124,7 +124,7 @@ SPL 不方便写 SPI NOR，所以请求放在 SD 卡的 0x3FFF 扇区。两个�
 
 | 里面的 U-Boot | 能不能用 |
 |---|---|
-| 主线（泰山派 3M 的 Armbian edge 和 vendor，CM5-IO 的 edge） | 能：同样的标签、defconfig、DTS 和 DDR 程序，所以拿到的交接信息正是它期望的（PMU1 GRF OS_REG2..5 里的 DRAM 大小、DDR_MEM ATAG、`u-boot,spl-boot-device`） |
+| 主线（TaishanPi 3M 的 Armbian edge 和 vendor，CM5-IO 的 edge） | 能：同样的标签、defconfig、DTS 和 DDR 程序，所以拿到的交接信息正是它期望的（PMU1 GRF OS_REG2..5 里的 DRAM 大小、DDR_MEM ATAG、`u-boot,spl-boot-device`） |
 | 为别的 DDR 程序构建的 | 应该能（格式相同），没测过 |
 | Rockchip vendor U-Boot 2017.09 next-dev 及其分支 | 不支持（需要 vendor SPL 的 ATAG 和布局） |
 | Radxa `next-dev-v2024.10`（CM5-IO vendor 分支） | 基于主线，没测过 |
@@ -134,10 +134,10 @@ SPL 不方便写 SPI NOR，所以请求放在 SD 卡的 0x3FFF 扇区。两个�
 
 | Armbian 在哪里 | SPL 从哪里加载 Armbian 的 U-Boot | 状态 |
 |---|---|---|
-| SD 卡，固件在 eMMC | SD 卡 0x4000 扇区，原地 | 主要场景，泰山派 3M，已上板 |
+| SD 卡，固件在 eMMC | SD 卡 0x4000 扇区，原地 | 主要场景，TaishanPi 3M，已上板 |
 | eMMC，固件在 SD 卡（SPL 在 eMMC） | eMMC 0x4000 扇区，原地 | 支持 |
 | USB 盘 | eMMC 槽位，每次使用时复制 | 支持，前提是 Armbian 的 U-Boot 能在 USB 上找到 `boot.scr`；用 USB-A（U-Boot 里没有 FUSB302 驱动） |
-| NVMe | eMMC 槽位，同 USB | 同一条代码路径；没测过（泰山派 3M 没有 M.2） |
+| NVMe | eMMC 槽位，同 USB | 同一条代码路径；没测过（TaishanPi 3M 没有 M.2） |
 | 和固件同一块 eMMC 上的分区 | eMMC 槽位，每次使用时从 `u-boot-rockchip.bin` 复制 | 支持；Armbian 绝不能把引导程序写到那里（R5） |
 | 和固件 FIT 同一块盘的 0x4000 | 不可能 | |
 | ROCK 4D：SD 卡，固件在 SPI NOR | SD 卡 0x4000 扇区 | 2026-11-27 上板测过；不支持 USB/NVMe（没有 eMMC 槽位） |
@@ -156,7 +156,7 @@ Armbian 只有在 `FORCE_UBOOT_UPDATE=yes` 或 `armbian-install` 时才把引导
 - **R5**：在同一块 eMMC 上运行 `armbian-install`、`armbian-config` 的引导程序更新或 `FORCE_UBOOT_UPDATE=yes`，会覆盖 64 扇区的固件。
 - **R6**：Armbian 的 U-Boot 卡住时需要断电，下一次启动是固件。
 - **R7**：SPL 每次启动都会初始化 eMMC，固件在 SD 卡上时也一样（几毫秒）。
-- **R8**：在泰山派 3M 上，Windows 设置的 BootNext 在复位后不保留（见[硬件](dev/hardware.zh-CN.md#立创泰山派-3m)），
+- **R8**：在 TaishanPi 3M 上，Windows 设置的 BootNext 在复位后不保留（见[硬件](dev/hardware.zh-CN.md#jlclab-lckfb-taishanpi-3m)），
   所以只能从启动管理器"重启进 Armbian"。
 
 ## 构建
@@ -176,4 +176,4 @@ scripts/package.sh tspi3m       # 会使用 out/TaishanPi3M/idbloader.img
 
 ## 板上测试
 
-这个功能在泰山派 3M 上通过的板上测试（每一步应该看到的串口日志）见[历史](history/2026-11-27-armbian-once-notes.md#board-test-taishanpi-3m)（英文）。
+这个功能在 TaishanPi 3M 上通过的板上测试（每一步应该看到的串口日志）见[历史](history/2026-11-27-armbian-once-notes.md#board-test-taishanpi-3m)（英文）。

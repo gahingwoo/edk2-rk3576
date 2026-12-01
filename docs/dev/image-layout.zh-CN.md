@@ -23,7 +23,7 @@
 这三个 NV 区域出厂时是擦除状态（全为 `0xFF`）。如果那里是全零，会被当成损坏的存储而不是空存储，变量永远不会初始化。
 在 SPI NOR 上，变量驱动直接读写闪存。
 
-## CM5-IO 和泰山派 3M：SD 卡或 eMMC，32 MB 映像
+## CM5-IO 和 JLCLab (LCKFB) TaishanPi 3M：SD 卡或 eMMC，32 MB 映像
 
 <!-- generated:layout-mmc -->
 

@@ -14,9 +14,9 @@ Windows 11 23H2。
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 ```
 
-| 泰山派 3M 上的 Windows 11 | CM5-IO 上的 Fedora |
+| TaishanPi 3M 上的 Windows 11 | CM5-IO 上的 Fedora |
 |---|---|
-| ![泰山派 3M 上的 Windows 11 23H2](docs/imgs/tspi3m-win11-desktop.jpg) | ![CM5-IO 上的 Fedora GNOME](docs/imgs/cm5io-desktop.png) |
+| ![TaishanPi 3M 上的 Windows 11 23H2](docs/imgs/tspi3m-win11-desktop.jpg) | ![CM5-IO 上的 Fedora GNOME](docs/imgs/cm5io-desktop.png) |
 
 ## 板子
 
@@ -26,7 +26,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 |---|---|---|---|
 | [ArmSoM CM5-IO](docs/boards/cm5io.zh-CN.md) | `cm5io` | eMMC 或 SD 卡 | `CM5IO-emmc-edk2-<版本>.img`, `CM5IO-sdcard-edk2-<版本>.img` |
 | [Radxa ROCK 4D](docs/boards/rock4d.zh-CN.md) | `rock4d` | SPI NOR | `ROCK4D-spi-edk2-<版本>.img` |
-| [立创泰山派 3M](docs/boards/tspi3m.zh-CN.md) | `tspi3m` | eMMC 或 SD 卡 | `TaishanPi3M-emmc-edk2-<版本>.img`, `TaishanPi3M-sdcard-edk2-<版本>.img` |
+| [JLCLab (LCKFB) TaishanPi 3M](docs/boards/tspi3m.zh-CN.md) | `tspi3m` | eMMC 或 SD 卡 | `TaishanPi3M-emmc-edk2-<版本>.img`, `TaishanPi3M-sdcard-edk2-<版本>.img` |
 
 <!-- /generated -->
 
@@ -34,7 +34,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 
 - ROCK 4D：Linux（从 NVMe 启动 Fedora），从 NVMe 启动 Windows 11 23H2：GPU、以太网、音频、NPU。
 - CM5-IO：Linux（从 NVMe 启动 Fedora），从 eMMC 启动 Windows 11 23H2 能进桌面。
-- 泰山派 3M：Windows 11 23H2：GPU、DSI 触摸屏、音频、蓝牙、NPU；Armbian edge [有限制](docs/linux.zh-CN.md#立创泰山派-3m)。
+- TaishanPi 3M：Windows 11 23H2：GPU、DSI 触摸屏、音频、蓝牙、NPU；Armbian edge [有限制](docs/linux.zh-CN.md#jlclab-lckfb-taishanpi-3m)。
 
 每个构建里有什么：[板子功能](docs/BOARD-FEATURES.zh-CN.md)。串口：1500000 8N1。
 
@@ -74,7 +74,7 @@ scripts/package.sh cm5io      # 输出到 out/CM5IO/
 
 ## 致谢
 
-感谢[嘉立创](https://jlc.com/)（JLC）赞助立创泰山派 3M、MIPI DSI 屏、风扇和 EC20 4G 模块，
+感谢[嘉立创](https://jlc.com/)（JLC）赞助 JLCLab (LCKFB) TaishanPi 3M、MIPI DSI 屏、风扇和 EC20 4G 模块，
 感谢 [ArmSoM](https://www.armsom.org/) 赞助 CM5 核心板和 CM5-IO 底板。
 
 ## 许可证
