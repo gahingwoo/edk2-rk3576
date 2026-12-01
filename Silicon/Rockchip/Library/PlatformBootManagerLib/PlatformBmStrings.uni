@@ -1,6 +1,7 @@
 /** @file
  *
- *  The boot prompt drawn under the logo, in the languages of the setup UI.
+ *  The boot prompt drawn under the logo and the system picker's texts
+ *  (OsPicker.c), in the languages of the setup UI.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
  *
@@ -17,9 +18,28 @@
 #string STR_BOOT_PROMPT        #language en-US "Setup (ESC/F2)   Shell (F1)   Reset to MaskROM (F4)   Continue (Enter)"
 #string STR_BOOT_PROMPT_TOUCH  #language en-US "Setup (ESC/F2, or two fingers)   Shell (F1)   MaskROM (F4)   Continue (Enter, or tap)"
 
+// The system picker (OsPicker.c).  STR_PICKER_STARTING takes the system's
+// name (%s) and then the seconds (%u), STR_PICKER_GOING_ON the seconds: the
+// translations keep that order, as PrintLib has no positional arguments.
+#string STR_PICKER_TITLE       #language en-US "Choose the system to start"
+#string STR_PICKER_DEFAULT     #language en-US "(default)"
+#string STR_PICKER_WHERE       #language en-US "Change the default in Setup: RK3576 Platform Configuration > Boot."
+#string STR_PICKER_KEYS        #language en-US "Up/Down to move, Enter to start, Esc for Setup."
+#string STR_PICKER_KEYS_TOUCH  #language en-US "Up/Down (drag) to move, Enter (tap) to start, Esc (two fingers) for Setup."
+#string STR_PICKER_STARTING    #language en-US "Starting %s in %u s."
+#string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
+
 /*
  * Simplified Chinese.  Every run of CJK text is bracketed by \wide ... \narrow,
  * as in the setup forms; see scripts/gen-zh-hans-font.py.
  */
 #string STR_BOOT_PROMPT        #language zh-Hans "\wide设置\narrow (ESC/F2)   Shell (F1)   \wide重启到\narrow MaskROM (F4)   \wide继续\narrow (Enter)"
 #string STR_BOOT_PROMPT_TOUCH  #language zh-Hans "\wide设置\narrow (ESC/F2 \wide或双指\narrow)   Shell (F1)   MaskROM (F4)   \wide继续\narrow (Enter \wide或轻点\narrow)"
+
+#string STR_PICKER_TITLE       #language zh-Hans "\wide选择要启动的系统\narrow"
+#string STR_PICKER_DEFAULT     #language zh-Hans "\wide（默认）\narrow"
+#string STR_PICKER_WHERE       #language zh-Hans "\wide在设置中更改默认项：\narrowRK3576 \wide平台配置\narrow > \wide启动。\narrow"
+#string STR_PICKER_KEYS        #language zh-Hans "\wide上下键移动，\narrowEnter \wide启动，\narrowEsc \wide进入设置。\narrow"
+#string STR_PICKER_KEYS_TOUCH  #language zh-Hans "\wide上下键（拖动）移动，\narrowEnter\wide（轻点）启动，\narrowEsc\wide（双指）进入设置。\narrow"
+#string STR_PICKER_STARTING    #language zh-Hans "%s \wide将在\narrow %u \wide秒后启动。\narrow"
+#string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"

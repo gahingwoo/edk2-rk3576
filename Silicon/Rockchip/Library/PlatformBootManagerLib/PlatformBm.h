@@ -16,6 +16,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
+#include <Library/HiiLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootManagerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -153,6 +154,14 @@ PlatformOsSetupPending (
   );
 
 /**
+  The HII handle of PlatformBmStrings.uni (PlatformBm.c), or NULL.
+**/
+EFI_HII_HANDLE
+PlatformBmStrings (
+  VOID
+  );
+
+/**
   With two or more systems to start, list them on the screen for the
   OsPickerTimeout seconds and start the one chosen, or the default
   (OsPicker.c).  Last in AfterConsole.  Returns when nothing was started,
@@ -160,6 +169,15 @@ PlatformOsSetupPending (
 **/
 VOID
 PlatformPickOs (
+  VOID
+  );
+
+/**
+  Whether a touch screen drives the keys (TouchKeysDxe's text input with an
+  absolute pointer).  PlatformBm.c.
+**/
+BOOLEAN
+PlatformHasTouchKeys (
   VOID
   );
 
