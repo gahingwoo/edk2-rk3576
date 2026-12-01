@@ -1,0 +1,56 @@
+diff --git a/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c b/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c
+index e02a4ba..a6be48b 100644
+--- a/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c
++++ b/MdeModulePkg/Application/UiApp/FrontPageCustomizedUiSupport.c
+@@ -9,6 +9,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ #include <Uefi.h>
+ 
+ #include <Guid/MdeModuleHii.h>
++#include <Guid/HiiBootMaintenanceFormset.h>   // patches/0022
+ #include <Guid/GlobalVariable.h>
+ 
+ #include <Protocol/HiiConfigAccess.h>
+@@ -742,6 +743,31 @@ UiListThirdPartyDrivers (
+   DriverListPtr = gHiiDriverList;
+   CurrentSize   = UI_HII_DRIVER_LIST_SIZE;
+ 
++  //
++  // patches/0022: a formset that Boot Maintenance Manager lists as well
++  // (class gEfiIfrBootMaintenanceGuid too: the platform's boot settings)
++  // comes first on the front page, before the others, which keep their
++  // order (the order their forms were registered in).
++  //
++  {
++    UINTN           Front;
++    UINTN           Scan;
++    EFI_HII_HANDLE  Moved;
++    EFI_STRING_ID   Unused;
++    EFI_GUID        UnusedGuid;
++
++    Front = 0;
++    for (Scan = 0; HiiHandles[Scan] != NULL; Scan++) {
++      if (  RequiredDriver (HiiHandles[Scan], ClassGuid, &Unused, &Unused, &UnusedGuid)
++         && RequiredDriver (HiiHandles[Scan], &gEfiIfrBootMaintenanceGuid, &Unused, &Unused, &UnusedGuid))
++      {
++        Moved = HiiHandles[Scan];
++        CopyMem (&HiiHandles[Front + 1], &HiiHandles[Front], (Scan - Front) * sizeof (EFI_HII_HANDLE));
++        HiiHandles[Front++] = Moved;
++      }
++    }
++  }
++
+   for (Index = 0, Count = 0; HiiHandles[Index] != NULL; Index++) {
+     if (!RequiredDriver (HiiHandles[Index], ClassGuid, &Token, &TokenHelp, &gHiiDriverList[Count].FormSetGuid)) {
+       continue;
+diff --git a/MdeModulePkg/Application/UiApp/UiApp.inf b/MdeModulePkg/Application/UiApp/UiApp.inf
+index 4b1cb46..f929b43 100644
+--- a/MdeModulePkg/Application/UiApp/UiApp.inf
++++ b/MdeModulePkg/Application/UiApp/UiApp.inf
+@@ -58,6 +58,7 @@
+ [Guids]
+   gEfiIfrTianoGuid                              ## CONSUMES ## GUID (Extended IFR Guid Opcode)
+   gEfiIfrFrontPageGuid                          ## CONSUMES ## GUID
++  gEfiIfrBootMaintenanceGuid                    ## CONSUMES ## GUID ## patches/0022
+ 
+ [Protocols]
+   gEfiSmbiosProtocolGuid                        ## CONSUMES

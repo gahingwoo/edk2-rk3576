@@ -80,20 +80,18 @@ by hand comes back at the end. The serial log lines
 ## Default boot entry
 
 Each Windows puts itself first in the boot order when it runs, so without
-help the last one used would always boot next. "Default Boot Entry"
-(RK3576 Platform Configuration > Boot) keeps one entry first at every boot:
+help the last one used would always boot next. The firmware keeps one
+entry first at every boot: "Default System" in **Boot Settings** (first on
+the front page and in Boot Maintenance Manager, linked from RK3576
+Platform Configuration > Boot). It lists the systems; the one chosen is
+put first. Moving an entry to the top in Boot Maintenance Manager >
+Advanced Boot Options > Change Boot Order (or with `bcfg` in the UEFI
+Shell) makes it the default too. Armbian (U-Boot) as the default works
+while the entry is listed.
 
-- Remembered (default): the entry you moved to the top in Boot Maintenance
-  Manager > Boot Options > Change Boot Order (or with `bcfg` in the UEFI
-  Shell). Until you do, the first Windows the firmware found.
-- Windows on eMMC / NVMe / SD card / USB: that disk's Windows.
-- Armbian (U-Boot): Armbian, while the entry is listed; otherwise as
-  Remembered.
-- Off: the boot order is left as the OS set it.
-
-With two or more systems the firmware lists them at boot for "OS
-Selection Timeout" seconds (default 3, 0 = no list): see
-[choosing the system at boot](choose-system.md). The boot menu and an OS's
+"Boot Style" in the same page: Quick start lists the systems at boot for
+"OS Selection Timeout" seconds (default 3) when there are two or more;
+Normal boot does not: see [choosing the system at boot](choose-system.md). The boot menu and an OS's
 "restart into" (BootNext) still boot once. The
 serial log lines `PlatformApplyDefaultBootEntry:` and
 `PlatformWatchDefaultBootEntry:` show the choice.

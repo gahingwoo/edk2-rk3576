@@ -120,7 +120,7 @@ PlatformWatchDefaultBootEntry (
   );
 
 /**
-  TRUE when "Default Boot Entry" is Armbian (U-Boot) (DefaultBoot.c).
+  TRUE when DefaultBootOs is Armbian (U-Boot) (DefaultBoot.c).
 **/
 BOOLEAN
 PlatformDefaultIsArmbian (
@@ -134,6 +134,38 @@ PlatformDefaultIsArmbian (
 BOOLEAN
 PlatformIsWindowsOption (
   IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  The systems the picker lists, in BootOrder order: the shown Windows
+  entries that are active and "Armbian (U-Boot)" (OsPicker.c).  Fills Index
+  with their places in Options (EfiBootManagerGetLoadOptions order) and
+  returns how many, at most Max.
+**/
+UINTN
+PlatformListSystems (
+  IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN  UINTN                         Count,
+  OUT UINTN                         *Index,
+  IN  UINTN                         Max
+  );
+
+/**
+  "Boot Style": BOOT_STYLE_QUICK (the picker) or BOOT_STYLE_NORMAL
+  (BootSettings.c).
+**/
+UINT8
+PlatformBootStyle (
+  VOID
+  );
+
+/**
+  Add the "Boot Settings" page to the HII database (BootSettings.c).  In
+  AfterConsole, before the picker, which can open Setup.
+**/
+VOID
+PlatformInstallBootSettings (
+  VOID
   );
 
 /**

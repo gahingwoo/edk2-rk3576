@@ -62,15 +62,11 @@ Google 地址。它在后台运行，不会拖慢启动；拿到地址后 10 秒
 ## 默认启动项
 
 每个 Windows 运行时都会把自己放到启动顺序最前，不加干预的话，下次启动的总是上次用过的那个。
-"Default Boot Entry"（RK3576 Platform Configuration > Boot）让一个启动项每次启动都排在最前：
+固件让一个启动项每次启动都排在最前：**启动设置**（首页和启动维护管理器的第一项，RK3576 平台配置 > 启动 里也有入口）里的"默认系统"。
+它列出所有系统，选中的放在最前。在启动维护管理器 > 高级启动选项 > 更改启动顺序（或 UEFI Shell 的 `bcfg`）里移到最上面的启动项也会成为默认系统。
+Armbian (U-Boot) 作为默认系统时，只在列出这个启动项时有效。
 
-- Remembered（默认）：你在 Boot Maintenance Manager > Boot Options > Change Boot Order
-  （或 UEFI Shell 的 `bcfg`）里移到最上面的启动项。还没这样做时，是固件最先找到的 Windows。
-- Windows on eMMC / NVMe / SD card / USB：那块盘上的 Windows。
-- Armbian (U-Boot)：列出这个启动项时启动 Armbian，否则同 Remembered。
-- Off：启动顺序保持操作系统设的样子。
-
-有两个或更多系统时，开机时固件会把它们列出 "OS Selection Timeout" 秒（默认 3，0 为不显示）：见[开机时选择系统](choose-system.zh-CN.md)。
+同一页的"开机方式"：快速启动在有两个或更多系统时，开机时把它们列出"选择菜单等待时间"秒（默认 3）；常规启动不列出：见[开机时选择系统](choose-system.zh-CN.md)。
 启动菜单和操作系统的"重启到"（BootNext）仍然可以启动一次。串口日志里
 `PlatformApplyDefaultBootEntry:` 和 `PlatformWatchDefaultBootEntry:` 开头的行说明选了哪个。
 

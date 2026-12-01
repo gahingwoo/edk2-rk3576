@@ -1769,6 +1769,11 @@ PlatformBootManagerAfterConsole (
   }
 
   //
+  // The "Boot Settings" page, for Setup, which the picker can open too.
+  //
+  PlatformInstallBootSettings ();
+
+  //
   // Last: BootOrder is final for this boot unless someone changes it in
   // setup or the Shell, which then sets the default (DefaultBoot.c).
   //

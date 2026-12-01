@@ -125,9 +125,19 @@ an RT variable with `efibootmgr`-style tools; on eMMC boards that change is
 kept only with "Save OS Variable Changes to eMMC"
 ([firmware menus](firmware-menus.md#boot-entries-written-by-an-os)).
 
-`DefaultBootOs` values: 0 Remembered, 1 to 4 Windows on eMMC, NVMe, SD card,
-USB, 5 Armbian (U-Boot), 255 Off. `OsPickerTimeout`: seconds, 0 to 30, 0 =
-no list at boot ([choosing the system at boot](choose-system.md)).
+Boot Settings (front page) keeps no variable of its own: Default System
+is the first system of `BootOrder`, or Armbian (U-Boot) while
+`DefaultBootOs` is 5; Boot Style is `BootStyle`; OS Selection Timeout is
+`OsPickerTimeout`. These three have the GUID and attributes (NV, BS, RT) of
+the RK3576 Platform Configuration variables
+([choosing the system at boot](choose-system.md)):
+
+- `DefaultBootOs`: 0 Remembered (default), 1 to 4 Windows on eMMC, NVMe,
+  SD card, USB, 5 Armbian (U-Boot), 255 Off. No setup page sets 1 to 4 or
+  255 any more; tools can, and the firmware follows them.
+- `BootStyle`: 0 Quick start (default), 1 Normal boot.
+- `OsPickerTimeout`: seconds, 1 to 30, default 3. 0 (older firmware's "no
+  list") reads as Normal boot.
 
 ## Variables outside the setup pages
 
@@ -136,5 +146,5 @@ For tools that set the default boot entry offline. GUID
 
 | Variable | Contents |
 |---|---|
-| `DefaultBootTarget` | The entry "Default Boot Entry" = Remembered puts first: a device path, from the `HD()` node on for a disk entry, e.g. `HD(1,GPT,<partition GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`. Matched by partition GUID, partition number and file path (no case), not by Boot#### number. Absent: the firmware stores the first Windows entry of BootOrder here at its next boot (the first Windows found when BootOrder has none). |
+| `DefaultBootTarget` | The entry `DefaultBootOs` = 0 (Remembered) puts first: a device path, from the `HD()` node on for a disk entry, e.g. `HD(1,GPT,<partition GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`. Matched by partition GUID, partition number and file path (no case), not by Boot#### number. Absent: the firmware stores the first Windows entry of BootOrder here at its next boot (the first Windows found when BootOrder has none). |
 | `WindowsBootPartitions` | The partitions Windows was found on, first sighting first: 24-byte records (16-byte signature, UINT32 partition number, UINT8 signature type, 3 zero bytes), 16 at most. |

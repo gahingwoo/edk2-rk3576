@@ -5,15 +5,21 @@
  *
  *  The systems are the Windows boot options PlatformSyncWindowsBootOptions
  *  found this boot ("Windows 11 (NVMe)" ...) and "Armbian (U-Boot)" when it
- *  is listed, in BootOrder order.  With two or more, at the end of
- *  AfterConsole, the picker lists them for OsPickerTimeout seconds
- *  (RK3576 Platform Configuration > Boot > OS Selection Timeout, read
- *  through PcdOsPickerTimeout, default 3, 0 = never shown), with the
- *  default highlighted: the first entry of BootOrder, which DefaultBoot.c
- *  and "Default Boot Entry" put there.
+ *  is listed, in BootOrder order (PlatformListSystems).  With two or more,
+ *  at the end of AfterConsole, the picker lists them for OsPickerTimeout
+ *  seconds (Setup: Boot Settings, BootSettings.c; Boot Style "quick start",
+ *  timeout read through PcdOsPickerTimeout, default 3), with the default
+ *  highlighted: the first entry of BootOrder, which DefaultBoot.c and
+ *  "Default System" put there.  Boot Style "normal boot", or a timeout of 0
+ *  stored by an older firmware, turns it off.
+ *
+ *  After the systems and a blank line come two actions: "Continue normal
+ *  boot" leaves the picker to the boot manager (the logo countdown, the
+ *  boot order, the hotkeys), "Enter Setup" opens the front page.
  *
  *    - Up/Down (a drag on the touch screen) move, Enter (a tap) starts the
- *      highlighted one, 1 to 9 start that one; any key stops the countdown;
+ *      highlighted one, 1 to 9 start that one (the actions too); any key
+ *      stops the countdown;
  *    - Esc (two fingers), F2, F1, F4 and F9 leave the picker: the boot
  *      manager then does what the key does there (Setup, Shell, MaskROM,
  *      Reset All Settings) and otherwise counts down as usual;
@@ -61,6 +67,7 @@
  **/
 
 #include <Uefi.h>
+#include <Guid/BootSettingsFormSet.h>
 #include <Guid/GlobalVariable.h>
 #include <Guid/MdeModuleHii.h>
 #include <Library/BaseLib.h>
@@ -113,6 +120,8 @@ typedef enum {
   PickerKeys,
   PickerStarting,     // %s the system, %u the seconds
   PickerGoingOn,      // %u the seconds
+  PickerContinue,
+  PickerSetup,
   PickerTextCount
 } PICKER_TEXT;
 
@@ -123,15 +132,19 @@ STATIC CONST EFI_STRING_ID  mTextIds[PickerTextCount] = {
   STRING_TOKEN (STR_PICKER_KEYS),
   STRING_TOKEN (STR_PICKER_STARTING),
   STRING_TOKEN (STR_PICKER_GOING_ON),
+  STRING_TOKEN (STR_PICKER_CONTINUE),
+  STRING_TOKEN (STR_PICKER_SETUP),
 };
 
 STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
   L"Choose the system to start",
   L"(default)",
-  L"Change the default in Setup: RK3576 Platform Configuration > Boot.",
+  L"Change the default in Setup: Boot Settings.",
   L"Up/Down to move, Enter to start, Esc for Setup.",
   L"Starting %s in %u s.",
   L"Going on to the boot menu in %u s.",
+  L"Continue normal boot",
+  L"Enter Setup",
 };
 
 STATIC CHAR16  *mText[PickerTextCount];
@@ -140,7 +153,22 @@ STATIC CHAR16  *mText[PickerTextCount];
 // Lines of text above and below the list of systems.
 //
 #define PICKER_HEADER_LINES  2    // the title and a blank line
+#define PICKER_ACTION_LINES  3    // a blank line and the two actions
 #define PICKER_FOOTER_LINES  2    // a blank line and PickerWhere
+
+//
+// The actions after the systems, by their place after the last system.
+//
+#define PICKER_ACTION_CONTINUE  0
+#define PICKER_ACTION_SETUP     1
+#define PICKER_ACTIONS          2
+
+//
+// UefiBootManagerLib's hotkey event (BmHotkey.c), in this same module
+// (BdsDxe).  Enter is the boot manager's continue key: picking an action
+// with it signals the event, and BdsWait would then skip the countdown.
+//
+extern EFI_EVENT  mBmHotkeyTriggered;
 
 /**
   Is an OS installation running: does a FAT volume hold OS_SETUP_PENDING
@@ -553,6 +581,20 @@ PickerDraw (
 
   Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
   PickerLine (Column, Y++, L"", Width);
+  for (Index = SystemCount; Index < SystemCount + PICKER_ACTIONS; Index++) {
+    Out->SetCursorPosition (Out, Column, Y++);
+    Out->SetAttribute (Out, (Index == Choice) ? EFI_TEXT_ATTR (EFI_BLACK, EFI_LIGHTGRAY) : EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
+    UnicodeSPrint (Line, sizeof (Line), L"  %c %d. ", (Index == Choice) ? L'>' : L' ', (INT32)Index + 1);
+    PickerAppend (
+      Line,
+      PickerText ((Index - SystemCount == PICKER_ACTION_CONTINUE) ? PickerContinue : PickerSetup),
+      (Width > 8) ? Width - 8 : 1
+      );
+    Out->OutputString (Out, Line);
+  }
+
+  Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
+  PickerLine (Column, Y++, L"", Width);
   PickerLine (Column, Y++, PickerText (PickerWhere), Width);
   PickerLine (Column, Y++, PickerText (PickerKeys), Width);
 
@@ -577,6 +619,33 @@ PickerClear (
   gST->ConOut->ClearScreen (gST->ConOut);
 }
 
+UINTN
+PlatformListSystems (
+  IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN  UINTN                         Count,
+  OUT UINTN                         *Index,
+  IN  UINTN                         Max
+  )
+{
+  UINTN  Each;
+  UINTN  Found;
+
+  Found = 0;
+  for (Each = 0; (Each < Count) && (Found < Max); Each++) {
+    if ((Options[Each].Attributes & LOAD_OPTION_HIDDEN) != 0) {
+      continue;
+    }
+
+    if (  PlatformIsArmbianOnceOption (&Options[Each])
+       || (((Options[Each].Attributes & LOAD_OPTION_ACTIVE) != 0) && PlatformIsWindowsOption (&Options[Each])))
+    {
+      Index[Found++] = Each;
+    }
+  }
+
+  return Found;
+}
+
 VOID
 PlatformPickOs (
   VOID
@@ -587,7 +656,10 @@ PlatformPickOs (
   EFI_BOOT_MANAGER_LOAD_OPTION     *Options;
   UINTN                            Count;
   PICKER_SYSTEM                    Systems[PICKER_MAX_SYSTEMS];
+  UINTN                            Found[PICKER_MAX_SYSTEMS];
   UINTN                            SystemCount;
+  UINTN                            ItemCount;
+  EFI_BOOT_MANAGER_LOAD_OPTION     BootManagerMenu;
   UINTN                            First;
   UINTN                            Default;
   UINTN                            Choice;
@@ -616,19 +688,18 @@ PlatformPickOs (
     return;
   }
 
-  Options     = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
-  SystemCount = 0;
-  for (Index = 0; (Index < Count) && (SystemCount < PICKER_MAX_SYSTEMS); Index++) {
-    if ((Options[Index].Attributes & LOAD_OPTION_HIDDEN) != 0) {
-      continue;
-    }
-
-    if (  PlatformIsArmbianOnceOption (&Options[Index])
-       || (((Options[Index].Attributes & LOAD_OPTION_ACTIVE) != 0) && PlatformIsWindowsOption (&Options[Index])))
-    {
-      Systems[SystemCount++].Option = &Options[Index];
-    }
+  if (PlatformBootStyle () == BOOT_STYLE_NORMAL) {
+    DEBUG ((DEBUG_INFO, "%a: off (Boot Style: normal boot)\n", __func__));
+    return;
   }
+
+  Options     = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
+  SystemCount = PlatformListSystems (Options, Count, Found, PICKER_MAX_SYSTEMS);
+  for (Index = 0; Index < SystemCount; Index++) {
+    Systems[Index].Option = &Options[Found[Index]];
+  }
+
+  ItemCount = SystemCount + PICKER_ACTIONS;
 
   Hotkey = PickerFlushKeys ();
   if (!WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), PlatformOsSetupPending (), Hotkey)) {
@@ -665,7 +736,7 @@ PlatformPickOs (
 
   Width  = MIN (Columns > 2 ? Columns - 2 : Columns, 78);
   Column = (Columns - Width) / 2;
-  Row    = PICKER_HEADER_LINES + SystemCount + PICKER_FOOTER_LINES + 2;
+  Row    = PICKER_HEADER_LINES + SystemCount + PICKER_ACTION_LINES + PICKER_FOOTER_LINES + 2;
   Row    = (Rows > Row) ? (Rows - Row) / 2 : 0;
 
   Status = gBS->CreateEvent (EVT_TIMER, TPL_CALLBACK, NULL, NULL, &Timer);
@@ -713,13 +784,13 @@ PlatformPickOs (
     }
 
     Counting = FALSE;
-    Action   = WbpPickerKey (Key.ScanCode, Key.UnicodeChar, (wbp_u32)SystemCount, &Number);
+    Action   = WbpPickerKey (Key.ScanCode, Key.UnicodeChar, (wbp_u32)ItemCount, &Number);
     switch (Action) {
       case WBP_KEY_UP:
-        Choice = (Choice == 0) ? SystemCount - 1 : Choice - 1;
+        Choice = (Choice == 0) ? ItemCount - 1 : Choice - 1;
         break;
       case WBP_KEY_DOWN:
-        Choice = (Choice + 1 == SystemCount) ? 0 : Choice + 1;
+        Choice = (Choice + 1 == ItemCount) ? 0 : Choice + 1;
         break;
       case WBP_KEY_START:
         Start = Choice;
@@ -738,6 +809,32 @@ PlatformPickOs (
   gBS->CloseEvent (Timer);
   PickerFreeTexts ();
   PickerClear ();
+
+  if ((Start != PICKER_NO_DEFAULT) && (Start >= SystemCount)) {
+    //
+    // An action.  Drop the continue key's trigger, if Enter picked it, so
+    // that the boot manager counts down as it would without the picker.
+    //
+    if ((mBmHotkeyTriggered != NULL) && (gBS->CheckEvent (mBmHotkeyTriggered) == EFI_SUCCESS)) {
+      DEBUG ((DEBUG_INFO, "%a: the continue key's trigger is dropped\n", __func__));
+    }
+
+    if (Start - SystemCount == PICKER_ACTION_SETUP) {
+      DEBUG ((DEBUG_INFO, "%a: Enter Setup\n", __func__));
+      if (!EFI_ERROR (EfiBootManagerGetBootManagerMenu (&BootManagerMenu))) {
+        EfiBootManagerBoot (&BootManagerMenu);
+        EfiBootManagerFreeLoadOption (&BootManagerMenu);
+        PickerClear ();
+        if ((mBmHotkeyTriggered != NULL) && (gBS->CheckEvent (mBmHotkeyTriggered) == EFI_SUCCESS)) {
+          DEBUG ((DEBUG_INFO, "%a: the continue key's trigger is dropped\n", __func__));
+        }
+      }
+    } else {
+      DEBUG ((DEBUG_INFO, "%a: Continue normal boot\n", __func__));
+    }
+
+    Start = PICKER_NO_DEFAULT;
+  }
 
   if (Start == PICKER_NO_DEFAULT) {
     //

@@ -1,0 +1,88 @@
+/** @file
+ *
+ *  "Boot Settings": the one page for what starts by default and how
+ *  (BootSettings.c).
+ *
+ *  Listed on the front page and as the first item of Boot Maintenance
+ *  Manager, by its two formset classes (UiApp and BootMaintenanceManagerUiLib
+ *  list the formsets of their class; patches/0022 puts this one first in
+ *  both).  RK3576 Platform Configuration > Boot has a goto to it.  The
+ *  questions exist only here.
+ *
+ *  The storage BootSettings is not a variable: BootSettings.c fills it from
+ *  BootOrder, DefaultBootOs, BootStyle and OsPickerTimeout, and writes the
+ *  changes back to them.  "Default System" is made at run time, one option
+ *  per system the picker lists.
+ *
+ *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+ *
+ *  SPDX-License-Identifier: BSD-2-Clause-Patent
+ *
+ **/
+
+#include <Guid/BootSettingsFormSet.h>
+
+formset
+  guid      = BOOT_SETTINGS_FORMSET_GUID,
+  title     = STRING_TOKEN(STR_BOOT_SETTINGS_TITLE),
+  help      = STRING_TOKEN(STR_BOOT_SETTINGS_HELP),
+  classguid = gEfiIfrFrontPageGuid | gEfiIfrBootMaintenanceGuid,
+
+  varstore BOOT_SETTINGS_DATA,
+    varid = BOOT_SETTINGS_VARSTORE_ID,
+    name  = BootSettings,
+    guid  = BOOT_SETTINGS_FORMSET_GUID;
+
+  form formid = BOOT_SETTINGS_FORM_ID,
+    title = STRING_TOKEN(STR_BOOT_SETTINGS_TITLE);
+
+    //
+    // Invisible: its FORM_OPEN callback brings the list of systems up to
+    // date each time the page opens.
+    //
+    suppressif TRUE;
+      text
+        help  = STRING_TOKEN(STR_NULL_STRING),
+        text  = STRING_TOKEN(STR_NULL_STRING),
+        flags = INTERACTIVE,
+        key   = BOOT_SETTINGS_KEY_FORM_OPEN;
+    endif;
+
+    oneof varid = BootSettings.BootStyle,
+      prompt      = STRING_TOKEN(STR_BOOT_STYLE_PROMPT),
+      help        = STRING_TOKEN(STR_BOOT_STYLE_HELP),
+      flags       = NUMERIC_SIZE_1,
+      default     = BOOT_STYLE_QUICK,
+      option text = STRING_TOKEN(STR_BOOT_STYLE_QUICK),  value = BOOT_STYLE_QUICK,  flags = 0;
+      option text = STRING_TOKEN(STR_BOOT_STYLE_NORMAL), value = BOOT_STYLE_NORMAL, flags = 0;
+    endoneof;
+
+    //
+    // "Default System", or "No system found".
+    //
+    label BOOT_SETTINGS_LABEL_SYSTEMS;
+    label BOOT_SETTINGS_LABEL_SYSTEMS_END;
+
+    grayoutif ideqval BootSettings.BootStyle == BOOT_STYLE_NORMAL;
+      numeric varid = BootSettings.PickerTimeout,
+        prompt      = STRING_TOKEN(STR_PICKER_TIMEOUT_PROMPT),
+        help        = STRING_TOKEN(STR_PICKER_TIMEOUT_HELP),
+        flags       = NUMERIC_SIZE_1 | DISPLAY_UINT_DEC,
+        minimum     = 1,
+        maximum     = 30,
+        step        = 1,
+        default     = FixedPcdGet8 (PcdOsPickerTimeoutDefault),
+      endnumeric;
+    endif;
+
+    subtitle text = STRING_TOKEN(STR_NULL_STRING);
+
+    goto formsetguid = BOOT_SETTINGS_BMM_FORMSET_GUID,
+      formid   = BOOT_SETTINGS_BMM_BOOT_FORM_ID,
+      question = 0x0,
+      prompt   = STRING_TOKEN(STR_BOOT_SETTINGS_ADVANCED),
+      help     = STRING_TOKEN(STR_BOOT_SETTINGS_ADVANCED_HELP);
+
+  endform;
+
+endformset;

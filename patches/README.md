@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 `third_party/edk2/` is the upstream [tianocore/edk2](https://github.com/tianocore/edk2)
 submodule, pinned by `scripts/setup-host.sh` to edk2-stable202602. Edits made
 inside it are lost when the checkout is reset, so every change to it is kept
-here as a patch file. There are 19: fixes without which the firmware still
+here as a patch file. There are 23: fixes without which the firmware still
 builds but misbehaves, the Simplified Chinese strings and the front-page,
 popup and mouse changes the menus rely on, and two UART tracing patches that
 are applied only on request.
@@ -283,6 +283,22 @@ those two in the menu language when the option's file path ends in a
 firmware volume file and the description matches exactly; the variables are
 not changed, and the Boot Maintenance Manager pages still show the stored
 description. The "Device Path : " label of the help is translated too.
+
+### `0022-UiApp-boot-settings-first-on-the-front-page.patch`
+
+On top of 0016 (same file). The front page lists the formsets of class
+`gEfiIfrFrontPageGuid` in the order they were registered. A formset that
+also has class `gEfiIfrBootMaintenanceGuid` (the platform's "Boot
+Settings", PlatformBootManagerLib `BootSettings.vfr`) is now listed first;
+the others keep their order.
+
+### `0023-BootMaintenanceManagerUiLib-boot-settings-first-and-Advanced-Boot-Options.patch`
+
+On top of 0006 (same strings file). Boot Maintenance Manager already lists
+the formsets of class `gEfiIfrBootMaintenanceGuid`; it now lists them first
+instead of after "Boot From File", so "Boot Settings" is its first item.
+"Boot Options" is renamed "Advanced Boot Options" (zh-Hans 高级启动选项);
+its pages are unchanged.
 
 ## Optional (`--with-debug`)
 
