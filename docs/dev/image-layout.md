@@ -59,12 +59,17 @@ primary GPT in front:
 |---|---|
 | 0 to 33 | protective MBR and primary GPT |
 | 64 to 131071 | p1 `firmware` (64 MiB, no file system, type `8DA63339-0007-60C0-C436-083AC8230908`) |
-| 131072 to the end | p2 `data`, unformatted, the rest of the eMMC |
+| 131072 to the end | p2 `data`, unformatted, to the end of the board's smallest eMMC (`EMMC_BYTES`) |
 
 <!-- /generated -->
 
-The image stops at 32 MiB, so the backup GPT is missing until `sgdisk -e`
-is run on the board. `<Board>-emmc.sfdisk` is the same table on its own.
+The table is laid out for the smallest eMMC the board is sold with,
+`EMMC_BYTES` in `boards/<board>.conf` (32 GB for the CM5-IO and the
+TaishanPi 3M), so it fits every size; on a bigger eMMC the space after p2 is
+free. `scripts/check-emmc-fit.py` checks this in CI. The image stops at
+32 MiB, so the backup GPT is missing until `sgdisk -e` is run on the board,
+which also moves the end of the table to the end of the eMMC.
+`<Board>-emmc.sfdisk` is the same table on its own.
 
 ## FIT contents
 
