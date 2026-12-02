@@ -39,6 +39,10 @@ column was seen with firmware 0.2.0 and woa-rk3576 0.1.0.
   ["keep the partitions"](../flash.md#updating-the-firmware-and-keeping-everything-else).
 - SD card, with no bootloader on the eMMC: [flashing](../flash.md#armsom-cm5-io).
 
+The CM5 comes with 32, 64 or 128 GB of eMMC. The `CM5IO-emmc` image's
+partition table is made for 29 GiB, so it fits all of them; on a bigger eMMC
+the rest is left free. Maskrom Studio writes its own table for the whole eMMC.
+
 Then [Windows](../windows.md) or [Linux](../linux.md).
 
 ## Parity with the TaishanPi 3M

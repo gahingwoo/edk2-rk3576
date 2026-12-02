@@ -360,7 +360,7 @@ def sec_layout_emmc_gpt(ctx):
         [f"{p['mmc_spl']} to {data - 1}" if not zh else f"{p['mmc_spl']} 到 {data - 1}",
          (f"p1 `firmware` ({p['fw_mb']} MiB, no file system, type `{p['sfdisk_fw_type']}`)" if not zh
           else f"p1 `firmware`（{p['fw_mb']} MiB，没有文件系统，类型 `{p['sfdisk_fw_type']}`）")],
-        [f"{data} to the end" if not zh else f"{data} 到末尾", "p2 `data`, unformatted, the rest of the eMMC" if not zh else "p2 `data`，未格式化，eMMC 的其余部分"],
+        [f"{data} to the end" if not zh else f"{data} 到末尾", "p2 `data`, unformatted, to the end of the board's smallest eMMC (`EMMC_BYTES`)" if not zh else "p2 `data`，未格式化，到这块板子最小的 eMMC 的末尾（`EMMC_BYTES`）"],
     ]
     return table(ctx["lang"], ["Sector", "Content"], rows)
 

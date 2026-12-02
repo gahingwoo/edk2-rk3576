@@ -34,6 +34,8 @@ ArmSoM CM5 核心板（RK3576）配 CM5-IO 底板。从 NVMe 启动 Fedora，从
   以后用["保留分区"](../flash.zh-CN.md#只更新固件保留其他内容)更新。
 - SD 卡（eMMC 上没有引导程序时）：见[刷写固件](../flash.zh-CN.md#armsom-cm5-io)。
 
+CM5 的 eMMC 有 32、64、128 GB 三种。`CM5IO-emmc` 映像的分区表按 29 GiB 做，三种都放得下；更大的 eMMC 上多出来的部分留空。Maskrom Studio 会按整块 eMMC 重写分区表。
+
 然后装 [Windows](../windows.zh-CN.md) 或 [Linux](../linux.zh-CN.md)。
 
 ## 与 TaishanPi 3M 对齐

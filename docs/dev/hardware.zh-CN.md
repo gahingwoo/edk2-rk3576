@@ -62,7 +62,7 @@ ACPI：映像在设备树之外同时安装 ACPI 表，和 CM5-IO 一样（Confi
 | BootROM 启动顺序 | 先 eMMC，再 USB，从不试 SD 卡（由 `SARADC_IN0_BOOT` 上的分压电阻决定）。 |
 | 固件存放位置 | SPL 在 eMMC 的 64 扇区。FIT（BL31 + EDK2）在 SD 卡或 eMMC 上；SPL 先试 SD 卡。 |
 | MaskROM | `RK3576` 丝印下方的 `MSK` 焊盘，USB-C 口 `OTG+DP`，或启动倒计时按 F4。 |
-| 存储 | 58 GiB eMMC（62008590336 字节）、microSD。mini-PCIe 插槽可以走 PCIe、SATA 或 USB 模块。 |
+| 存储 | 32、64 或 128 GB eMMC（这里测试的板子：64 GB，Kioxia，121110528 扇区）、microSD。mini-PCIe 插槽可以走 PCIe、SATA 或 USB 模块。 |
 | 以太网 PHY | Maxio MAE0621A-Q3C，ID `7b74.4412`，MDIO 地址 1，同时也响应地址 0。延迟由 strap 设定：RX 延迟在 PHY 里，TX 延迟 `0x24` 在 MAC 里。固件不往它写任何东西。 |
 | USB-A | 四个口，接在 DRD1 上的板载 hub 后面。固件的设备树把它们的 VBUS 供电标为常开；主线设备树里没人管它们，Linux 会把它们关掉。 |
 | USB-C | FUSB302 在 I2C2 上；VBUS 开关 SY6280 由 GPIO0_B6 使能。开机时和 ExitBootServices 时固件读 CC，只给受电设备（Rd）打开 VBUS，充电器或电脑（Rp）不开。之后没有操作系统驱动监视这个口。没有 VCONN。 |
