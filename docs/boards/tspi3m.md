@@ -61,7 +61,7 @@ without a USB stick) and [Linux](../linux.md).
 - Clock: the RTC loses its time at every power-off and reset. With a network
   cable the firmware sets it over NTP ([firmware menus](../firmware-menus.md#clock)).
 - eMMC: the board comes with 32, 64 or 128 GB. The `TaishanPi3M-emmc`
-  image's partition table is made for 32 GB, so it fits all three; on a
+  image's partition table is made for 29 GiB, so it fits all three; on a
   bigger eMMC the rest is left free. Maskrom Studio writes its own table for
   the whole eMMC.
 - Fan (CN2): full speed from power-on. Under Windows "Fan Mode" (Always on by

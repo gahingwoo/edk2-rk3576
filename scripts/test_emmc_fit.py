@@ -83,6 +83,19 @@ class EmmcFit(unittest.TestCase):
         self.assertTrue(any("backup GPT" in e for e in err), err)
         self.assertTrue(any("last usable" in e for e in err), err)
 
+    def test_cm5io_qk11x_table_is_caught(self):
+        # The CM5-IO table as it was: laid for the QK11X itself, 61079552
+        # sectors, 4 MiB more than the 32 GB floor.
+        err = fit.check_image("cm5io", make_image(self.tmp.name, 31272730624))
+        self.assertTrue(any("backup GPT" in e for e in err), err)
+
+    def test_every_board_has_headroom(self):
+        for b in fit.boards():
+            c = fit.read_conf(b)
+            if c.get("EMMC_BYTES"):
+                with self.subTest(board=b):
+                    self.assertLess(int(c["EMMC_BYTES"]), fit.SMALLEST[b])
+
     def test_table_exactly_the_smallest_emmc_fits(self):
         for b, size in fit.SMALLEST.items():
             with self.subTest(board=b):

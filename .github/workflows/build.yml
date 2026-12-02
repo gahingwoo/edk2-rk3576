@@ -104,7 +104,7 @@ jobs:
       - name: The ${{ matrix.board }} eMMC image fits its smallest eMMC
         # The GPT in out/<PLATFORM>/<PLATFORM>-emmc.img: backup header, last
         # usable LBA and partitions inside the smallest part the board is
-        # sold with (32 GB for the CM5-IO and the TaishanPi 3M).  Boards
+        # sold with (a 32 GB part for the CM5-IO and the TaishanPi 3M).  Boards
         # without EMMC_BYTES build no eMMC image and pass.
         run: python3 scripts/check-emmc-fit.py built ${{ matrix.board }}
 

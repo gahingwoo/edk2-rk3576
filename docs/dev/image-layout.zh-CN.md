@@ -55,7 +55,7 @@
 
 <!-- /generated -->
 
-分区表按这块板子出售的最小 eMMC 排布，即 `boards/<board>.conf` 里的 `EMMC_BYTES`（CM5-IO 和泰山派 3M 都是 32 GB），所以每种容量都放得下；更大的 eMMC 上 p2 之后是空闲空间。CI 里由 `scripts/check-emmc-fit.py` 检查。映像只到 32 MiB，所以在板子上运行 `sgdisk -e` 之前，备份 GPT 是缺失的；`sgdisk -e` 同时把分区表的结尾移到 eMMC 的末尾。`<板子>-emmc.sfdisk` 是单独的同一张分区表。
+分区表按这块板子出售的最小 eMMC 排布，即 `boards/<board>.conf` 里的 `EMMC_BYTES`（CM5-IO 和泰山派 3M 都是 29 GiB，比任何 32 GB eMMC 都小），所以每种容量都放得下；更大的 eMMC 上 p2 之后是空闲空间。CI 里由 `scripts/check-emmc-fit.py` 检查。映像只到 32 MiB，所以在板子上运行 `sgdisk -e` 之前，备份 GPT 是缺失的；`sgdisk -e` 同时把分区表的结尾移到 eMMC 的末尾。`<板子>-emmc.sfdisk` 是单独的同一张分区表。
 
 ## FIT 内容
 

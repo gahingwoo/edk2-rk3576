@@ -64,8 +64,8 @@ primary GPT in front:
 <!-- /generated -->
 
 The table is laid out for the smallest eMMC the board is sold with,
-`EMMC_BYTES` in `boards/<board>.conf` (32 GB for the CM5-IO and the
-TaishanPi 3M), so it fits every size; on a bigger eMMC the space after p2 is
+`EMMC_BYTES` in `boards/<board>.conf` (29 GiB for the CM5-IO and the
+TaishanPi 3M, under any 32 GB eMMC), so it fits every size; on a bigger eMMC the space after p2 is
 free. `scripts/check-emmc-fit.py` checks this in CI. The image stops at
 32 MiB, so the backup GPT is missing until `sgdisk -e` is run on the board,
 which also moves the end of the table to the end of the eMMC.

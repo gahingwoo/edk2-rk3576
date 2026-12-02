@@ -25,9 +25,10 @@ SECTOR = 512
 
 # The smallest eMMC each board is sold with, in bytes, and where that comes from.
 SMALLEST = {
-    # CM5 module, 32 GB: what a QK11X reports (61079552 sectors), read from
-    # the board.  The CM5 also comes with 64 and 128 GB.
-    "cm5io": 31272730624,
+    # CM5 module, 32 GB (also 64 and 128 GB).  The one read here is a QK11X,
+    # 61079552 sectors; the floor is the smallest common 32 GB part,
+    # 61071360 sectors, so another module's eMMC fits too.
+    "cm5io": 31268536320,
     # TaishanPi 3M, 32 GB (also 64 and 128 GB).  No 32 GB board has been read;
     # 61071360 sectors is the smallest 32 GB user area among common parts.
     "tspi3m": 31268536320,
