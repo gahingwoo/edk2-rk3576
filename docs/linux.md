@@ -43,12 +43,10 @@ modem, and the GPU (disabled). Checked: headphones (ALSA), touch, backlight
 - The GPU is disabled in the firmware's device tree: with it enabled,
   panfrost probes and the kernel panics with an SError when a GPU job times
   out. Cause unknown.
-- Armbian's screen service writes a U-Boot overlay setting and restarts,
-  which loops under UEFI: mask `lckfb-tspi-3m-screen.service`.
-- Under UEFI the sound card is named after SMBIOS (`LCKFB-TaishanPi3M-0`),
-  not `rockchip-es8388`, so Armbian's ALSA UCM profile is not found. With the
-  profile linked under the new name the card is set up, but GNOME output and
-  the microphone are still silent.
+- Armbian's screen service and the ES8388 sound profile work under UEFI in
+  current Armbian images: the service does nothing on a UEFI boot, and the
+  profile is found whatever the card's long name
+  ([armbian/build#11486](https://github.com/armbian/build/pull/11486)).
 - HDMI with "Force UEFI GOP Display" off has not been tried.
 - USB-C did not enumerate a disk (the kernel's tcpm takes the port); USB-A
   works.

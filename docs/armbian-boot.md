@@ -39,8 +39,8 @@ writes the new boot loader stage the entry needs.
 Where Armbian goes on the TaishanPi 3M:
 
 - **SD card.** Write the Armbian image to the card with any image writer
-  and put the card in before you power on. With the firmware on the eMMC,
-  the card no longer starts Armbian by itself; only the entry does.
+  and put the card in before you power on. The BootROM never boots an SD
+  card by itself; the firmware on the eMMC starts it through the entry.
 - **eMMC partition next to Windows.** In Maskrom Studio's Advanced mode,
   tick "Also install Armbian on the eMMC" when you install Windows. Do not
   also keep an SD card with the same Armbian image in the board.
@@ -104,6 +104,6 @@ on its DSI screen setting the first time it sees the screen and then
 restarts. That restart lands in UEFI, so choose Armbian (U-Boot) again. The
 DSI screen on this path has not been tested.
 
-**I want Armbian to start by default.** Not supported. The entry is never
-part of the normal boot order, so a crash or a power cut always brings back
-a working UEFI. If you only want Armbian, run it without this firmware.
+**I want Armbian to start by default.** Set "Default System" to Armbian
+(U-Boot) in Boot Settings ([choosing the system at boot](choose-system.md)).
+It works while the entry is listed.

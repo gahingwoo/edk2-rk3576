@@ -29,8 +29,8 @@ TaishanPi 3M 上已经装了 Windows 的话，用 0.5.0 映像按
 
 TaishanPi 3M 上 Armbian 放在哪：
 
-- **SD 卡。** 用任意映像写入工具把 Armbian 映像写到卡上，开机前插好卡。固件在 eMMC 上时，
-  这张卡不会再自己启动 Armbian，只有选这个启动项才会。
+- **SD 卡。** 用任意映像写入工具把 Armbian 映像写到卡上，开机前插好卡。BootROM 从不自己启动 SD 卡，
+  由 eMMC 上的固件通过这个启动项启动它。
 - **eMMC 上和 Windows 并排的分区。** 在 Maskrom Studio 的高级模式里安装 Windows 时，勾选
   "同时在 eMMC 上安装 Armbian"。不要同时在板子上插一张写了同一个 Armbian 映像的 SD 卡。
 - **USB 盘**，插在 USB-A 口上（U-Boot 里 USB-C 不能用）。每次选这个启动项，固件都会把盘上
@@ -75,5 +75,5 @@ TaishanPi 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子�
 HDMI 测过。TaishanPi 3M 上，Armbian 第一次看到 DSI 屏时会打开它的屏幕设置然后重启。这次重启会回到 UEFI，
 所以再选一次 Armbian (U-Boot)。DSI 屏走这条路还没测过。
 
-**我想默认启动 Armbian。** 不支持。这个启动项从不进入正常的启动顺序，所以死机或断电后总能回到可用的 UEFI。
-如果只想用 Armbian，就不要装这个固件。
+**我想默认启动 Armbian。** 在 Boot Settings 里把 "Default System" 设为 Armbian (U-Boot)
+（见[开机时选择系统](choose-system.zh-CN.md)）。只要这个启动项在列表里就有效。
