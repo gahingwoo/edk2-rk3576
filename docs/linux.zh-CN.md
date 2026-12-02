@@ -32,9 +32,7 @@ ACPI / Device Tree 页的 "Force UEFI GOP Display"：
 ### 限制
 
 - 固件设备树里关掉了 GPU：打开后 panfrost 能探测到，但 GPU 任务超时时内核会因 SError 崩溃。原因不明。
-- Armbian 的屏幕服务会写 U-Boot overlay 设置然后重启，在 UEFI 下会无限循环：屏蔽 `lckfb-tspi-3m-screen.service`。
-- UEFI 下声卡按 SMBIOS 命名（`LCKFB-TaishanPi3M-0`），而不是 `rockchip-es8388`，所以找不到 Armbian 的 ALSA UCM 配置。
-  把配置按新名字链接后声卡能初始化，但 GNOME 输出和麦克风仍然没有声音。
+- 现在的 Armbian 映像在 UEFI 下屏幕服务和 ES8388 声卡配置都能用：UEFI 启动时屏幕服务什么都不做，声卡配置不管声卡长名是什么都能找到（[armbian/build#11486](https://github.com/armbian/build/pull/11486)）。
 - 关掉 "Force UEFI GOP Display" 时的 HDMI 还没试过。
 - USB-C 没能枚举硬盘（内核的 tcpm 接管了这个口）；USB-A 正常。
 - 安装程序不知道 Windows 也在这块 eMMC 上。上面的安装是手动写进 Windows 腾出来的分区的。
