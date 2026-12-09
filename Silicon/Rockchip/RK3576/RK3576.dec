@@ -328,6 +328,10 @@
   gRK3576TokenSpaceGuid.PcdPin40Uart|0|UINT8|0x00000307
   gRK3576TokenSpaceGuid.PcdPin40RhProxy|0|UINT8|0x00000308
   gRK3576TokenSpaceGuid.PcdUsbcDp|0|UINT8|0x00000309
+  # What UsbcDpDisplayDxe did at boot (Rk3576UsbDpPhyLib.h USBC_DP_BOOT_*):
+  # 0 unless it entered DisplayPort Alt Mode for the firmware's own picture
+  # on USB-C.  Read by UsbHcd, the board's UsbPortPowerEnable and DwHdmiQpLib.
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState|0|UINT32|0x0000030A
   gRK3576TokenSpaceGuid.PcdHwWatchdog|0|UINT8|0x00000A00
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|0|UINT8|0x00000A01
   gRK3576TokenSpaceGuid.PcdAcpiLeds|0|UINT8|0x00000A02

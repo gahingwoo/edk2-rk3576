@@ -25,3 +25,6 @@
   INF $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchKeysDxe.inf
   INF $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchTest.inf
   INF Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
+
+  # USB-C DisplayPort for the firmware's own screens (docs/usbc-dp.md)
+  INF Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/UsbcDpDisplayDxe.inf

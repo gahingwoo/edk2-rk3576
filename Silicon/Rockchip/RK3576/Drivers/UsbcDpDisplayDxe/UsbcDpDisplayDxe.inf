@@ -1,0 +1,56 @@
+## @file
+#
+#  The firmware's own picture on a USB-C DisplayPort monitor (RK3576 DP0 over
+#  DisplayPort Alt Mode, entered at boot).  docs/usbc-dp.md.
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = UsbcDpDisplayDxe
+  FILE_GUID                      = 9075e0de-a59e-4e6a-92c7-c5a1eac55d0d
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UsbcDpDisplayDxeInitialize
+
+[Sources]
+  UsbcDpDisplay.h
+  UsbcDpDisplayDxe.c
+  DwDp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3576/RK3576.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  PcdLib
+  RockchipDisplayLib
+  RockchipPlatformLib
+  Rk3576UsbDpPhyLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[FixedPcd]
+  gRK3576TokenSpaceGuid.PcdUsbcDpSupported
+
+[Pcd]
+  gRK3576TokenSpaceGuid.PcdUsbcDp
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState
+  gRK3588TokenSpaceGuid.PcdDisplayConnectorsMask
+
+[Protocols]
+  gRockchipConnectorProtocolGuid        ## PRODUCES
+
+[Depex]
+  gRockchipPlatformConfigAppliedProtocolGuid
