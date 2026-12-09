@@ -36,6 +36,7 @@
 #include <Library/RK806.h>
 #include <Library/Rk3576Fusb302Lib.h>
 #include <Library/Rk3576PwmLib.h>
+#include <Library/Rk3576UsbDpPhyLib.h>
 #include <Library/TimerLib.h>
 #include <Soc.h>
 #include <VarStoreData.h>
@@ -542,6 +543,18 @@ UsbPortPowerEnable (
   GpioPinWrite (0, GPIO_PIN_PC3, TRUE);
   GpioPinSetDirection (0, GPIO_PIN_PC3, GPIO_PIN_OUTPUT);
 
+  //
+  // DisplayPort Alt Mode was entered at boot (UsbcDpDisplayDxe, which ran
+  // the same CC measurement and turned VBUS on for the sink): the VBUS it
+  // set is ours, not a previous OS's, and switching it off or measuring CC
+  // again (the measurement resets the FUSB302) would end the PD contract
+  // and the alt mode with it.  The USB-C port is left as it is.
+  //
+  if ((PcdGet32 (PcdUsbcDpBootState) & USBC_DP_BOOT_ACTIVE) != 0) {
+    DEBUG ((DEBUG_INFO, "TSPI-3M USB-C boot: DP alt mode entered at boot, VBUS and FUSB302 left as they are\n"));
+    return;
+  }
+
   if (GpioPinReadActual (TSPI_TYPEC_VBUS_GROUP, TSPI_TYPEC_VBUS_PIN)) {
     DEBUG ((DEBUG_INFO, "TSPI-3M USB-C boot: VBUS GPIO0_B6 was left on, switching it off first\n"));
     Tspi3mTypeCVbusSet (FALSE);
@@ -584,7 +597,12 @@ UsbTypeCGetOrientation (
     return UsbTypeCOrientationUnknown;
   }
 
-  return Tspi3mTypeCProbeAndPower ("ExitBootServices");
+  //
+  // UsbHcd measures at boot (UsbPortPowerEnable) before it asks here at
+  // ExitBootServices; a driver that asks first is UsbcDpDisplayDxe, at
+  // boot, entering DisplayPort Alt Mode for the firmware's picture.
+  //
+  return Tspi3mTypeCProbeAndPower (mTspiTypeCStateValid ? "ExitBootServices" : "boot, for DP alt mode");
 }
 
 STATIC

@@ -1,0 +1,32 @@
+## @file
+#
+#  RK3576 USB/DP combo PHY: USB3 bring-up, DisplayPort half power, lane select,
+#  link rate and drive levels (UsbHcd, UsbcDpDisplayDxe).
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = Rk3576UsbDpPhyLib
+  FILE_GUID                      = 6f1c2b7e-4d3a-4f6e-9a21-3c8e5b0d7a14
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = Rk3576UsbDpPhyLib
+
+[Sources]
+  Rk3576UsbDpPhyLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3576/RK3576.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  TimerLib

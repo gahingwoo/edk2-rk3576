@@ -152,9 +152,17 @@
   # nothing else, forced output for a sink without hot-plug included.
   # "Display Connectors Priority" in setup changes the order.
   #
+  # DP0 last: a DisplayPort monitor on USB-C (DisplayPort Alt Mode, setup
+  # option "USB-C DisplayPort", UsbcDpDisplayDxe).  It is offered only when
+  # the option is on and the alt mode was entered at boot, and HDMI then
+  # waits its 5 s for hot-plug but is not forced connected without it, so:
+  # the DSI screen, else an HDMI monitor that raised hot-plug, else the DP
+  # monitor (docs/usbc-dp.md).  With the option off nothing changes.
+  #
   gRK3588TokenSpaceGuid.PcdDisplayConnectors|{CODE({
     VOP_OUTPUT_IF_MIPI0,
-    VOP_OUTPUT_IF_HDMI0
+    VOP_OUTPUT_IF_HDMI0,
+    VOP_OUTPUT_IF_DP0
   })}
 
   #
@@ -304,6 +312,9 @@
   $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchKeysDxe.inf
   $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchTest.inf
   Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
+
+  # USB-C DisplayPort for the firmware's own screens (docs/usbc-dp.md)
+  Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/UsbcDpDisplayDxe.inf
 
   # RK3576Dxe, FdtPlatformDxe, the PCIe stack and the GMAC stack are common to
   # every RK3576 board and are declared in RK3576Base.dsc.inc.

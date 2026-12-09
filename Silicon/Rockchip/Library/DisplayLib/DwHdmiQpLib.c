@@ -234,6 +234,7 @@ STATIC EFI_GUID  mRkDisplayDiagGuid = {
 #endif
 #include <Library/DrmModes.h>
 #include <Library/RockchipPlatformLib.h>
+#include <Library/Rk3576UsbDpPhyLib.h>
 #include <Library/MediaBusFormat.h>
 #include <Library/uboot-env.h>
 
@@ -1226,6 +1227,21 @@ DwHdmiQpConnectorPreInit (
       }
       MicroSecondDelay (HPD_POLL_MS * 1000);
       Elapsed += HPD_POLL_MS;
+    }
+
+    //
+    // A DisplayPort monitor on USB-C answered at boot (UsbcDpDisplayDxe):
+    // HDMI still had its full wait and wins if its hot-plug came up, but
+    // without it the forced-connected bypass is not armed, so that the DP
+    // monitor, which is known to be there, is the screen rather than an
+    // HDMI port that may have nothing on it.
+    //
+    if (!HpdHigh && ((PcdGet32 (PcdUsbcDpBootState) & USBC_DP_BOOT_ACTIVE) != 0)) {
+      DEBUG ((DEBUG_INFO,
+        "[RK3576-HDMI] HPD timeout after %u ms, DP monitor on USB-C: bypass not armed\n",
+        Elapsed));
+      Hdmi->HpdTimeoutFlag = FALSE;
+      HpdHigh              = TRUE;   /* skips the bypass below */
     }
 
     if (!HpdHigh) {

@@ -493,10 +493,37 @@ SetupAllDisplays (
   EFI_STATUS     Status;
   UINTN          Index;
   DISPLAY_STATE  *DisplayState;
+  BOOLEAN        ChosenIsDp;
+
+  //
+  // DisplayPort (USB-C DP alt mode) is never a duplicate, and never
+  // duplicated: VP0 takes its pixel clock from the CRU for DP and from the
+  // HDMI PHY for HDMI (Vop2IfConfig), so the two cannot share the port.
+  //
+  ChosenIsDp = FALSE;
+  for (Index = 0; Index < Instance->DisplayStatesCount; Index++) {
+    DisplayState = Instance->DisplayStates[Index];
+    if ((DisplayState != NULL) && DisplayState->IsEnable) {
+      ChosenIsDp = (DisplayState->ConnectorState.OutputInterface & VOP_OUTPUT_IF_DP0) != 0;
+      break;
+    }
+  }
 
   for (Index = 0; Index < Instance->DisplayStatesCount; Index++) {
     DisplayState = Instance->DisplayStates[Index];
     if ((DisplayState == NULL) || DisplayState->IsEnable) {
+      continue;
+    }
+
+    if (ChosenIsDp ||
+        ((DisplayState->ConnectorState.OutputInterface & VOP_OUTPUT_IF_DP0) != 0))
+    {
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: %a not duplicated (DP0 has VP0 to itself)\n",
+        __func__,
+        GetVopOutputIfName (DisplayState->ConnectorState.OutputInterface)
+        ));
       continue;
     }
 
@@ -1571,6 +1598,12 @@ IsDisplayModeSupported (
       (DisplayMode->HActive > VOP_HORIZONTAL_RES_MAX) ||
       (DisplayMode->VActive < VOP_VERTICAL_RES_MIN) ||
       (DisplayMode->VActive > VOP_VERTICAL_RES_MAX))
+  {
+    return FALSE;
+  }
+
+  if ((ConnectorState->MaxPixelClock != 0) &&
+      (DisplayMode->OscFreq > ConnectorState->MaxPixelClock))
   {
     return FALSE;
   }

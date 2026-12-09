@@ -234,6 +234,7 @@
   Rk3576PwmLib|Silicon/Rockchip/RK3576/Library/Rk3576PwmLib/Rk3576PwmLib.inf
   Rk3576TsadcLib|Silicon/Rockchip/RK3576/Library/Rk3576TsadcLib/Rk3576TsadcLib.inf
   Rk3576Fusb302Lib|Silicon/Rockchip/RK3576/Library/Rk3576Fusb302Lib/Rk3576Fusb302Lib.inf
+  Rk3576UsbDpPhyLib|Silicon/Rockchip/RK3576/Library/Rk3576UsbDpPhyLib/Rk3576UsbDpPhyLib.inf
 
 [LibraryClasses.common.SEC]
   MemoryInitPeiLib|Silicon/Rockchip/RK3576/Library/MemoryInitPeiLib/MemoryInitPeiLib.inf
@@ -612,6 +613,11 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdConOutRow|31
   gEfiMdeModulePkgTokenSpaceGuid.PcdSetupConOutColumn|100
   gEfiMdeModulePkgTokenSpaceGuid.PcdSetupConOutRow|31
+
+  #
+  # Set by UsbcDpDisplayDxe when it entered DisplayPort Alt Mode at boot.
+  #
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState|0
 
 [PcdsDynamicHii.common.DEFAULT]
   #

@@ -54,6 +54,7 @@
 
 [Pcd]
   gRK3576TokenSpaceGuid.PcdDisplayBrightness       ## CONSUMES (Tspi3mDsiPanel.c)
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState         ## CONSUMES (UsbPortPowerEnable)
 
 [Protocols]
   gRockchipDsiPanelProtocolGuid         ## PRODUCES
