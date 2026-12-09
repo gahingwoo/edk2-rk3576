@@ -10,7 +10,42 @@
 2. 固件设置，RK3576 设置：**USB-C DisplayPort (experimental)** 设为 Enabled（只在 TaishanPi 3M 和 CM5-IO 上出现）。
 3. 在 Windows 里把显示驱动的 `UsbcDp` 设备参数设为 1。
 
-不支持：开机后再插（Windows 下没有 Type-C 驱动在跑）；给这个口供电的显示器（它把自己报成电源端，这个口得当受电端并交换数据角色）；在 DP 上显示开机画面。
+不支持：开机后再插（Windows 下没有 Type-C 驱动在跑）；给这个口供电的显示器（它把自己报成电源端，这个口得当受电端并交换数据角色）。DP 上的开机画面：只在 TaishanPi 3M 上，见下一节。
+
+## USB-C 上显示固件画面（TaishanPi 3M，实验性）
+
+分支 `uefi-usbc-dp`，不在 `main` 上，**还没有在板子上跑过**。上面的选项设为 Enabled，开机时 USB-C 上接着 DP 显示器，并且没有 DSI 屏、没有 HDMI 显示器时，开机 logo、启动菜单和固件设置会显示在这台显示器上。
+
+固件选哪块屏：接了 DSI 屏就用 DSI；否则 HDMI 在平常的 5 秒等待内有热插拔信号就用 HDMI；否则用 USB-C 的 DP 显示器。有 DP 显示器应答时，HDMI 等完 5 秒后不再被强制当作"已连接"。固件只点亮一块屏：DP 不会和 HDMI 或 DSI 同时输出（它们都用 VP0，像素时钟来源不同）。设置里的 "Display Connectors Priority" 可以把 DP0 排到最前面。
+
+做法：`UsbcDpDisplayDxe` 在启动过程中进入 alt mode（和下面同一套 PD、PHY 代码，只是提前到 GOP 选屏之前），通过 AUX 读显示器的 DPCD 和 EDID，用两条 lane 训练链路（最高 HBR3），由 VP0 驱动 DP0，像素时钟取自 GPLL 或 CPLL。读 EDID 时会跳过两条 lane 带不动的分辨率。ExitBootServices 时 UsbHcd 保持这个状态（不再探测 FUSB302，不复位 PHY），Windows 拿到的和以前一样；如果固件用的是 DP 屏，DP 上还会有正在显示的画面。
+
+选项关闭、USB-C 上没有设备、或启动时 PD 或 alt mode 失败时，一切照旧：不会出现 DP 连接器，HDMI 和 DSI 行为不变，UsbHcd 仍在 ExitBootServices 时尝试 alt mode。
+
+### 板上测试
+
+1. 编译 `uefi-usbc-dp`，把 `TaishanPi3M-sdcard.img` 写到一张备用 SD 卡（不动 eMMC）。拔掉 DSI 排线和 HDMI。
+2. 固件设置：**USB-C DisplayPort (experimental)** 设为 Enabled，保存，关机。
+3. USB-C 接 DP 显示器（或 USB-C 转 DP/HDMI 转接头），开机。串口按顺序应有：
+   - `TSPI-3M USB-C boot, for DP alt mode: CC sink (Rd) ...`
+   - `TSPI-3M I2C2 DP alt mode: configured; ...` 和 `TSPI-3M USB-C DP: alt mode entered, pin D`
+   - `UsbDpPhy: USB3 LCPLL locked`、`UsbDpPhy DP: PD_VO1 on, lanes 0x..`
+   - `UsbcDp: DisplayPort Alt Mode entered at boot, pin D, ...`
+   - `UsbcDp: controller up, HPD state 7 (plugged)`
+   - `TSPI-3M USB-C boot: DP alt mode entered at boot, VBUS and FUSB302 left as they are`
+   - `[RK3576-HDMI] HPD timeout after 5000 ms, DP monitor on USB-C: bypass not armed`
+   - `UsbcDp: sink DPCD 1.x, 2 lane(s) at ... Mb/s max`、`UsbcDp: EDID n block(s) over AUX`
+   - `DetectDisplays: Primary: DP0`
+   - `VOP2: DP0 on VP0, dclk = GPLL/8 = 148500 kHz`（1080p60 时）
+   - `UsbcDp: link trained, 2 lane(s) at 5400 Mb/s`、`UsbcDp: stream 1920x1080 ...`
+   - 进系统时：`UsbHcd ExitBootServices: DP alt mode from boot kept, ..., LCPLL locked`。
+4. 应看到 logo，然后是启动菜单和设置界面。正反两种插法各冷启动三次。
+5. 同时插上 HDMI：应显示在 HDMI 上，DP 黑屏。
+6. 插上 DSI 屏：应显示在 DSI 屏上。
+7. 选项设为 Disabled，USB-C 上接 DP 显示器：没有 `UsbcDp:` 日志，HDMI 或 DSI 和以前一样。
+8. 从这张卡或 eMMC 启动 Windows：必须还能进桌面。固件用 DP 屏时，Windows 启动画面应留在 DP 上（基本显示）；USB-C 的 USB3 必须仍然可用。
+
+哪一步不对，最后一行 `UsbcDp:` 或 `UsbDpPhy` 日志能说明卡在哪里。
 
 ## 固件做了什么
 
@@ -24,7 +59,7 @@
    - 如果 Status 的 ACK 里还没有 HPD，就最多等两秒，看 Attention 里会不会来（转接头后面的显示器可能起得晚）。
    - 途中对方发来的消息按 `tcpm.c` 在 SRC_READY 状态下的方式应答：Soft_Reset、Get_Source_Cap、新的 Request、角色交换（拒绝）、对方的 VDM 请求（NAK）。
 3. USBDP PHY 的 USB3 初始化，在第 3 步放开 **DP_INIT_RSTN**，和主线在 USB+DP 模式下的做法一样；lane 复用还是一直用的那种（两个 pad 给 USB，两个给 DP）。
-4. LCPLL 锁定后执行 `Rk3576UsbDpDpEnable`：打开时钟（aclk/hclk/pclk_vo1_root、clk_aux16mhz_0、aclk/pclk_dp0，以及电源域握手需要的 HDCP1 时钟）、设置 AUX 时钟分频、打开 **PD_VO1**（Vop2Rk3576.c 给 PD_VOP/PD_VO0 用的同一套步骤，换成 `rk3576_pm_domains` 里 VO1 的位）、释放 DP 复位、在 PMA 0x288 里打开两条 DP lane、写 VO1_GRF_SOC_CON0 的 lane 选择和 AUX 极性（反插时取反），并把控制器的 HPD 强制拉高。
+4. LCPLL 锁定后执行 `Rk3576UsbDpPhyDpEnable`：打开时钟（aclk/hclk/pclk_vo1_root、clk_aux16mhz_0、aclk/pclk_dp0，以及电源域握手需要的 HDCP1 时钟）、设置 AUX 时钟分频、打开 **PD_VO1**（Vop2Rk3576.c 给 PD_VOP/PD_VO0 用的同一套步骤，换成 `rk3576_pm_domains` 里 VO1 的位）、释放 DP 复位、在 PMA 0x288 里打开两条 DP lane、写 VO1_GRF_SOC_CON0 的 lane 选择和 AUX 极性（反插时取反），并把控制器的 HPD 强制拉高。
 
 串口日志每一步一行：`DP alt mode: <最后一步>; caps sent, VCONN, VBUS cycled; id, mode, status, config VDO; pin, HPD`，以及 `UsbDpPhy DP: PD_VO1 on, lanes 0x.., VO1_GRF_SOC_CON0 0x....`。
 
@@ -47,8 +82,10 @@ Windows 对端口控制器有这几条路：UCSI 需要一个 PPM（跑 PD 的 E
 | `Silicon/Rockchip/RK3576/Library/Rk3576Fusb302Lib/Rk3576Fusb302Pd.c` | 基于 FUSB302 的 PD 和 alt mode |
 | `.../Rk3576Fusb302Lib/UsbPdDp.h` | 消息的算术部分，在主机上测试（`scripts/tests/usbpd-host`，CI 任务 `host-tests`） |
 | `.../Rk3576Fusb302Lib/Rk3576Fusb302Lib.c` | I2C 突发传输，375 kHz 下的总线打开/关闭 |
-| `Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.c` | 调用入口、DP_INIT_RSTN、`Rk3576UsbDpDpEnable` |
+| `Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.c` | ExitBootServices 时的调用入口，或保持启动时的状态 |
 | `Platform/*/Library/RockchipPlatformLib/RockchipPlatformLib.c` | 各板的 `UsbTypeCDpAltModeEnter`（ROCK 4D：不支持） |
+| `Silicon/Rockchip/RK3576/Library/Rk3576UsbDpPhyLib/` | USBDP PHY：USB3 初始化、DP 供电和 lane、DP 速率和驱动强度 |
+| `Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/` | 启动时进入 alt mode，把 DP0 作为固件显示连接器（TaishanPi 3M） |
 | `RK3576.dec`、`RK3576Base.dsc.inc`、各板 `.dsc`、`RK3576Dxe` | 选项：`PcdUsbcDp`（变量 `UsbcDp`）、`PcdUsbcDpSupported` |
 
 规模：PD 和 alt mode 连头文件约 760 行，PHY/时钟/电源部分约 150 行，选项和板级约 200 行。
