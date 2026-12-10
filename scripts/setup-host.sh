@@ -85,6 +85,16 @@ done
 
 step "3/6  Upstream dependency trees"
 
+# edk2-extras (ExtrasPkg: the on-screen keyboard and the zh-Hans font) is a
+# submodule of this repository, pinned like third_party/edk2.
+EXTRAS="$(extras_dir)"
+if [ ! -f "$EXTRAS/ExtrasPkg/ExtrasPkg.dec" ]; then
+    info "initialising third_party/edk2-extras"
+    git -C "$ROOT" submodule update --init third_party/edk2-extras \
+        || die "could not fetch edk2-extras into $EXTRAS"
+fi
+ok "edk2-extras at $EXTRAS"
+
 # These three are on PACKAGES_PATH (see deps_packages_path in lib/common.sh)
 # and the build cannot start without them.  EDK2 reports the whole thing as
 # "error 000E: One Path in PACKAGES_PATH doesn't exist", naming none of them.

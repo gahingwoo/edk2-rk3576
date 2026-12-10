@@ -14,6 +14,11 @@ edk2_dir() {
     echo "${EDK2_DIR:-$ROOT/third_party/edk2}"
 }
 
+# edk2-extras (ExtrasPkg: on-screen keyboard, zh-Hans font), a submodule.
+extras_dir() {
+    echo "${EXTRAS_DIR:-$ROOT/third_party/edk2-extras}"
+}
+
 # The other upstream trees the build needs on PACKAGES_PATH.
 deps_packages_path() {
     local base="${DEPS_DIR:-$ROOT/third_party}"

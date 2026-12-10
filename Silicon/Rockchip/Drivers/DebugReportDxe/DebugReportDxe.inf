@@ -31,6 +31,7 @@
   MdeModulePkg/MdeModulePkg.dec
   OvmfPkg/OvmfPkg.dec
   Silicon/Rockchip/RockchipPkg.dec
+  ExtrasPkg/ExtrasPkg.dec
 
 [LibraryClasses]
   BaseLib

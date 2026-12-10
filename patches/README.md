@@ -79,7 +79,8 @@ that read the same in both languages (baud rates, terminal types).  That is
 not optional: HiiDatabase does not fall back to English for a string that is
 missing in the selected language, and the setup browser draws it as "!".
 `scripts/gen-zh-hans-font.py check` enforces this, and finds the glyphs these
-strings need for `Silicon/Rockchip/Drivers/ZhHansFontDxe`.
+strings need for ZhHansFontDxe (`ExtrasPkg/Drivers/ZhHansFontDxe` in
+`third_party/edk2-extras`).
 
 The front page's language list takes each language's name from this file
 (`#langdef`), which is why UiApp needs the patch even for the platform's own
@@ -203,7 +204,7 @@ OnScreenKeyboardDxe installs: it tells the driver while it waits
 picture, the console's columns and rows and GraphicsConsole's 8x19 cells
 centred in it, so the rotation is already accounted for. With no such
 protocol nothing changes. The structure is also defined in
-`Silicon/Rockchip/Include/Protocol/RockchipOnScreenKeyboard.h`; the two must
+`ExtrasPkg/Include/Protocol/RockchipOnScreenKeyboard.h` (edk2-extras); the two must
 stay the same.
 
 ### `0014-DisplayEngine-a-middle-click-selects-at-once.patch`

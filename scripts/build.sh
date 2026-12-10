@@ -11,6 +11,9 @@
 #   scripts/build.sh <board>          # boards/<board>.conf
 #   scripts/build.sh <board> clean    # wipe Build/ and Conf/ first
 #
+# EDK2_BUILD_ARGS is added to the build command, for example
+#   EDK2_BUILD_ARGS="-D OSK_ENABLE=FALSE -D ZH_HANS_ENABLE=FALSE"
+#
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,7 +62,10 @@ esac
 export WORKSPACE="$ROOT"
 export EDK_TOOLS_PATH="$EDK2/BaseTools"
 export CONF_PATH="$ROOT/Conf"
-export PACKAGES_PATH="$ROOT:$EDK2:$(deps_packages_path)"
+EXTRAS="$(extras_dir)"
+[ -f "$EXTRAS/ExtrasPkg/ExtrasPkg.dec" ] \
+    || die "edk2-extras not found at $EXTRAS; run: git submodule update --init third_party/edk2-extras"
+export PACKAGES_PATH="$ROOT:$EDK2:$EXTRAS:$(deps_packages_path)"
 export PYTHONPATH="$EDK2/BaseTools/Source/Python"
 # BinWrappers/PosixLike must come first: the wrappers resolve their siblings
 # through BASH_SOURCE-relative paths, so reaching them via a symlink elsewhere
@@ -100,6 +106,7 @@ build -s -n "$(nproc)" -a AARCH64 -t GCC \
       -p "$DSC_FILE" \
       -b RELEASE \
       -D FIRMWARE_VER="rk3576-${PLATFORM_NAME}-${FW_REV}" \
+      ${EDK2_BUILD_ARGS:-} \
       2>&1 | tee "$LOG"
 rc="${PIPESTATUS[0]}"
 set -e
