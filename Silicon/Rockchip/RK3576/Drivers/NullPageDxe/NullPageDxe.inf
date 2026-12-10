@@ -1,0 +1,40 @@
+## @file
+#
+#  Map the first 64 KiB of the boot-time address space to a page of zeros,
+#  read-only, so that NULL pointer reads in third-party UEFI code (Ventoy's
+#  ISO file system drivers) do not abort on RK3576, where nothing answers at
+#  physical address 0.
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = NullPageDxe
+  FILE_GUID                      = fdf8d895-9383-4362-bd92-fc0a1de59d88
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = NullPageDxeInitialize
+
+[Sources]
+  NullPageDxe.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  UefiCpuPkg/UefiCpuPkg.dec
+
+[LibraryClasses]
+  ArmLib
+  ArmMmuLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Depex]
+  # After CpuDxe, which owns the live translation tables from here on.
+  gEfiCpuArchProtocolGuid

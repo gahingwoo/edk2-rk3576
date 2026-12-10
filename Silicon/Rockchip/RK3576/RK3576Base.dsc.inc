@@ -718,6 +718,9 @@
   # FDT platform fixups (PCIe / VOP device tree nodes)
   Silicon/Rockchip/RK3576/Drivers/FdtPlatformDxe/FdtPlatformDxe.inf
 
+  # NULL reads return zeros at boot time (Ventoy's ISO drivers read address 0)
+  Silicon/Rockchip/RK3576/Drivers/NullPageDxe/NullPageDxe.inf
+
   #
   # PCI Support
   #
