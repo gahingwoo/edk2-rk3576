@@ -42,6 +42,7 @@ A compile never installs packages or writes outside the tree; only
 | Tree | Where it comes from |
 |---|---|
 | `third_party/edk2` | Submodule, pinned by `setup-host.sh` to edk2-stable202602 (`b7a715f`). |
+| `third_party/edk2-extras` | Submodule, [gahingwoo/edk2-extras](https://github.com/gahingwoo/edk2-extras): the on-screen keyboard and the Simplified Chinese font (`ExtrasPkg`). `OSK_ENABLE` and `ZH_HANS_ENABLE` (both `TRUE` by default) build them in; pass `EDK2_BUILD_ARGS="-D OSK_ENABLE=FALSE"` to `build.sh` to leave one out. |
 | `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi) |
 | `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms) |
 | `edk2-rockchip-non-osi` | A directory inside [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588), sparse-checked out. Its AMD GOP drivers end up in the image, so it is not optional. |

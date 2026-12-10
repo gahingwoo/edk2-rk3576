@@ -34,6 +34,7 @@ scripts/package.sh cm5io       # -> out/CM5IO/CM5IO-sdcard.img
 | 代码树 | 来源 |
 |---|---|
 | `third_party/edk2` | 子模块，由 `setup-host.sh` 固定到 edk2-stable202602（`b7a715f`）。 |
+| `third_party/edk2-extras` | 子模块，[gahingwoo/edk2-extras](https://github.com/gahingwoo/edk2-extras)：屏幕键盘和简体中文字体（`ExtrasPkg`）。`OSK_ENABLE` 和 `ZH_HANS_ENABLE`（默认都是 `TRUE`）把它们编进固件；要去掉其中一个，给 `build.sh` 传 `EDK2_BUILD_ARGS="-D OSK_ENABLE=FALSE"`。 |
 | `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi) |
 | `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms) |
 | `edk2-rockchip-non-osi` | [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588) 里的一个目录，用稀疏检出获取。其中的 AMD GOP 驱动会进入映像，所以它不是可选的。 |

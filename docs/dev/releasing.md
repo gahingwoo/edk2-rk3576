@@ -20,7 +20,8 @@ them.
    `rel/` then has the images named `<Board>-<medium>-edk2-<tag>.img`, the
    `.sfdisk` tables, `FEATURES.json` and `SHA256SUMS.txt`; `features-notes.md`
    next to it has the feature table. Add `OFL-1.1.txt` (the licence of the
-   built-in Chinese font) and run `sha256sum` again if you add files.
+   built-in Chinese font, in `ExtrasPkg/Drivers/ZhHansFontDxe/` of the
+   edk2-extras submodule) and run `sha256sum` again if you add files.
 2. Write the notes: what changed, a file table, the feature table from
    `features-notes.md`, and "How it was tested" per board, saying which
    board ran which image.

@@ -13,7 +13,7 @@
    scripts/features.py release --tag 0.5.0 --out rel artifacts   # 或者：... rel out
    ```
 
-   `rel/` 里就有命名为 `<Board>-<medium>-edk2-<tag>.img` 的映像、`.sfdisk` 分区表、`FEATURES.json` 和 `SHA256SUMS.txt`；旁边的 `features-notes.md` 是功能表。再加上 `OFL-1.1.txt`（内置中文字体的许可证），加了文件就重新运行 `sha256sum`。
+   `rel/` 里就有命名为 `<Board>-<medium>-edk2-<tag>.img` 的映像、`.sfdisk` 分区表、`FEATURES.json` 和 `SHA256SUMS.txt`；旁边的 `features-notes.md` 是功能表。再加上 `OFL-1.1.txt`（内置中文字体的许可证，在 edk2-extras 子模块的 `ExtrasPkg/Drivers/ZhHansFontDxe/` 里），加了文件就重新运行 `sha256sum`。
 2. 写发布说明：改了什么、文件表、`features-notes.md` 里的功能表，以及每块板子的 "How it was tested"（怎样测试的），写明哪块板子跑了哪个映像。
 3. 给提交打标签并发布：`gh release create <tag> rel/* ...`。
 
