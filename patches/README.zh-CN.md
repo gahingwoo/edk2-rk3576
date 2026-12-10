@@ -63,7 +63,7 @@ Boot Maintenance Manager 和 Boot Discovery Policy 表单。只改字符串文�
 这些文件里的每一条字符串都有 `zh-Hans` 条目，包括两种语言写法相同的那些（波特率、终端类型）。
 这不是可有可无的：选中的语言里缺了某条字符串时，HiiDatabase 不会退回到英文，设置界面会把它画成 "!"。
 `scripts/gen-zh-hans-font.py check` 会检查这一点，并找出这些字符串需要的字形，供
-`Silicon/Rockchip/Drivers/ZhHansFontDxe` 使用。
+ZhHansFontDxe（`third_party/edk2-extras` 中的 `ExtrasPkg/Drivers/ZhHansFontDxe`）使用。
 
 首页的语言列表从这个文件（`#langdef`）里取每种语言的名称，所以即使只是为了让平台自己的表单能选成中文，UiApp 也需要这个补丁。
 
@@ -149,7 +149,7 @@ one-of 弹窗里的选项和 Yes/No 弹窗里的按钮也是这样。点在其�
 这个协议由 OnScreenKeyboardDxe 安装：显示引擎在等待时告诉它（`SetReading`），并以文字单元格的形式拿到每次点击的位置
 （`WaitForClick`、`GetClick`）。那个驱动根据画面、控制台的列数和行数，以及 GraphicsConsole 居中排布的 8x19 单元格算出是哪一格，
 所以屏幕旋转已经算在里面了。没有这个协议时一切照旧。这个结构体在
-`Silicon/Rockchip/Include/Protocol/RockchipOnScreenKeyboard.h` 里也有定义，两边必须保持一致。
+`ExtrasPkg/Include/Protocol/RockchipOnScreenKeyboard.h`（edk2-extras）里也有定义，两边必须保持一致。
 
 ### `0014-DisplayEngine-a-middle-click-selects-at-once.patch`
 

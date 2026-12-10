@@ -75,6 +75,14 @@
 !ifndef RK_AMD_GOP_ENABLE
   DEFINE RK_AMD_GOP_ENABLE              = TRUE
 !endif
+  # The two drivers from edk2-extras (third_party/edk2-extras, ExtrasPkg).
+  # ZH_HANS_ENABLE = FALSE also drops zh-Hans from the menu languages.
+!ifndef OSK_ENABLE
+  DEFINE OSK_ENABLE                     = TRUE
+!endif
+!ifndef ZH_HANS_ENABLE
+  DEFINE ZH_HANS_ENABLE                 = TRUE
+!endif
 
 ################################################################################
 #
@@ -496,9 +504,14 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
   # Setup UI languages: (American) English and Simplified Chinese.  The
   # ISO 639-2 list must name the same languages in the same order: the
   # variable driver keeps Lang in step with PlatformLang by position.
-  # zh-Hans needs ZhHansFontDxe for its glyphs.
+  # zh-Hans needs ZhHansFontDxe (edk2-extras) for its glyphs.
+!if $(ZH_HANS_ENABLE) == TRUE
   gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLangCodes|"en-US;zh-Hans"
   gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangCodes|"engzho"
+!else
+  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultPlatformLangCodes|"en-US"
+  gEfiMdePkgTokenSpaceGuid.PcdUefiVariableDefaultLangCodes|"eng"
+!endif
 
 [PcdsDynamicHii.common.DEFAULT]
   gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|L"Timeout"|gEfiGlobalVariableGuid|0x0|5 # Variable: L"Timeout"
@@ -611,7 +624,9 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
   MdeModulePkg/Universal/Console/ConPlatformDxe/ConPlatformDxe.inf
   MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitterDxe.inf
   MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
-  Silicon/Rockchip/Drivers/ZhHansFontDxe/ZhHansFontDxe.inf
+!if $(ZH_HANS_ENABLE) == TRUE
+  ExtrasPkg/Drivers/ZhHansFontDxe/ZhHansFontDxe.inf
+!endif
   MdeModulePkg/Universal/Console/TerminalDxe/TerminalDxe.inf
   MdeModulePkg/Universal/SerialDxe/SerialDxe.inf
 
@@ -677,7 +692,9 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
   Silicon/Rockchip/Library/DisplayLib/DwMipiDsi2Lib.inf
 !endif
   Silicon/Rockchip/Drivers/LcdGraphicsOutputDxe/LcdGraphicsOutputDxe.inf
-  Silicon/Rockchip/Drivers/OnScreenKeyboardDxe/OnScreenKeyboardDxe.inf
+!if $(OSK_ENABLE) == TRUE
+  ExtrasPkg/Drivers/OnScreenKeyboardDxe/OnScreenKeyboardDxe.inf
+!endif
 
 !if $(RK_AMD_GOP_ENABLE) == TRUE
   Drivers/AMD/Gop/AmdGopOpRomOverrideDxe.inf
