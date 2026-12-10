@@ -13,6 +13,12 @@ entry, **Armbian (U-Boot)**. Choose it and the board restarts into
 Armbian's own U-Boot, which starts Armbian with its own kernel and device
 tree. The UEFI firmware does not run on that boot.
 
+```
+Normal boot:      BootROM -> SPL -> TF-A -> EDK2 (BL33) -> Windows / Linux
+Choose the entry: EDK2 records a one-shot request -> reset
+Next boot:        BootROM -> SPL (reads the request, erases it) -> Armbian's TF-A -> Armbian's U-Boot -> Armbian
+```
+
 It works once. The next reboot, power cycle or crash starts the UEFI
 firmware again, unless Armbian is the default boot entry
 ([choosing the system at boot](choose-system.md)). The entry is only listed when the firmware finds an Armbian
