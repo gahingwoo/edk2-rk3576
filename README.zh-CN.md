@@ -10,6 +10,8 @@
 Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）。它像 PC 一样启动 Linux，三块板子上都能启动
 Windows 11 23H2。
 
+gahingwoo 维护的更多 UEFI 固件：[uefi.gahingwoo.com](https://uefi.gahingwoo.com/)
+
 ```
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 ```

@@ -10,6 +10,8 @@ English | [简体中文](README.zh-CN.md)
 UEFI firmware (EDK2 / TianoCore) for Rockchip RK3576 boards. It boots Linux
 the way a PC does, and Windows 11 23H2 on all three boards.
 
+More UEFI firmware maintained by gahingwoo: [uefi.gahingwoo.com](https://uefi.gahingwoo.com/)
+
 ```
 BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 ```
