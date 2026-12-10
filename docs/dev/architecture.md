@@ -35,7 +35,7 @@ scripts/                     setup-host, build, package; serial and KD helpers
 patches/                     patches to the TianoCore core, applied at setup
 binaries/                    BL31, DDR init blob, SPL
 devicetree/                  board DTS (mainline-based), vendor DTBs
-docs/                        the site at edk2.gahingwoo.com
+docs/                        the site at edk2-rk3576.gahingwoo.com
 ```
 
 ## Board and SoC split

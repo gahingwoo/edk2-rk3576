@@ -5,7 +5,7 @@
 [![SoC](https://img.shields.io/badge/SoC-RK3576-blue)]()
 [![License](https://img.shields.io/badge/license-BSD--2--Clause--Patent-lightgrey)](LICENSE)
 [![Flash](https://img.shields.io/badge/flash-WebUSB%20browser%20tool-informational)](https://flash.gahingwoo.com/)
-[![Docs](https://img.shields.io/badge/docs-edk2.gahingwoo.com-informational)](https://edk2.gahingwoo.com/)
+[![Docs](https://img.shields.io/badge/docs-edk2-rk3576.gahingwoo.com-informational)](https://edk2-rk3576.gahingwoo.com/)
 
 Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）。它像 PC 一样启动 Linux，三块板子上都能启动
 Windows 11 23H2。
