@@ -4,7 +4,7 @@
 
 `third_party/edk2/` 是上游 [tianocore/edk2](https://github.com/tianocore/edk2)
 的 submodule，由 `scripts/setup-host.sh` 固定在 edk2-stable202602。在里面直接改的东西，
-checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 23 个：
+checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 24 个：
 几个修复（没有它们固件照样能编译，但运行不正常）；菜单依赖的简体中文字符串，以及首页、弹窗和鼠标方面的改动；
 还有两个 UART 跟踪补丁，只在需要时才打。
 
@@ -218,6 +218,18 @@ to change the language for the current system"，现在是 "Changes the language
 要在 0006 之上打（同一个字符串文件）。启动维护管理器本来就列出类为 `gEfiIfrBootMaintenanceGuid` 的表单集，
 现在把它们放在最前，而不是 "Boot From File" 之后，所以"启动设置"是它的第一项。"Boot Options" 改名为
 "Advanced Boot Options"（中文"高级启动选项"），里面的页面不变。
+
+### `0024-EmmcDxe-recover-the-card-after-a-failed-multi-block-transfer.patch`
+
+要在 0005 之后打（同一个驱动）。eMMC 的 CMD18 出现一次数据 CRC 错误后，`SdMmcPciHcDxe` 会自己重试这个 TRB：
+它再发一次 CMD18，但不带 EmmcDxe 先前放在前面的 CMD23。卡把它当成不定长的读，并一直停在 data 状态，
+因为没有人给 eMMC 发 CMD12。在这个状态下卡不回应 CMD23 和 CMD6，之后每条命令都是 Command Timeout，
+eMMC 直到断电重启前都用不了。2026-11-13 在泰山派 3M 上，一次 CRC 错误变成了 229 个 SDHCI 错误，最后落到 PXE。
+
+现在 `SdMmcPciHcDxe` 不再自己重试 eMMC 的 CMD18/CMD25。改由 `EmmcDxe` 对同步请求重发整对
+CMD23 + CMD18/CMD25，重发之前先用 CMD13（必要时加 CMD12）把卡带回 transfer 状态，做法和 Linux 的
+`mmc_blk_mq_rw_recovery()` 一样。SD 卡不受影响。它不解决第一次 CRC 错误的原因（当时的原因是 148.5 MHz 的卡时钟，
+已在 `DwcSdhciPlatformLib` 里修好）。
 
 ## 可选的补丁（`--with-debug`）
 

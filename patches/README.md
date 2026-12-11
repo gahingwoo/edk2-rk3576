@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 `third_party/edk2/` is the upstream [tianocore/edk2](https://github.com/tianocore/edk2)
 submodule, pinned by `scripts/setup-host.sh` to edk2-stable202602. Edits made
 inside it are lost when the checkout is reset, so every change to it is kept
-here as a patch file. There are 23: fixes without which the firmware still
+here as a patch file. There are 24: fixes without which the firmware still
 builds but misbehaves, the Simplified Chinese strings and the front-page,
 popup and mouse changes the menus rely on, and two UART tracing patches that
 are applied only on request.
@@ -299,6 +299,24 @@ the formsets of class `gEfiIfrBootMaintenanceGuid`; it now lists them first
 instead of after "Boot From File", so "Boot Settings" is its first item.
 "Boot Options" is renamed "Advanced Boot Options" (zh-Hans 高级启动选项);
 its pages are unchanged.
+
+### `0024-EmmcDxe-recover-the-card-after-a-failed-multi-block-transfer.patch`
+
+Applied after 0005 (same driver). After a data CRC error on an eMMC CMD18,
+`SdMmcPciHcDxe` retried the TRB on its own: it sent CMD18 again without the
+CMD23 that EmmcDxe had put in front of it. The card takes that as an
+open-ended read and stays in the data state, because nothing sends CMD12 for
+eMMC. In that state it does not answer CMD23 or CMD6, so every later command
+took a Command Timeout and the eMMC was dead until a power cycle. On the
+TaishanPi 3M on 2026-11-13 one CRC error turned into 229 SDHCI errors and a
+fall-through to PXE.
+
+`SdMmcPciHcDxe` no longer retries eMMC CMD18/CMD25 by itself. `EmmcDxe`
+retries the CMD23 + CMD18/CMD25 pair instead, for synchronous requests, after
+putting the card back in the transfer state with CMD13 and, when needed,
+CMD12. That is the shape of `mmc_blk_mq_rw_recovery()` in Linux. SD cards
+are not affected. It does not fix whatever causes the first CRC error (the
+148.5 MHz card clock, fixed in `DwcSdhciPlatformLib`, was the cause then).
 
 ## Optional (`--with-debug`)
 
