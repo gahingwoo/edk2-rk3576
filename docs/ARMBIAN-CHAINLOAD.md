@@ -107,7 +107,12 @@ firmware.
 takes requests and an arm64 U-Boot FIT (`os = "u-boot"`, `arch = "arm64"`,
 no image for another architecture) is at sector 0x4000 of the SD card, the
 eMMC (firmware on SD), a USB or NVMe disk, or already in the eMMC slot.
-Otherwise the Boot#### variable is deleted. Without a card the probe reads a
+Otherwise the Boot#### variable is deleted. A U-Boot whose image loads
+outside RK3576 DRAM (another SoC) is not listed. When the U-Boot is on the
+SD card the option is named `SD card U-Boot (<system>)`, `<system>` from
+`/etc/armbian-release` (`Armbian VERSION DISTRIBUTION_CODENAME`) or
+`PRETTY_NAME` of `os-release` on the card, else `SD card U-Boot`; otherwise
+`Armbian (U-Boot)`. The name is rewritten when it changes. Without a card the probe reads a
 sector or two of the eMMC only.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe

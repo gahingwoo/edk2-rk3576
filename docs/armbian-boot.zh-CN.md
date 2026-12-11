@@ -18,6 +18,9 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件，除非 Armbian 是默认启动项（见[开机时选择系统](choose-system.zh-CN.md)）。只有固件找到一个能启动的 Armbian U-Boot 时，这个启动项才会出现。
 
+U-Boot 在 SD 卡上时，启动项按卡命名，卡上写明了系统的话也带上，比如
+**SD card U-Boot (Armbian 26.11.0 resolute)**。其他位置仍叫 **Armbian (U-Boot)**。
+
 ## 需要什么
 
 | 板子 | 固件 | Armbian 可以放在哪 | 测试情况 |

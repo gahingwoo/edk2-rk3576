@@ -82,7 +82,9 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 每次启动，磁盘连接之后，`PlatformBootManagerLib` 会连接 SD 控制器并调用 `ArmbianOnceProbe()`（`ArmbianOnceLib`）。
 当 SPL 支持请求，并且在 SD 卡、eMMC（固件在 SD 卡上时）、USB 或 NVMe 盘的 0x4000 扇区，或已经在 eMMC 槽位里，
 有一个 arm64 U-Boot FIT（`os = "u-boot"`、`arch = "arm64"`，没有其他架构的镜像）时，列出这个启动项。
-否则删除对应的 Boot#### 变量。没插卡时只读 eMMC 的一两个扇区。
+否则删除对应的 Boot#### 变量。加载地址不在 RK3576 DRAM 里的 U-Boot（别的 SoC）不列出。U-Boot 在 SD 卡上时，
+启动项叫 `SD card U-Boot (<系统>)`，`<系统>` 取自卡上的 `/etc/armbian-release`（`Armbian VERSION DISTRIBUTION_CODENAME`）
+或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区。
 
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。
