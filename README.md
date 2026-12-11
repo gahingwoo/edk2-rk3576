@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 [![SoC](https://img.shields.io/badge/SoC-RK3576-blue)]()
 [![License](https://img.shields.io/badge/license-BSD--2--Clause--Patent-lightgrey)](LICENSE)
 [![Flash](https://img.shields.io/badge/flash-WebUSB%20browser%20tool-informational)](https://flash.gahingwoo.com/)
-[![Docs](https://img.shields.io/badge/docs-edk2-rk3576.gahingwoo.com-informational)](https://edk2-rk3576.gahingwoo.com/)
+[![Docs](https://img.shields.io/badge/docs-edk2--rk3576.gahingwoo.com-informational)](https://edk2-rk3576.gahingwoo.com/)
 
 UEFI firmware (EDK2 / TianoCore) for Rockchip RK3576 boards. It boots Linux
 the way a PC does, and Windows 11 23H2 on all three boards.
