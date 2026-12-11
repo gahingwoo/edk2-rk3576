@@ -191,6 +191,13 @@ static void check_force_gop(const char *name, const void *in, const void *out,
                   "%s: framebuffer geometry", name);
             CHECK(fmt && !strcmp(fmt, "x8r8g8b8"), "%s: framebuffer format", name);
             CHECK(compat && !strcmp(compat, "simple-framebuffer"), "%s: framebuffer compatible", name);
+            /* simplefb/simpledrm hold the clocks: the same list as the keep-alive nodes */
+            const fdt32_t *fc = fdt_getprop(out, fb, "clocks", &len);
+            int fcok = cfg->ForceGop && fc && len == (int)(2 * ARRAY_SIZE(mForceGopCruClocks) * sizeof(fdt32_t));
+            for (size_t i = 0; fcok && i < ARRAY_SIZE(mForceGopCruClocks); i++)
+                fcok = fdt32_to_cpu(fc[2 * i]) == cruph && fdt32_to_cpu(fc[2 * i + 1]) == mForceGopCruClocks[i];
+            CHECK(fcok, "%s: framebuffer clocks", name);
+            CHECK(!fdt_getprop(out, fb, "power-domains", NULL), "%s: framebuffer power-domains", name);
             CHECK(fdt_address_cells(out, chosen) == 2 && fdt_size_cells(out, chosen) == 2 &&
                   fdt_getprop(out, chosen, "ranges", NULL), "%s: /chosen cells", name);
         }

@@ -224,6 +224,32 @@ FdtFixupFindPdVop (
   return -FDT_ERR_NOTFOUND;
 }
 
+//
+// The clocks of the picture the firmware leaves running in force-GOP mode.
+//
+STATIC CONST UINT32  mForceGopCruClocks[] = {
+  ACLK_VOP,
+  HCLK_VOP,
+  DCLK_VP0,
+  DCLK_VP1,
+  DCLK_VP2,
+  PCLK_VOP_ROOT,
+  //
+  // A MIPI DSI screen the firmware lit: the DSI host, its D-PHY and the
+  // PWM behind the backlight.  The mainline device tree has the first two
+  // disabled and no node at all for the third, so nothing else holds
+  // their clocks, and "clk: Disabling unused clocks" took the picture
+  // away and left the backlight on.  Their power domain, PD_VO0, is a
+  // child of PD_VOP and goes unmanaged with it.
+  //
+  PCLK_DSIHOST0,
+  CLK_DSIHOST0,
+  PCLK_MIPI_DCPHY,
+  CLK_PHY_REF_SRC,
+  CLK_PWM2,
+  PCLK_PWM2,
+};
+
 /**
   Let Linux reuse the GOP framebuffer (force GOP).
 
@@ -235,6 +261,8 @@ FdtFixupFindPdVop (
      DWC3 power-domains reference.
   3) Add "regulator-fixed-clock" nodes that only hold the clocks the
      picture needs, so "clk: Disabling unused clocks" leaves them on.
+     FdtFixupSimpleFramebuffer lists the same clocks in the framebuffer
+     node, which is what holds them on recent kernels.
 **/
 STATIC
 VOID
@@ -260,28 +288,6 @@ FdtFixupVopDevices (
     { "/soc/sai@27d50000",      "rockchip,rk3576-sai",         0x27d50000         },
   };
 
-  STATIC CONST UINT32  VopRequiredCruClocks[] = {
-    ACLK_VOP,
-    HCLK_VOP,
-    DCLK_VP0,
-    DCLK_VP1,
-    DCLK_VP2,
-    PCLK_VOP_ROOT,
-    //
-    // A MIPI DSI screen the firmware lit: the DSI host, its D-PHY and the
-    // PWM behind the backlight.  The mainline device tree has the first two
-    // disabled and no node at all for the third, so nothing else holds
-    // their clocks, and "clk: Disabling unused clocks" took the picture
-    // away and left the backlight on.  Their power domain, PD_VO0, is a
-    // child of PD_VOP and goes unmanaged with it.
-    //
-    PCLK_DSIHOST0,
-    CLK_DSIHOST0,
-    PCLK_MIPI_DCPHY,
-    CLK_PHY_REF_SRC,
-    CLK_PWM2,
-    PCLK_PWM2,
-  };
 
   UINTN   Index;
   INT32   Root;
@@ -323,8 +329,8 @@ FdtFixupVopDevices (
     return;
   }
 
-  for (Index = 0; Index < ARRAY_SIZE (VopRequiredCruClocks); Index++) {
-    AsciiSPrint (NodeName, sizeof (NodeName), "clk-cru-%d-keep-alive-reg", VopRequiredCruClocks[Index]);
+  for (Index = 0; Index < ARRAY_SIZE (mForceGopCruClocks); Index++) {
+    AsciiSPrint (NodeName, sizeof (NodeName), "clk-cru-%d-keep-alive-reg", mForceGopCruClocks[Index]);
 
     Root = FdtPathOffset (Fdt, "/");
     if (Root < 0) {
@@ -344,7 +350,7 @@ FdtFixupVopDevices (
     }
 
     ClockPair[0] = CpuToFdt32 (CruPhandle);
-    ClockPair[1] = CpuToFdt32 (VopRequiredCruClocks[Index]);
+    ClockPair[1] = CpuToFdt32 (mForceGopCruClocks[Index]);
 
     Ret = FdtSetPropString (Fdt, Node, "compatible", "regulator-fixed-clock");
     if (Ret >= 0) {
@@ -537,6 +543,42 @@ FdtFixupChosen (
 }
 
 /**
+  List the force-GOP clocks in the "clocks" property of Node.
+
+  @retval 0         The property is set.
+  @retval negative  A libfdt error; Node is unchanged.
+**/
+STATIC
+INT32
+FdtSetForceGopClocks (
+  IN VOID   *Fdt,
+  IN INT32  Node
+  )
+{
+  UINT32  Cells[2 * ARRAY_SIZE (mForceGopCruClocks)];
+  UINT32  CruPhandle;
+  INT32   Cru;
+  UINTN   Index;
+
+  Cru = FdtFixupFindNode (Fdt, "/soc/clock-controller@27200000", "rockchip,rk3576-cru", 0x27200000);
+  if (Cru < 0) {
+    return Cru;
+  }
+
+  CruPhandle = FdtGetPhandle (Fdt, Cru);
+  if ((CruPhandle == 0) || (CruPhandle == (UINT32)-1)) {
+    return -FDT_ERR_NOTFOUND;
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (mForceGopCruClocks); Index++) {
+    Cells[2 * Index]     = CpuToFdt32 (CruPhandle);
+    Cells[2 * Index + 1] = CpuToFdt32 (mForceGopCruClocks[Index]);
+  }
+
+  return FdtSetProp (Fdt, Node, "clocks", Cells, sizeof (Cells));
+}
+
+/**
   In force-GOP mode, describe the picture the firmware left running as a
   "simple-framebuffer" node under /chosen.
 
@@ -636,6 +678,25 @@ FdtFixupSimpleFramebuffer (
   if (Ret < 0) {
     DEBUG ((DEBUG_ERROR, "FdtPlatform: simple-framebuffer: properties: %a\n", FdtStrerror (Ret)));
     return;
+  }
+
+  //
+  // The clocks of the picture, as the simple-framebuffer binding provides
+  // for.  simplefb and simpledrm enable every clock listed here and keep it
+  // on while they drive the framebuffer, and they are built in, so they
+  // hold the clocks before "clk: Disabling unused clocks".  The
+  // regulator-fixed-clock nodes of FdtFixupVopDevices are not enough on
+  // their own: on the TaishanPi 1M (RK3566, the same scheme) a Debian 13
+  // kernel, 6.12, still turned off the VOP and DSI clocks, and the picture
+  // shifted sideways and changed colour, until the clocks were listed here.
+  //
+  // No power-domains: the PD_VOP node is disabled in this mode, so a
+  // reference to it could never be satisfied and would only hold simplefb
+  // back.
+  //
+  Ret = FdtSetForceGopClocks (Fdt, Node);
+  if (Ret < 0) {
+    DEBUG ((DEBUG_ERROR, "FdtPlatform: simple-framebuffer: clocks: %a\n", FdtStrerror (Ret)));
   }
 
   DEBUG ((
