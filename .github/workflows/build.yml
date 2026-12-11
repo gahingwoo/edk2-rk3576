@@ -8,8 +8,9 @@ on:
 
 jobs:
   # Code that can be checked without a board: the USB PD and DisplayPort
-  # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), and the BCD reader
-  # that names the Windows boot option (WindowsBcd.h).
+  # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), the BCD reader
+  # that names the Windows boot option (WindowsBcd.h), and the device tree
+  # fix-ups (FdtPlatformFixups.h).
   host-tests:
     runs-on: ubuntu-24.04
     steps:
@@ -22,6 +23,19 @@ jobs:
         run: python3 scripts/test_features.py
       - name: eMMC partition tables fit each board's smallest eMMC (check-emmc-fit.py)
         run: python3 scripts/test_emmc_fit.py
+      - name: Device tree fix-ups on the firmware's and mainline trees (FdtPlatformFixups.h)
+        # The mainline DTBs are the ones stubble (Ubuntu 25.10+) hands to
+        # EFI_DT_FIXUP_PROTOCOL; built from torvalds/linux master each run.
+        run: |
+          set -eux
+          sudo apt-get update -qq
+          sudo apt-get install -y libfdt-dev device-tree-compiler
+          git clone --depth=1 --filter=blob:none --sparse \
+            https://github.com/torvalds/linux /tmp/linux
+          git -C /tmp/linux sparse-checkout set \
+            include/dt-bindings arch/arm64/boot/dts/rockchip \
+            include/uapi/linux
+          make -C scripts/tests/dtfixup-host run LINUX=/tmp/linux
 
   firmware:
     # aarch64: scripts/build.sh uses the native toolchain there, so there is no
