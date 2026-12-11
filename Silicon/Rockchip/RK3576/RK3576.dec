@@ -22,11 +22,6 @@
   gRK3576DxeFormSetGuid = { 0x8b4f2e3d, 0xac5e, 0x4f9b, { 0xc2, 0xd6, 0x3e, 0x7e, 0x9f, 0x1b, 0x4d, 0x8c } }
 
 [PcdsFixedAtBuild]
-  # RK3576 peripheral base addresses
-  gRK3576TokenSpaceGuid.PcdSdhciBaseAddr|0x2A330000|UINT64|0x00020001
-  gRK3576TokenSpaceGuid.PcdSdmmcBaseAddr|0x2A310000|UINT64|0x00020002
-  gRK3576TokenSpaceGuid.PcdFspiBaseAddr|0x2A340000|UINT64|0x00020003
-
   # CPU performance presets
   gRK3576TokenSpaceGuid.PcdCPULClusterClockPresetDefault|0|UINT32|0x00010001
   gRK3576TokenSpaceGuid.PcdCPUBClusterClockPresetDefault|0|UINT32|0x00010002

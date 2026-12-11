@@ -360,7 +360,6 @@
   gRockchipTokenSpaceGuid.CruBaseAddr|0x27200000
 
   # SPI NOR flash (sfc0 @ 0x2A340000)
-  gRK3576TokenSpaceGuid.PcdFspiBaseAddr|0x2A340000
   gRockchipTokenSpaceGuid.FspiBaseAddr|0x2A340000
 
   #
@@ -381,13 +380,11 @@
   #
   # DesignWare SD Controller (MSHC): sdmmc @ 0x2A310000
   #
-  gRK3576TokenSpaceGuid.PcdSdmmcBaseAddr|0x2A310000
   gRockchipTokenSpaceGuid.PcdRkSdmmcBaseAddress|0x2A310000
 
   #
   # DesignWare SD/eMMC Controller (SDHCI): sdhci @ 0x2A330000
   #
-  gRK3576TokenSpaceGuid.PcdSdhciBaseAddr|0x2A330000
   gRockchipTokenSpaceGuid.PcdDwcSdhciBaseAddress|0x2A330000
 
   #
