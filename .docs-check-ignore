@@ -7,3 +7,5 @@ devicetree/mainline/upstream*
 SARADC_IN0_BOOT
 # a udev property
 LIBINPUT_CALIBRATION_MATRIX
+# a GRUB setting (/etc/default/grub)
+GRUB_CMDLINE_LINUX_DEFAULT

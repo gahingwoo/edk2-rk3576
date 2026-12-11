@@ -12,6 +12,20 @@ Fedora（ROCK 4D 上是 44，CM5-IO 上是 45）用 Fedora ARM64 U 盘装到 NVM
 2. 从启动管理器启动 Fedora 安装 U 盘。
 3. 装到 NVMe 盘上。
 
+## Ubuntu
+
+Ubuntu 需要支持 RK3576 的内核：SoC 要主线 6.13，ROCK 4D 要 6.15。请用 Ubuntu 25.10 或更新版本（26.04 LTS）。
+24.04 的 GA 内核（6.8）不支持 RK3576；24.04 的 HWE 内核要 6.15 或更新。
+
+从 25.10 起 Ubuntu 用 stubble 启动内核，stubble 会用 Ubuntu 自带的板级 DTB 替换固件的设备树。0.6.2 及以前的固件
+不会修正这棵树，Ubuntu 会停在启动画面。在板子刷上带修复的固件之前，让它保留固件的设备树：
+
+1. 在 GRUB 里选中启动项，按 `e`。
+2. 在 `linux` 那一行的 `---` 前面加上 `stubble.dtb_override=false`。
+3. 按 Ctrl-X 启动。
+
+装好以后，把同一个参数加到 `/etc/default/grub` 的 `GRUB_CMDLINE_LINUX_DEFAULT` 里，再运行 `sudo update-grub`。
+
 ## JLCLab (LCKFB) TaishanPi 3M
 
 跑的是 Armbian edge（Linux 7.3.4，GNOME），装在 eMMC 上 Windows 旁边一个 6 GB 的分区里，经 GRUB 启动。
