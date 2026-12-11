@@ -302,8 +302,8 @@
   #   2016 MHz  900.0 mV        2016 MHz  862.5 mV
   #                             2208 MHz  925.0 mV
   #
-  # The boards' RK806 init tables, which would put 800 mV on vdd_cpu_lit_s0
-  # and vdd_cpu_big_s0, have no caller: the rails are at the PMIC's power-on
+  # Nothing sets the CPU rails at boot (the boards' Rk806Configure() is an
+  # empty RK3588 entry point): the rails are at the PMIC's power-on
   # defaults, which RK3576Dxe now logs ("CpuMaxFreq: vdd_cpu_...") on a board
   # with PcdCpuMaxFreqSupported.  Going higher means raising those rails first,
   # because an undervolted core does not fail politely.  The setup option "CPU

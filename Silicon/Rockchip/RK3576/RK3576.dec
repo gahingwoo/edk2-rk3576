@@ -37,7 +37,7 @@
   #
   # These are bounded by the voltage on vdd_cpu_lit_s0 / vdd_cpu_big_s0, not
   # by the silicon.  Nothing in the firmware raises those rails at boot (the
-  # boards' RK806 init tables have no caller), so they are at the PMIC's
+  # boards' Rk806Configure() is empty), so they are at the PMIC's
   # power-on defaults.  mainline's OPP tables in rk3576.dtsi pair each rate
   # with a minimum voltage, and going above the configured rate without
   # raising the rail first is an undervolt.  PcdCpuMaxFreq is the one path

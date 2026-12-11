@@ -27,62 +27,28 @@
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/GpioLib.h>
-#include <Library/RK806.h>
 #include <Library/PcdLib.h>
+#include <Library/RockchipPlatformLib.h>
 #include <Library/Rk3576PwmLib.h>
 #include <Library/TimerLib.h>
 #include <Soc.h>
 #include <VarStoreData.h>
 
 /*
- * RK806 PMIC voltage init for ROCK 4D (RK3576)
+ * The RK806 PMIC is on I2C1 at 0x23 on this board, not on SPI, and the
+ * firmware does not program its rails: they are what the PMIC's OTP and the
+ * SPL left.  What does reach the RK806, over I2C1, is Rk806I2cPowerOffDxe
+ * (power-off), RK3576Dxe (CpuMaxFreq.c raises the two CPU rails when "CPU
+ * Maximum Frequency" asks for it, Npu.c sets the NPU rail) and the ACPI
+ * tables (PcdRk806I2c*).
  *
- * Rail mapping from rk3576-rock-4d.dts regulators section:
- *   DCDC1  → vdd_cpu_big_s0  (A72 cluster, 0.55V-0.95V)
- *   DCDC2  → vdd_npu_s0      (NPU, 0.55V-0.95V)
- *   DCDC3  → vdd_cpu_lit_s0  (A53 cluster, 0.55V-0.95V)
- *   DCDC4  → vcc_3v3_s3      (3.3V always-on)
- *   DCDC5  → vdd_gpu_s0      (GPU, 0.55V-0.90V)
- *   DCDC6  → vddq_ddr_s0     (DDR I/O)
- *   DCDC7  → vdd_logic_s0    (Logic, 0.55V-0.80V)
- *   DCDC8  → vcc_1v8_s3      (1.8V always-on)
- *   DCDC9  → vdd2_ddr_s3     (DDR Vdd2)
- *   DCDC10 → vdd_ddr_s0      (DDR main, 0.55V-1.2V)
- *   PLDO1  → vcca_1v8_s0     (1.8V analog)
- *   PLDO2  → vcca1v8_pldo2_s0 (1.8V)
- *   PLDO3  → vdda_1v2_s0     (1.2V)
- *   PLDO4  → vcca_3v3_s0     (3.3V analog)
- *   PLDO5  → vccio_sd_s0     (SD I/O, 1.8V/3.3V switchable)
- *   PLDO6  → vcca1v8_pldo6_s3 (1.8V always-on)
- *   NLDO1  → vdd_0v75_s3     (0.75V always-on)
- *   NLDO2  → vdda_ddr_pll_s0 (0.85V)
- *   NLDO3  → vdda0v75_hdmi_s0 (0.8375V)
- *   NLDO4  → vdda_0v85_s0    (0.85V)
- *   NLDO5  → vdda_0v75_s0    (0.75V)
+ * Rk806Configure() and SetCPULittleVoltage() below are RockchipPlatformLib
+ * entry points that RK3588 boards use to drive an RK806 over SPI.  Nothing
+ * on RK3576 calls them, and the SPI RK806 library has no controller address
+ * here (SpiRK806BaseAddr is 0), so a caller added later would write SPI
+ * registers at address 0.  They are empty and say so instead of carrying a
+ * regulator table that never ran.
  */
-static struct regulator_init_data rk806_init_data[] = {
-  /* DCDC rails */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK1,   750000),   /* vdd_cpu_big_s0 initial */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK3,   750000),   /* vdd_cpu_lit_s0 initial */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK4,  3300000),   /* vcc_3v3_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK7,   750000),   /* vdd_logic_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK8,  1800000),   /* vcc_1v8_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK10, 1800000),   /* vcc_1v8_s0 (from pldo path) */
-
-  /* PLDO rails */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO1,  1800000),   /* vcca_1v8_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO2,  1800000),   /* vcca1v8_pldo2_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO3,  1200000),   /* vdda_1v2_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO4,  3300000),   /* vcca_3v3_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO6,  1800000),   /* vcca1v8_pldo6_s3 */
-
-  /* NLDO rails */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO1,   750000),   /* vdd_0v75_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO2,   850000),   /* vdda_ddr_pll_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO3,   837500),   /* vdda0v75_hdmi_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO4,   850000),   /* vdda_0v85_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO5,   750000),   /* vdda_0v75_s0 */
-};
 
 /*
  * SdmmcIoMux: SD card iomux (sdmmc: mmc@2a310000)
@@ -241,16 +207,7 @@ Rk806Configure (
   VOID
   )
 {
-  UINTN  RegCfgIndex;
-
-  RK806Init ();
-
-  /* dvs1 → null (no DVS on ROCK 4D, matches dvs1-null-pins in DTS) */
-  RK806PinSetFunction (MASTER, 1, 0);  /* gpio_pwrctrl1 = pin_fun0 (null) */
-
-  for (RegCfgIndex = 0; RegCfgIndex < ARRAY_SIZE (rk806_init_data); RegCfgIndex++) {
-    RK806RegulatorInit (rk806_init_data[RegCfgIndex]);
-  }
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, RK806 rails left as they are\n", __func__));
 }
 
 VOID
@@ -259,10 +216,7 @@ SetCPULittleVoltage (
   IN UINT32  Microvolts
   )
 {
-  /* A53 cluster = MASTER_BUCK3 (vdd_cpu_lit_s0) */
-  struct regulator_init_data Rk806CpuLittleSupply =
-    RK8XX_VOLTAGE_INIT (MASTER_BUCK3, Microvolts);
-  RK806RegulatorInit (Rk806CpuLittleSupply);
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, %u uV not set\n", __func__, Microvolts));
 }
 
 /*
@@ -816,11 +770,11 @@ HdmiTxIomux (
       DEBUG ((DEBUG_INFO, "HdmiTxIomux: PMU_CLKGATE_CON(1) before=0x%08x\n",
         MmioRead32 (PMU1CRU_BASE + 0x800 + 1*4)));
       MmioWrite32 (PMU1CRU_BASE + 0x800,        /* PMU_CLKGATE_CON(0) */
-        (BIT (1) << 16) | 0U);                  /* bit 1 = 0 → PCLK_HDPTX_APB ungated */
+        (BIT1 << 16) | 0U);                  /* bit 1 = 0 → PCLK_HDPTX_APB ungated */
       MmioWrite32 (PMU1CRU_BASE + 0x800 + 1*4,  /* PMU_CLKGATE_CON(1) */
-        (BIT (13) << 16) | 0U);                 /* bit 13 = 0 → CLK_HDMITXHDP ungated */
+        (BIT13 << 16) | 0U);                 /* bit 13 = 0 → CLK_HDMITXHDP ungated */
       MmioWrite32 (PMU1CRU_BASE + 0x800 + 5*4,  /* PMU_CLKGATE_CON(5) */
-        (BIT (0) << 16) | 0U);                  /* bit 0 = 0 → PCLK_PMUPHY_ROOT ungated */
+        (BIT0 << 16) | 0U);                  /* bit 0 = 0 → PCLK_PMUPHY_ROOT ungated */
       DEBUG ((DEBUG_INFO, "HdmiTxIomux: PMU_CLKGATE_CON(1) after=0x%08x (bit13=CLK_HDMITXHDP)\n",
         MmioRead32 (PMU1CRU_BASE + 0x800 + 1*4)));
 
@@ -840,7 +794,7 @@ HdmiTxIomux (
        * HDPTXPHY GRF uses HIWORD-mask format: (mask<<16) | value.
        */
       MmioWrite32 (0x26032000U,
-        ((BIT (6) | BIT (5)) << 16) | (BIT (6) | BIT (5)));  /* BIAS_EN + BGR_EN = 1 */
+        ((BIT6 | BIT5) << 16) | (BIT6 | BIT5));  /* BIAS_EN + BGR_EN = 1 */
       MicroSecondDelay (100);   /* brief settle for analog bias */
 
       /*
@@ -878,9 +832,9 @@ HdmiTxIomux (
        * a different block on a different pair, works fine.  It is a cheaper
        * thing to rule out than a cable with a broken pin 19.
        */
-      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT (9) << 16) | 0U);   /* SRST_HDMITX0_REF        */
-      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT (1) << 16) | 0U);   /* SRST_LINKSYM_HDMITXPHY0 */
-      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT (13) << 16) | 0U);  /* SRST_HDMITXHDP          */
+      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT9 << 16) | 0U);   /* SRST_HDMITX0_REF        */
+      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT1 << 16) | 0U);   /* SRST_LINKSYM_HDMITXPHY0 */
+      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT13 << 16) | 0U);  /* SRST_HDMITXHDP          */
       DEBUG ((DEBUG_INFO, "HdmiTxIomux: HDMI TX resets deasserted (SRST_HDMITX0_REF, SRST_HDMITXHDP, SRST_LINKSYM_HDMITXPHY0)\n"));
 
       /* Brief delay for HPD circuit to stabilize after clock+reset release */
