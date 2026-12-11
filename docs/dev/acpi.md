@@ -88,11 +88,25 @@ Board test:
    (TaishanPi 3M), "last reset cause unknown".
 3. Option off, same hang: the board stays hung.
 
+## Sleep states and unexplained resets
+
+The FADT does not set LOW_POWER_S0_IDLE_CAPABLE, so Windows has no Modern
+Standby (AoAc = 0) and no S1-S3: the sleep timeout does nothing and an idle
+screen only turns the display off. Reasons are in `Fadt.aslc`.
+
+When a board resets on its own, read the first `Rk806PowerOff: last power
+event` line of the next boot on serial, or `tools/powerevent` in Windows.
+Compare its ON_SOURCE/OFF_SOURCE with a known Restart, a power-button
+shutdown, a watchdog reset (`tools/wdthang`) and a power cut: the bits are
+not documented. `Rk3576Tsadc: CRU_GLBRST_ST_NCLR` on the same boot shows a
+thermal (TSHUT) reset when the chip kept its record.
+
 ## Variables for OS drivers
 
 | Variable | Set by | Read by |
 |---|---|---|
 | `GpuRail` (volatile) | `GpuRail.c`: BUCK5 voltage, GPU OTP bytes | wddm-mali-g52, to allow 702 MHz |
+| `RkPowerEvent` (volatile, GUID `6954c8b6-778f-4603-aeea-ccaf87d97db0`) | `Rk806I2cPowerOffDxe`: RK806 ON/OFF_SOURCE, SYS_STS, INT_STS0/1 and CRU_GLBRST_ST_NCLR as found at power-up, 24 bytes | woa-rk3576 `tools/powerevent`; UEFI Shell `dmpstore RkPowerEvent` |
 | `AcpiNpu` | the setup option, or `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` in the UEFI Shell | the firmware at the next boot |
 
 ## Where to look

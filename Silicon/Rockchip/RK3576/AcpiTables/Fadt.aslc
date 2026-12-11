@@ -16,6 +16,17 @@
 
 #include "AcpiTables.h"
 
+//
+// No LOW_POWER_S0_IDLE_CAPABLE in Flags, on purpose: that bit is what tells
+// Windows the platform does Modern Standby (S0 low power idle, "AoAc").
+// This firmware has no PEP device, no deep _LPI states and no wake sources
+// described, and no woa-rk3576 driver has been run through a Modern Standby
+// entry and exit.  Without the bit Windows reports AoAc = 0 (Panther
+// setupact.log, TaishanPi 3M 2026-11-28) and has no sleep state at all: no
+// S1-S3 either, so "Sleep" is not offered and the sleep timeout does nothing.
+// A screen that turns off on idle is display power only.
+//
+
 EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE  Fadt = {
   ACPI_HEADER (
     EFI_ACPI_6_3_FIXED_ACPI_DESCRIPTION_TABLE_SIGNATURE,

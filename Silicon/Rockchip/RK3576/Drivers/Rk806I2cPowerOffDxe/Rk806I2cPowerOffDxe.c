@@ -43,6 +43,21 @@
  *  and whatever is pending cleared, so that a stale event (the power-on
  *  itself, VDC_RISE) does not hold the line low before the driver starts.
  *
+ *  Why the board last went down: before anything else touches the PMIC,
+ *  the driver reads the registers that can say why it powered up or off
+ *  (SYS_STS, SYS_CFG0, SYS_CFG1, SYS_CFG3, the PMIC's own watchdog
+ *  WDT_CFG, ON_SOURCE, OFF_SOURCE, INT_STS0, INT_STS1; field names from the
+ *  vendor kernel's rk806-core.c) and CRU_GLBRST_ST_NCLR, logs them raw and
+ *  publishes them at ReadyToBoot as the volatile RkPowerEvent variable
+ *  (RK806_POWER_EVENT below), so an OS can read them without a serial
+ *  cable.  The PMIC survives a SoC reset and the TaishanPi 3M's watchdog
+ *  power cycle, which the CRU record does not.  The ON_SOURCE and
+ *  OFF_SOURCE bit meanings are not in any document we have, so they are
+ *  not decoded; the values are for comparing an unexplained reset against
+ *  known ones (power button, Restart, watchdog, power cut).  INT_STS0/1
+ *  are then cleared (W1C, as Rk806PwrKeyArm does), so that the next boot
+ *  sees only what happened during this one.
+ *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -94,8 +109,14 @@
 //
 #define RK806_CHIP_NAME      0x5A
 #define RK806_CHIP_VER       0x5B
+#define RK806_SYS_STS        0x5D
+#define RK806_SYS_CFG0       0x5E
+#define RK806_SYS_CFG1       0x5F
 #define RK806_SLEEP_CONFIG0  0x62
 #define RK806_SYS_CFG3       0x72
+#define RK806_WDT_CFG        0x73   // WDT_CLR [4], WDT_EN [3], WDT_SET [3:0] (rk806-core.c)
+#define RK806_ON_SOURCE      0x74
+#define RK806_OFF_SOURCE     0x75
 #define RK806_DEV_OFF        BIT0
 #define RK806_PWRCTRL1_FUN   0x07
 #define RK806_FUN_NULL       0
@@ -121,6 +142,47 @@
 #define PMU0_IOC_GPIO0A_IOMUX_SEL_H  0x26040004   // GPIO0_A4..A7, 4 bits each
 #define PMU0_IOC_GPIO0A_PULL         0x26040020   // RK3576_PULL_GPIO0_AL_OFFSET
 #define GPIO0_A6                     BIT6
+
+//
+// CRU_GLBRST_ST_NCLR (RK3576 TRM, CRU 0x0C14): which global reset happened,
+// not cleared by a reset of the chip; lost in a PMIC power cycle.
+//
+#define CRU_GLBRST_ST_NCLR  0x27200C14
+
+//
+// The RkPowerEvent variable: volatile, boot service and runtime access.
+// A new field means a new version.
+//
+#define RK806_POWER_EVENT_NAME       L"RkPowerEvent"
+#define RK806_POWER_EVENT_SIGNATURE  SIGNATURE_32 ('R', 'K', 'P', 'E')
+#define RK806_POWER_EVENT_VERSION    1
+#define RK806_POWER_EVENT_VALID      BIT0   // the PMIC answered every read
+
+#pragma pack(1)
+typedef struct {
+  UINT32    Signature;       // 'RKPE'
+  UINT16    Version;         // 1
+  UINT16    Size;            // sizeof (RK806_POWER_EVENT)
+  UINT32    GlbRstStNclr;    // CRU_GLBRST_ST_NCLR as this driver found it
+  UINT8     Flags;           // RK806_POWER_EVENT_*
+  UINT8     SysSts;          // RK806 0x5D
+  UINT8     SysCfg0;         // RK806 0x5E
+  UINT8     SysCfg1;         // RK806 0x5F
+  UINT8     SysCfg3;         // RK806 0x72
+  UINT8     WdtCfg;          // RK806 0x73
+  UINT8     OnSource;        // RK806 0x74
+  UINT8     OffSource;       // RK806 0x75
+  UINT8     IntSts0;         // RK806 0x77, before this boot clears it
+  UINT8     IntSts1;         // RK806 0x79, before this boot clears it
+  UINT16    Reserved;
+} RK806_POWER_EVENT;
+#pragma pack()
+
+STATIC EFI_GUID  mRk806PowerEventGuid = {
+  0x6954c8b6, 0x778f, 0x4603, { 0xae, 0xea, 0xcc, 0xaf, 0x87, 0xd9, 0x7d, 0xb0 }
+};
+
+STATIC RK806_POWER_EVENT  mPowerEvent;
 
 STATIC UINTN             mI2cBase;
 STATIC UINT8             mAddress;
@@ -383,6 +445,79 @@ Rk806ExitBootServices (
 }
 
 /**
+  Record why the board last powered up or reset, before anything else writes
+  to the PMIC, then clear the latched interrupt status.  Reads only, apart
+  from that clear.
+**/
+STATIC
+VOID
+Rk806RecordPowerEvent (
+  VOID
+  )
+{
+  STATIC CONST UINT8  Regs[] = {
+    RK806_SYS_STS,   RK806_SYS_CFG0,   RK806_SYS_CFG1, RK806_SYS_CFG3, RK806_WDT_CFG,
+    RK806_ON_SOURCE, RK806_OFF_SOURCE, RK806_INT_STS0, RK806_INT_STS1
+  };
+  UINT8    Values[ARRAY_SIZE (Regs)];
+  UINTN    Index;
+  BOOLEAN  Valid;
+
+  Valid = TRUE;
+  for (Index = 0; Index < ARRAY_SIZE (Regs); Index++) {
+    if (EFI_ERROR (Rk806Read (Regs[Index], &Values[Index]))) {
+      Values[Index] = 0;
+      Valid         = FALSE;
+    }
+  }
+
+  mPowerEvent.Signature    = RK806_POWER_EVENT_SIGNATURE;
+  mPowerEvent.Version      = RK806_POWER_EVENT_VERSION;
+  mPowerEvent.Size         = sizeof (mPowerEvent);
+  mPowerEvent.GlbRstStNclr = MmioRead32 (CRU_GLBRST_ST_NCLR) & 0xFFFF;
+  mPowerEvent.Flags        = Valid ? RK806_POWER_EVENT_VALID : 0;
+  mPowerEvent.SysSts       = Values[0];
+  mPowerEvent.SysCfg0      = Values[1];
+  mPowerEvent.SysCfg1      = Values[2];
+  mPowerEvent.SysCfg3      = Values[3];
+  mPowerEvent.WdtCfg       = Values[4];
+  mPowerEvent.OnSource     = Values[5];
+  mPowerEvent.OffSource    = Values[6];
+  mPowerEvent.IntSts0      = Values[7];
+  mPowerEvent.IntSts1      = Values[8];
+
+  DEBUG ((
+    DEBUG_ERROR,
+    "Rk806PowerOff: last power event%a: ON_SOURCE 0x%02x OFF_SOURCE 0x%02x SYS_STS 0x%02x "
+    "INT_STS0 0x%02x INT_STS1 0x%02x SYS_CFG0 0x%02x SYS_CFG1 0x%02x SYS_CFG3 0x%02x WDT 0x%02x; "
+    "CRU_GLBRST_ST_NCLR 0x%04x\n",
+    Valid ? "" : " (PMIC did not answer every read)",
+    mPowerEvent.OnSource,
+    mPowerEvent.OffSource,
+    mPowerEvent.SysSts,
+    mPowerEvent.IntSts0,
+    mPowerEvent.IntSts1,
+    mPowerEvent.SysCfg0,
+    mPowerEvent.SysCfg1,
+    mPowerEvent.SysCfg3,
+    mPowerEvent.WdtCfg,
+    mPowerEvent.GlbRstStNclr
+    ));
+
+  //
+  // Write 1 to clear: only the bits that were set, so a failed read
+  // (value 0) clears nothing.
+  //
+  if (mPowerEvent.IntSts0 != 0) {
+    Rk806Write (RK806_INT_STS0, mPowerEvent.IntSts0);
+  }
+
+  if (mPowerEvent.IntSts1 != 0) {
+    Rk806Write (RK806_INT_STS1, mPowerEvent.IntSts1);
+  }
+}
+
+/**
   First thing at every boot: PWRCTRL1 back to "null", so that nothing the
   firmware does with GPIO0_A3 can power the board off, and a record of how
   the pin came out of the reset.
@@ -434,9 +569,21 @@ Rk806ReadyToBoot (
   IN VOID       *Context
   )
 {
-  UINT8  Name, Ver, Sleep0, Cfg3;
+  UINT8       Name, Ver, Sleep0, Cfg3;
+  EFI_STATUS  Status;
 
   gBS->CloseEvent (Event);
+
+  if (mPowerEvent.Signature == RK806_POWER_EVENT_SIGNATURE) {
+    Status = gRT->SetVariable (
+                    RK806_POWER_EVENT_NAME,
+                    &mRk806PowerEventGuid,
+                    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                    sizeof (mPowerEvent),
+                    &mPowerEvent
+                    );
+    DEBUG ((DEBUG_INFO, "Rk806PowerOff: variable %s: %r\n", RK806_POWER_EVENT_NAME, Status));
+  }
 
   if (EFI_ERROR (Rk806Read (RK806_CHIP_NAME, &Name)) ||
       EFI_ERROR (Rk806Read (RK806_CHIP_VER, &Ver)) ||
@@ -488,6 +635,7 @@ Rk806I2cPowerOffDxeInitialize (
     return Status;
   }
 
+  Rk806RecordPowerEvent ();
   Rk806DisarmAtBoot ();
 
   //

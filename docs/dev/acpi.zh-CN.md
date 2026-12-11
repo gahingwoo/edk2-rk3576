@@ -72,11 +72,18 @@ CRU 保留了看门狗复位记录时，串口日志显示 "last reset WAS the w
 2. 用 woa-rk3576 的 `tools/wdthang` 让 Windows 卡死：约 3 分钟内复位，之前日志里没有 ResetSystem。下次启动日志显示 "last reset WAS the watchdog"，或在 PMIC 给芯片断电重上电的板子（TaishanPi 3M）上显示 "last reset cause unknown"。
 3. 关闭设置项，同样卡死：板子一直卡住。
 
+## 睡眠状态和不明原因的复位
+
+FADT 没有设置 LOW_POWER_S0_IDLE_CAPABLE，所以 Windows 没有现代待机（AoAc = 0），也没有 S1-S3：睡眠超时不起作用，空闲时只是关掉显示。原因写在 `Fadt.aslc` 里。
+
+板子自己复位后，看下一次启动串口里第一行 `Rk806PowerOff: last power event`，或在 Windows 里运行 `tools/powerevent`。把其中的 ON_SOURCE/OFF_SOURCE 和已知情况对比：正常重启、电源键关机、看门狗复位（`tools/wdthang`）、断电。这些位没有文档。同一次启动里的 `Rk3576Tsadc: CRU_GLBRST_ST_NCLR` 在芯片保留了记录时能看出是否是过热（TSHUT）复位。
+
 ## 给操作系统驱动用的变量
 
 | 变量 | 由谁设置 | 由谁读取 |
 |---|---|---|
 | `GpuRail`（易失） | `GpuRail.c`：BUCK5 电压、GPU OTP 字节 | wddm-mali-g52，决定能否跑 702 MHz |
+| `RkPowerEvent`（易失，GUID `6954c8b6-778f-4603-aeea-ccaf87d97db0`） | `Rk806I2cPowerOffDxe`：上电时读到的 RK806 ON/OFF_SOURCE、SYS_STS、INT_STS0/1 和 CRU_GLBRST_ST_NCLR，24 字节 | woa-rk3576 `tools/powerevent`；UEFI Shell `dmpstore RkPowerEvent` |
 | `AcpiNpu` | 设置项，或在 UEFI Shell 里 `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` | 下次启动时的固件 |
 
 ## 去哪里看
