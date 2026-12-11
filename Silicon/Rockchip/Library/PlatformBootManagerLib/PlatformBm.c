@@ -25,6 +25,7 @@
 #include <Library/HiiLib.h>
 #include <Library/HobLib.h>
 #include <Library/PcdLib.h>
+#include <Library/PrintLib.h>
 #include <Library/UefiBootManagerLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
@@ -1105,6 +1106,8 @@ PlatformSyncArmbianOnceOption (
   BOOLEAN                       Default;
   BOOLEAN                       Active;
   EFI_STATUS                    WriteStatus;
+  CHAR16                        System[64];
+  CHAR16                        Description[96];
 
   if (!PlatformFvHasFile (&gRockchipArmbianOnceFileGuid)) {
     return;
@@ -1112,6 +1115,22 @@ PlatformSyncArmbianOnceOption (
 
   ArmbianOnceConnectSd ();
   Status  = ArmbianOnceProbe (&Where);
+
+  //
+  // A U-Boot on the SD card is named after the card, and after the system
+  // on it when the card says which ("SD card U-Boot (Armbian 26.11.0
+  // resolute)").  The others keep "Armbian (U-Boot)".
+  //
+  if (!EFI_ERROR (Status) && (Where != NULL) && (StrCmp (Where, L"the SD card") == 0)) {
+    if (!EFI_ERROR (ArmbianOnceSdSystemName (System, ARRAY_SIZE (System)))) {
+      UnicodeSPrint (Description, sizeof (Description), L"SD card U-Boot (%s)", System);
+    } else {
+      StrCpyS (Description, ARRAY_SIZE (Description), L"SD card U-Boot");
+    }
+  } else {
+    StrCpyS (Description, ARRAY_SIZE (Description), L"Armbian (U-Boot)");
+  }
+
   Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
 
   Listed      = FALSE;
@@ -1126,7 +1145,7 @@ PlatformSyncArmbianOnceOption (
   EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
 
   if (!EFI_ERROR (Status) && !Listed) {
-    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, L"Armbian (U-Boot)", 0, NULL);
+    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, Description, 0, NULL);
   }
 
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
@@ -1142,6 +1161,15 @@ PlatformSyncArmbianOnceOption (
       EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
       DEBUG ((DEBUG_INFO, "%a: Boot%04x removed: %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Status));
       continue;
+    }
+
+    if (StrCmp (BootOptions[Index].Description, Description) != 0) {
+      FreePool (BootOptions[Index].Description);
+      BootOptions[Index].Description = AllocateCopyPool (StrSize (Description), Description);
+      if (BootOptions[Index].Description != NULL) {
+        WriteStatus = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
+        DEBUG ((DEBUG_INFO, "%a: Boot%04x renamed \"%s\": %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Description, WriteStatus));
+      }
     }
 
     Active = (BOOLEAN)((BootOptions[Index].Attributes & LOAD_OPTION_ACTIVE) != 0);

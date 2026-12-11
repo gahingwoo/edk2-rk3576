@@ -32,6 +32,7 @@
   DevicePathLib
   FdtLib
   MemoryAllocationLib
+  PrintLib
   UefiBootServicesTableLib
 
 [Protocols]
@@ -39,6 +40,7 @@
   gEfiDiskIoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiPartitionInfoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
   gUniNorFlashProtocolGuid
 
 [FixedPcd]

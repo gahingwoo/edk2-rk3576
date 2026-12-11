@@ -18,6 +18,12 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件，除非 Armbian 是默认启动项（见[开机时选择系统](choose-system.zh-CN.md)）。只有固件找到一个能启动的 Armbian U-Boot 时，这个启动项才会出现。
 
+U-Boot 在 SD 卡上时，启动项按卡命名，卡上写明了系统的话也带上，比如
+**SD card U-Boot (Armbian 26.11.0 resolute)**。其他位置仍叫 **Armbian (U-Boot)**。
+
+CM5-IO 和 TaishanPi 3M 上，插着的卡不会抢走启动：先启动 eMMC，给别的板子或别的 SoC（RK3588、RK3566）做的卡
+不会被启动，也不会列出。
+
 ## 需要什么
 
 | 板子 | 固件 | Armbian 可以放在哪 | 测试情况 |
@@ -68,6 +74,7 @@ TaishanPi 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子�
 - 固件比 0.5.0 旧。
 - SD 卡或 USB 盘是开机之后才插的。固件每次启动只查一次。重启即可。
 - 卡或盘上没有 Armbian 的 U-Boot，比如映像用的是别的 U-Boot，或者卡上只复制了 Armbian 的分区。
+- 映像是给别的 SoC（RK3588、RK3566）做的。请用给你这块板子做的映像。
 - Armbian 是手工装进 eMMC 分区的。固件启动时不搜索文件系统。Maskrom Studio 的安装会把 Armbian 的
   U-Boot 放到固件能找到的位置。
 

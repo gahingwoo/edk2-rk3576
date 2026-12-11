@@ -25,7 +25,8 @@
 typedef enum {
   ArmbianOnceFitNone,
   ArmbianOnceFitFirmware,   // has /images/edk2: this firmware
-  ArmbianOnceFitUBoot       // another FIT, with an arm64 U-Boot image in it
+  ArmbianOnceFitUBoot,      // another FIT, with an arm64 RK3576 U-Boot image in it
+  ArmbianOnceFitOtherSoc    // an arm64 U-Boot for another SoC (RK3588, RK356x)
 } ARMBIAN_ONCE_FIT_KIND;
 
 typedef struct {
@@ -80,7 +81,8 @@ ArmbianOnceDiskRead (
   What kind of FIT starts at Header, and how many bytes it spans with its
   external data (rounded up to a sector).  A FIT that is not this firmware's
   counts as a U-Boot only if one of its images is os "u-boot", arch "arm64",
-  and no image names another architecture.
+  and no image names another architecture; as one for another SoC when that
+  image does not load into RK3576 DRAM.
 **/
 ARMBIAN_ONCE_FIT_KIND
 EFIAPI
@@ -170,6 +172,22 @@ EFI_STATUS
 EFIAPI
 ArmbianOnceProbe (
   OUT CONST CHAR16  **Where  OPTIONAL
+  );
+
+/**
+  A name for the system on the SD card, from the first file system on it
+  that has one: "Armbian <VERSION> <DISTRIBUTION_CODENAME>" from
+  /etc/armbian-release, else PRETTY_NAME from /etc/os-release or
+  /usr/lib/os-release.
+
+  @retval EFI_SUCCESS    Name holds it
+  @retval EFI_NOT_FOUND  no such file on the card
+**/
+EFI_STATUS
+EFIAPI
+ArmbianOnceSdSystemName (
+  OUT CHAR16  *Name,
+  IN  UINTN   NameCount
   );
 
 #endif // ARMBIAN_ONCE_LIB_H_

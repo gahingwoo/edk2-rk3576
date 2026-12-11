@@ -17,10 +17,12 @@
 #include <Library/DevicePathLib.h>
 #include <Library/FdtLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/NonDiscoverableDevice.h>
 #include <Protocol/NorFlashProtocol.h>
 #include <Protocol/PartitionInfo.h>
+#include <Protocol/SimpleFileSystem.h>
 
 #define SECTOR          ARMBIAN_ONCE_SECTOR
 #define FIT_HEADER_MAX  ARMBIAN_ONCE_FIT_HEADER_MAX
@@ -198,6 +200,7 @@ ArmbianOnceClassifyFit (
   UINT64        DataSize;
   UINT64        Max;
   BOOLEAN       UBoot = FALSE;
+  BOOLEAN       Rk3576 = FALSE;
 
   if ((Size < sizeof (FDT_HEADER)) || (FdtCheckHeader (Header) != 0)) {
     return ArmbianOnceFitNone;
@@ -230,6 +233,13 @@ ArmbianOnceClassifyFit (
 
       if (PropIs (Header, Node, "os", "u-boot")) {
         UBoot = TRUE;
+        Prop  = FdtGetProp (Header, Node, "load", &Len);
+        if (  (Prop != NULL) && (Len == sizeof (UINT32))
+           && (Fdt32ToCpu (*Prop) >= ARMBIAN_ONCE_UBOOT_LOAD_MIN)
+           && (Fdt32ToCpu (*Prop) < ARMBIAN_ONCE_UBOOT_LOAD_END))
+        {
+          Rk3576 = TRUE;
+        }
       }
     }
 
@@ -256,6 +266,10 @@ ArmbianOnceClassifyFit (
 
   if (!UBoot) {
     return ArmbianOnceFitNone;
+  }
+
+  if (!Rk3576) {
+    return ArmbianOnceFitOtherSoc;
   }
 
   if (Extent != NULL) {
@@ -498,10 +512,11 @@ ArmbianOnceProbe (
   OUT CONST CHAR16  **Where  OPTIONAL
   )
 {
-  ARMBIAN_ONCE_DISK  Emmc;
-  ARMBIAN_ONCE_DISK  Sd;
-  BOOLEAN            HaveSd;
-  CONST CHAR16       *Found = NULL;
+  ARMBIAN_ONCE_DISK      Emmc;
+  ARMBIAN_ONCE_DISK      Sd;
+  BOOLEAN                HaveSd;
+  ARMBIAN_ONCE_FIT_KIND  SdKind;
+  CONST CHAR16           *Found = NULL;
 
   if (Where != NULL) {
     *Where = NULL;
@@ -541,7 +556,12 @@ ArmbianOnceProbe (
   // costs no read at all.
   //
   HaveSd = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdRkSdmmcBaseAddress), &Sd);
-  if (HaveSd && (ArmbianOnceClassifyFitOnDisk (&Sd, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot)) {
+  SdKind = HaveSd ? ArmbianOnceClassifyFitOnDisk (&Sd, ARMBIAN_ONCE_FIT_LBA, NULL) : ArmbianOnceFitNone;
+  if (SdKind == ArmbianOnceFitOtherSoc) {
+    DEBUG ((DEBUG_WARN, "%a: the U-Boot on the SD card is for another SoC, not listed\n", __func__));
+  }
+
+  if (SdKind == ArmbianOnceFitUBoot) {
     Found = L"the SD card";
   } else if (ArmbianOnceClassifyFitOnDisk (&Emmc, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot) {
     Found = L"the eMMC";
@@ -569,4 +589,147 @@ ArmbianOnceProbe (
   }
 
   return EFI_SUCCESS;
+}
+
+#define RELEASE_FILE_MAX  SIZE_4KB
+
+/**
+  Read up to RELEASE_FILE_MAX - 1 bytes of Path on Root, NUL terminated.
+**/
+STATIC
+BOOLEAN
+ReadSmallFile (
+  IN  EFI_FILE_PROTOCOL  *Root,
+  IN  CHAR16             *Path,
+  OUT CHAR8              *Buffer
+  )
+{
+  EFI_FILE_PROTOCOL  *File;
+  UINTN              Size = RELEASE_FILE_MAX - 1;
+  EFI_STATUS         Status;
+
+  if (EFI_ERROR (Root->Open (Root, &File, Path, EFI_FILE_MODE_READ, 0))) {
+    return FALSE;
+  }
+
+  Status = File->Read (File, &Size, Buffer);
+  File->Close (File);
+  if (EFI_ERROR (Status)) {
+    return FALSE;
+  }
+
+  Buffer[Size] = '\0';
+  return TRUE;
+}
+
+/**
+  The value of Key= on a line of a shell-style release file, without
+  quotes, into Value (at most Count characters with the NUL).  Only
+  printable ASCII is kept.
+**/
+STATIC
+BOOLEAN
+ReleaseValue (
+  IN  CONST CHAR8  *Text,
+  IN  CONST CHAR8  *Key,
+  OUT CHAR16       *Value,
+  IN  UINTN        Count
+  )
+{
+  UINTN        KeyLen = AsciiStrLen (Key);
+  CONST CHAR8  *Line;
+  UINTN        Out;
+
+  for (Line = Text; *Line != '\0'; ) {
+    if ((AsciiStrnCmp (Line, Key, KeyLen) == 0) && (Line[KeyLen] == '=')) {
+      Line += KeyLen + 1;
+      for (Out = 0; *Line != '\0' && *Line != '\n' && *Line != '\r' && Out + 1 < Count; Line++) {
+        if ((*Line != '"') && (*Line != '\'') && (*Line >= 0x20) && (*Line < 0x7F)) {
+          Value[Out++] = (CHAR16)*Line;
+        }
+      }
+
+      Value[Out] = L'\0';
+      return Out > 0;
+    }
+
+    while (*Line != '\0' && *Line != '\n') {
+      Line++;
+    }
+
+    if (*Line == '\n') {
+      Line++;
+    }
+  }
+
+  return FALSE;
+}
+
+STATIC
+BOOLEAN
+NameFromRoot (
+  IN  EFI_FILE_PROTOCOL  *Root,
+  IN  CHAR8              *Buffer,
+  OUT CHAR16             *Name,
+  IN  UINTN              NameCount
+  )
+{
+  CHAR16  Version[32];
+  CHAR16  Codename[24];
+
+  if (ReadSmallFile (Root, L"\\etc\\armbian-release", Buffer)) {
+    if (ReleaseValue (Buffer, "VERSION", Version, ARRAY_SIZE (Version))) {
+      if (ReleaseValue (Buffer, "DISTRIBUTION_CODENAME", Codename, ARRAY_SIZE (Codename))) {
+        UnicodeSPrint (Name, NameCount * sizeof (CHAR16), L"Armbian %s %s", Version, Codename);
+      } else {
+        UnicodeSPrint (Name, NameCount * sizeof (CHAR16), L"Armbian %s", Version);
+      }
+
+      return TRUE;
+    }
+  }
+
+  return (ReadSmallFile (Root, L"\\etc\\os-release", Buffer) ||
+          ReadSmallFile (Root, L"\\usr\\lib\\os-release", Buffer)) &&
+         ReleaseValue (Buffer, "PRETTY_NAME", Name, NameCount);
+}
+
+EFI_STATUS
+EFIAPI
+ArmbianOnceSdSystemName (
+  OUT CHAR16  *Name,
+  IN  UINTN   NameCount
+  )
+{
+  EFI_HANDLE                       *Handles;
+  UINTN                            Count;
+  UINTN                            Index;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+  EFI_FILE_PROTOCOL                *Root;
+  CHAR8                            *Buffer;
+  BOOLEAN                          Found = FALSE;
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles))) {
+    return EFI_NOT_FOUND;
+  }
+
+  Buffer = AllocatePool (RELEASE_FILE_MAX);
+  for (Index = 0; Index < Count && Buffer != NULL && !Found; Index++) {
+    if (  !ArmbianOnceIsOnController (Handles[Index], FixedPcdGet32 (PcdRkSdmmcBaseAddress))
+       || EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))
+       || EFI_ERROR (Fs->OpenVolume (Fs, &Root)))
+    {
+      continue;
+    }
+
+    Found = NameFromRoot (Root, Buffer, Name, NameCount);
+    Root->Close (Root);
+  }
+
+  if (Buffer != NULL) {
+    FreePool (Buffer);
+  }
+
+  FreePool (Handles);
+  return Found ? EFI_SUCCESS : EFI_NOT_FOUND;
 }

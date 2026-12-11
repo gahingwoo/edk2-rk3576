@@ -71,26 +71,32 @@ adds `arch/arm/mach-rockchip/spl-armbian-once.c` and
 `board_spl_mmc_get_uboot_raw_sector()` and `spl_perform_board_fixups()`.
 
 The TaishanPi 3M SPL is mainline U-Boot v2026.10 with Armbian's
-`lckfb-tspi-3m-rk3576_defconfig` and DTS, DDR blob v1.08, and SD-first boot
-order. `scripts/build-spl.sh tspi3m` builds it from pinned inputs (U-Boot tag
+`lckfb-tspi-3m-rk3576_defconfig` and DTS, DDR blob v1.08, and boot order
+`"same-as-spl", &sdmmc, &sdhci` (eMMC, SD card, eMMC; the CM5-IO the same). `scripts/build-spl.sh tspi3m` builds it from pinned inputs (U-Boot tag
 and commit, board files in `uboot/v2026.10/tspi3m/`, the patches, the DDR blob
 from armbian/rkbin checked by SHA-256) into `out/TaishanPi3M/idbloader.img`,
 which `package.sh` prefers. CI runs it.
 
 On every boot, at the first MMC device it tries, the SPL:
 
-1. finds the eMMC and notes whether its FIT at 0x4000 is the firmware's
-   (`/images/edk2`);
+1. finds the eMMC and notes whether its FIT at 0x4000 is this board's
+   firmware (`/images/edk2`, default configuration named after the SPL's
+   device tree); if not, does the same for the SD card;
 2. reads sector 0x3FFF; on a valid request, zeroes it and reads it back, and
    boots the firmware if the erase did not stick;
-3. per device, in board order (SD, then eMMC):
-   - request for the SD card: the card's FIT if it is not the firmware's,
-     else the firmware;
-   - request for the eMMC slot or eMMC FIT: skip the SD card, load the slot
-     or the eMMC FIT once; a second visit gets the firmware;
-   - no request: a foreign FIT on the SD card is skipped when the eMMC has
-     the firmware (otherwise an Armbian card would take every boot). With no
-     firmware on the eMMC the card boots as a rescue card;
+3. per device, in board order (eMMC, SD card, eMMC):
+   - a FIT on the card for another board or SoC is never loaded: another
+     board's firmware, a U-Boot whose arm64 image does not load at
+     0x40000000..0x4FFFFFFF (RK3588 and RK356x load near 0), or a FIT with
+     embedded data;
+   - request for the SD card: skip the first eMMC visit, load the card's
+     U-Boot; if it does not load, the second eMMC visit gets the firmware;
+   - request for the eMMC slot or eMMC FIT: load it on the first eMMC
+     visit, skip the card; a second visit gets the firmware;
+   - no request: the eMMC's firmware. The card is used only when the eMMC
+     has no firmware for this board and the card has (firmware on SD,
+     Armbian on the eMMC), or when the eMMC FIT fails to load; a U-Boot on
+     the card is then still skipped if the eMMC has the firmware;
 4. on the foreign path only, sets `/config/bootcmd` in the loaded U-Boot's DT
    to `setenv bootmeths script extlinux; bootflow scan -lb`
    (`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`; empty disables it). See R2.
@@ -107,7 +113,12 @@ firmware.
 takes requests and an arm64 U-Boot FIT (`os = "u-boot"`, `arch = "arm64"`,
 no image for another architecture) is at sector 0x4000 of the SD card, the
 eMMC (firmware on SD), a USB or NVMe disk, or already in the eMMC slot.
-Otherwise the Boot#### variable is deleted. Without a card the probe reads a
+Otherwise the Boot#### variable is deleted. A U-Boot whose image loads
+outside RK3576 DRAM (another SoC) is not listed. When the U-Boot is on the
+SD card the option is named `SD card U-Boot (<system>)`, `<system>` from
+`/etc/armbian-release` (`Armbian VERSION DISTRIBUTION_CODENAME`) or
+`PRETTY_NAME` of `os-release` on the card, else `SD card U-Boot`; otherwise
+`Armbian (U-Boot)`. The name is rewritten when it changes. Without a card the probe reads a
 sector or two of the eMMC only.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
@@ -195,6 +206,9 @@ last put there, and ArmbianOnce uses it as is.
 
 - **R1**: an Armbian SD card no longer boots just by being in the slot when
   the eMMC has the firmware. With no firmware on the eMMC it still rescues.
+  Since the eMMC-first order, a card with this firmware no longer overrides
+  a working firmware on the eMMC either: a firmware on the eMMC that loads
+  but hangs needs MaskROM, not a card.
 - **R2**: Armbian's boot command is overridden on this path. Without it,
   Armbian's U-Boot started the eMMC's Windows Boot Manager through its EFI
   boot manager and hung. An Armbian image that boots through EFI from U-Boot

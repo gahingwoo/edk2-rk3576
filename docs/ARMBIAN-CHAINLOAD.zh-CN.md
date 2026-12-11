@@ -60,18 +60,20 @@ eMMC 用户区，512 字节扇区：
 `board_spl_mmc_get_uboot_raw_sector()` 和 `spl_perform_board_fixups()`。
 
 TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-rk3576_defconfig` 和 DTS、DDR 程序 v1.08，
-启动顺序是先 SD 卡。`scripts/build-spl.sh tspi3m` 从固定的输入（U-Boot 标签和提交、`uboot/v2026.10/tspi3m/` 里的板级文件、
+启动顺序是 `"same-as-spl", &sdmmc, &sdhci`（eMMC、SD 卡、再 eMMC；CM5-IO 相同）。`scripts/build-spl.sh tspi3m` 从固定的输入（U-Boot 标签和提交、`uboot/v2026.10/tspi3m/` 里的板级文件、
 补丁、按 SHA-256 校验的 armbian/rkbin DDR 程序）构建出 `out/TaishanPi3M/idbloader.img`，`package.sh` 会优先使用它。CI 会运行这个脚本。
 
 每次启动时，在它尝试的第一个 MMC 设备上，SPL 会：
 
-1. 找到 eMMC，记下它 0x4000 处的 FIT 是不是固件的（`/images/edk2`）；
+1. 找到 eMMC，记下它 0x4000 处的 FIT 是不是这块板子的固件（`/images/edk2`，默认配置名和 SPL 的设备树同名）；不是的话，对 SD 卡做同样的检查；
 2. 读 0x3FFF 扇区；如果是有效请求，就清零并读回，清零没成功就启动固件；
-3. 按板子的顺序（先 SD，再 eMMC）逐个设备：
-   - 请求 SD 卡：如果卡上的 FIT 不是固件，就用它，否则启动固件；
-   - 请求 eMMC 槽位或 eMMC FIT：跳过 SD 卡，加载一次槽位或 eMMC FIT；第二次轮到 eMMC 时启动固件；
-   - 没有请求：如果 eMMC 上有固件，就跳过 SD 卡上的外来 FIT（否则插着 Armbian 卡时每次都会从卡启动）。
-     eMMC 上没有固件时，卡照常启动，可以当救援卡；
+3. 按板子的顺序（eMMC、SD 卡、再 eMMC）逐个设备：
+   - 卡上给别的板子或 SoC 做的 FIT 永远不加载：别的板子的固件、arm64 镜像加载地址不在 0x40000000..0x4FFFFFFF 的 U-Boot
+     （RK3588、RK356x 加载在 0 附近），或数据内嵌的 FIT；
+   - 请求 SD 卡：跳过第一次 eMMC，加载卡上的 U-Boot；加载失败时第二次轮到 eMMC 启动固件；
+   - 请求 eMMC 槽位或 eMMC FIT：第一次轮到 eMMC 时加载它，跳过卡；第二次轮到 eMMC 时启动固件；
+   - 没有请求：启动 eMMC 上的固件。只有 eMMC 上没有这块板子的固件而卡上有（固件在 SD、Armbian 在 eMMC），
+     或 eMMC 的 FIT 加载失败时才用卡；这时如果 eMMC 上有固件，卡上的 U-Boot 仍会被跳过；
 4. 只在外来路径上，把加载的 U-Boot 的 DT 里的 `/config/bootcmd` 设为
    `setenv bootmeths script extlinux; bootflow scan -lb`（`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`；留空即禁用）。见 R2。
 
@@ -83,7 +85,9 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 每次启动，磁盘连接之后，`PlatformBootManagerLib` 会连接 SD 控制器并调用 `ArmbianOnceProbe()`（`ArmbianOnceLib`）。
 当 SPL 支持请求，并且在 SD 卡、eMMC（固件在 SD 卡上时）、USB 或 NVMe 盘的 0x4000 扇区，或已经在 eMMC 槽位里，
 有一个 arm64 U-Boot FIT（`os = "u-boot"`、`arch = "arm64"`，没有其他架构的镜像）时，列出这个启动项。
-否则删除对应的 Boot#### 变量。没插卡时只读 eMMC 的一两个扇区。
+否则删除对应的 Boot#### 变量。加载地址不在 RK3576 内存里的 U-Boot（别的 SoC）不列出。U-Boot 在 SD 卡上时，
+启动项叫 `SD card U-Boot (<系统>)`，`<系统>` 取自卡上的 `/etc/armbian-release`（`Armbian VERSION DISTRIBUTION_CODENAME`）
+或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区。
 
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。
@@ -148,7 +152,7 @@ Armbian 只有在 `FORCE_UBOOT_UPDATE=yes` 或 `armbian-install` 时才把引导
 
 ## 风险
 
-- **R1**：eMMC 上有固件时，插在卡槽里的 Armbian SD 卡不会再自动启动。eMMC 上没有固件时它仍可用于救援。
+- **R1**：eMMC 上有固件时，插在卡槽里的 Armbian SD 卡不会再自动启动。eMMC 上没有固件时它仍可用于救援。改成先 eMMC 之后，带本固件的卡也不再盖过 eMMC 上能加载的固件：eMMC 上的固件能加载但卡死时要用 MaskROM，不能靠卡。
 - **R2**：这条路径上 Armbian 的启动命令被替换了。不替换时，Armbian 的 U-Boot 会通过它的 EFI 启动管理器启动 eMMC 上的
   Windows Boot Manager 然后卡住。通过 U-Boot 走 EFI 启动的 Armbian 映像用这种方法启动不了。把 Kconfig 字符串留空即可保留 Armbian 自己的 `bootcmd`。
 - **R3**：有请求时 SPL 会写一个 eMMC 扇区；写到一半断电会留下 CRC 错误的扇区，即视为没有请求。

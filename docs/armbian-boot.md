@@ -24,6 +24,15 @@ firmware again, unless Armbian is the default boot entry
 ([choosing the system at boot](choose-system.md)). The entry is only listed when the firmware finds an Armbian
 U-Boot it can start.
 
+When that U-Boot is on the SD card, the entry is named after the card,
+with the system on it when the card says which, for example
+**SD card U-Boot (Armbian 26.11.0 resolute)**. Elsewhere it is
+**Armbian (U-Boot)**.
+
+On the CM5-IO and the TaishanPi 3M, a card in the slot does not take over
+the boot: the eMMC comes first, and a card made for another board or SoC
+(RK3588, RK3566) is never started and not listed.
+
 ## What you need
 
 | Board | Firmware | Where Armbian can be | Tested |
@@ -89,6 +98,7 @@ eMMC. Getting the firmware back then needs MaskROM ([flashing](flash.md)).
   per boot. Reboot.
 - The card or disk has no Armbian U-Boot, for example an image with a
   different U-Boot, or a card that got only a copy of Armbian's partition.
+- The image is for another SoC (RK3588, RK3566). Use one for your board.
 - Armbian was installed by hand into an eMMC partition. The firmware does
   not search file systems at boot. Maskrom Studio's install puts Armbian's
   U-Boot where the firmware finds it.

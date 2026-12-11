@@ -31,6 +31,13 @@
 #define ARMBIAN_ONCE_TARGET_EMMC_FIT   3    // a U-Boot FIT at sector 0x4000 of the eMMC
 
 //
+// An RK3576 U-Boot loads into DRAM, which starts at 1 GiB.  A U-Boot built
+// for RK3588 or RK356x (DRAM at 0) loads below; the SPL refuses those too.
+//
+#define ARMBIAN_ONCE_UBOOT_LOAD_MIN  0x40000000
+#define ARMBIAN_ONCE_UBOOT_LOAD_END  0x50000000
+
+//
 // The SPL prints this string, so it is in every SPL that can do it.
 //
 #define ARMBIAN_ONCE_SPL_TAG  "ArmbianOnce/1"
