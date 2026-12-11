@@ -15,6 +15,7 @@
 #include <Library/DevicePathLib.h>
 #include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/TimerLib.h>
 #include <Protocol/NonDiscoverableDevice.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiDriverEntryPoint.h>
@@ -548,19 +549,162 @@ DwMmcHcDriverBindingSupported (
   return Status;
 }
 
+//
+// Bounds for the ExitBootServices quiesce, in microseconds.  An SD card may
+// hold DAT0 low for up to 250 ms after a write (500 ms for SDXC); CMD0 has no
+// response and takes well under a millisecond even at 400 kHz.
+//
+#define DW_MMC_QUIESCE_BUSY_TIMEOUT   500000
+#define DW_MMC_QUIESCE_CMD_TIMEOUT    10000
+#define DW_MMC_QUIESCE_RESET_TIMEOUT  10000
+
+/**
+  Poll a register until (Value & Mask) == Expected, for at most TimeoutUs.
+
+  @retval TRUE   The condition was met.
+  @retval FALSE  It was not, within the bound.
+**/
+STATIC
+BOOLEAN
+DwMmcHcQuiescePoll (
+  IN UINTN   Address,
+  IN UINT32  Mask,
+  IN UINT32  Expected,
+  IN UINT32  TimeoutUs
+  )
+{
+  UINT32  Elapsed;
+
+  for (Elapsed = 0; Elapsed < TimeoutUs; Elapsed += 10) {
+    if ((MmioRead32 (Address) & Mask) == Expected) {
+      return TRUE;
+    }
+
+    MicroSecondDelay (10);
+  }
+
+  return (MmioRead32 (Address) & Mask) == Expected;
+}
+
+/**
+  Send the SD card back to the idle state and leave the slot as a cold boot
+  would: controller reset, card clock stopped, 1-bit default-speed bus.
+
+  Why the card needs this here and not only in the OS: on CM5-IO and ROCK 4D
+  the card's VDD is vcc_3v3_s3, an always-on PMIC rail (mainline DT
+  vmmc-supply; ROCK 4D schematic V1.12, TF card page: VDD from VCC_3V3_S3
+  through a ferrite, no load switch), and SDMMC0_PWREN is not muxed.  Linux
+  "power cycles" the slot with mmc_power_off()/mmc_power_up() on every
+  retry, but nothing is actually switched, so the card keeps whatever state
+  firmware left it in.  This driver leaves it selected in the transfer state,
+  4-bit, high speed, with its clock running.
+
+  Order:
+    1. Let a write in programming finish (DAT0 high, STATUS.data_busy clear).
+    2. Reset controller, FIFO and DMA, so no transfer state machine is still
+       running, and resynchronise the CIU clock registers.
+    3. CMD0 (GO_IDLE_STATE) as a stop/abort command, no response.  This is
+       the only card reset available without a power switch; SD Physical
+       Layer spec: CMD0 moves the card to idle from every state except
+       inactive and returns it to 1-bit, default speed.
+    4. Card clock off, 1-bit, UHS register and PWREN at their reset values.
+
+  Every step is bounded; a step that times out is reported and the next one
+  still runs, so a missing or wedged card cannot hang ExitBootServices.
+
+  @param[in] Private  The controller.
+**/
+STATIC
+VOID
+DwMmcHcQuiesceCard (
+  IN DW_MMC_HC_PRIVATE_DATA  *Private
+  )
+{
+  UINTN  DevBase;
+
+  DevBase = Private->DevBase;
+
+  if (!DwMmcHcQuiescePoll (
+         DevBase + DW_MMC_STATUS,
+         DW_MMC_STS_DATA_BUSY,
+         0,
+         DW_MMC_QUIESCE_BUSY_TIMEOUT
+         ))
+  {
+    DEBUG ((DEBUG_WARN, "DwMmcHc: EBS: card still busy (DAT0 low)\n"));
+  }
+
+  MmioWrite32 (DevBase + DW_MMC_CTRL, DW_MMC_CTRL_RESET_ALL);
+  if (!DwMmcHcQuiescePoll (
+         DevBase + DW_MMC_CTRL,
+         DW_MMC_CTRL_RESET_ALL,
+         0,
+         DW_MMC_QUIESCE_RESET_TIMEOUT
+         ))
+  {
+    DEBUG ((DEBUG_WARN, "DwMmcHc: EBS: controller reset did not complete\n"));
+  }
+
+  MmioWrite32 (DevBase + DW_MMC_RINTSTS, MAX_UINT32);
+  MmioWrite32 (DevBase + DW_MMC_CMDARG, 0);
+  MmioWrite32 (
+    DevBase + DW_MMC_CMD,
+    BIT_CMD_START | BIT_CMD_USE_HOLD_REG | BIT_CMD_UPDATE_CLOCK_ONLY |
+    BIT_CMD_WAIT_PRVDATA_COMPLETE
+    );
+  DwMmcHcQuiescePoll (DevBase + DW_MMC_CMD, BIT_CMD_START, 0, DW_MMC_QUIESCE_CMD_TIMEOUT);
+
+  //
+  // CMD0, flagged as an abort the way dw_mci_prepare_command() does it
+  // (SDMMC_CMD_STOP), so the controller does not wait for a previous data
+  // phase.
+  //
+  MmioWrite32 (DevBase + DW_MMC_RINTSTS, MAX_UINT32);
+  MmioWrite32 (DevBase + DW_MMC_CMDARG, 0);
+  MmioWrite32 (
+    DevBase + DW_MMC_CMD,
+    BIT_CMD_START | BIT_CMD_USE_HOLD_REG | BIT_CMD_STOP_ABORT_CMD |
+    CMD_INDEX (0)
+    );
+  if (!DwMmcHcQuiescePoll (
+         DevBase + DW_MMC_RINTSTS,
+         DW_MMC_INT_CMD_DONE,
+         DW_MMC_INT_CMD_DONE,
+         DW_MMC_QUIESCE_CMD_TIMEOUT
+         ))
+  {
+    DEBUG ((DEBUG_WARN, "DwMmcHc: EBS: CMD0 not sent\n"));
+  }
+
+  MmioWrite32 (DevBase + DW_MMC_RINTSTS, MAX_UINT32);
+  if (EFI_ERROR (DwMmcHcStopClock (DevBase))) {
+    DEBUG ((DEBUG_WARN, "DwMmcHc: EBS: card clock did not stop\n"));
+  }
+
+  MmioWrite32 (DevBase + DW_MMC_CTYPE, MMC_1BIT_MODE);
+  MmioWrite32 (DevBase + DW_MMC_UHSREG, 0);
+  MmioWrite32 (DevBase + DW_MMC_PWREN, 0);
+
+  DEBUG ((DEBUG_INFO, "DwMmcHc: EBS: SD card sent to idle, slot reset\n"));
+}
+
 /**
   Put the controller back to sleep before the OS takes over.
 
   ExitBootServices notification.  This runs at TPL_NOTIFY with no memory
-  allocation and no protocol use, which is all that is allowed here: MMIO
-  writes only.
+  allocation and no protocol use: MMIO and bounded stalls only.
 
-  What it undoes: DwMmcHcEnableInterrupt leaves IDINTEN = ~0, and the
+  Two things are undone.
+
+  The interrupt output: DwMmcHcEnableInterrupt leaves IDINTEN = ~0, and the
   controller is started with DW_MMC_CTRL_INT_EN, so the interrupt output to
   the GIC is live.  The SD GSIV is level triggered.  An IDMAC interrupt is
   reported in IDSTS, not in RINTSTS, so an OS host driver that services
   MINTSTS sees nothing to do, declines the interrupt, and the line stays
   asserted, with no handler willing to clear it.
+
+  The card and slot state, for an initialised SD card: see
+  DwMmcHcQuiesceCard.  An SDIO or eMMC device on this driver is left alone.
 
   @param[in] Event    The event.
   @param[in] Context  The DW_MMC_HC_PRIVATE_DATA for this controller.
@@ -587,7 +731,8 @@ DwMmcHcNotifyExitBootServices (
   //
   // Order matters.  Stop the sources first, then take the output away, then
   // acknowledge what is already latched, so nothing can re-assert the line
-  // between the steps.
+  // between the steps.  RINTSTS keeps reporting raw status with everything
+  // masked, which is what the card quiesce below polls.
   //
   MmioWrite32 (DevBase + DW_MMC_INTMASK, 0);
   MmioWrite32 (DevBase + DW_MMC_IDINTEN, 0);
@@ -601,6 +746,12 @@ DwMmcHcNotifyExitBootServices (
   // leaves the descriptor engine armed.
   //
   MmioWrite32 (DevBase + DW_MMC_BMOD, 0);
+
+  if (Private->Slot[0].Initialized &&
+      (Private->Slot[0].CardType == SdCardType))
+  {
+    DwMmcHcQuiesceCard (Private);
+  }
 
   //
   // Both status registers are write-1-to-clear.
