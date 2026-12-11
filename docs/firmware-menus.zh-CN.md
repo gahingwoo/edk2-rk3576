@@ -101,6 +101,6 @@ Armbian (U-Boot) 作为默认系统时，只在列出这个启动项时有效。
 | CPU Idle States | 关闭：只有 WFI。打开后增加核心掉电（PSCI CPU_SUSPEND），Windows 11 23H2 开机会蓝屏 0x5C（HAL_INITIALIZATION_FAILED，0x113）：用 Windows 时请保持关闭 |
 | Fan Mode（风扇模式） | 常开：上电即全速，不会停；性能 / 均衡 / 静音：Windows 按大核温度开关风扇，50 / 60 / 70 C 开，低 10 C 关；关闭：风扇保持 0%，只适合被动散热足够的板子（115 C 的 _CRT 和 120 C 的 TSHUT 仍然有效） |
 | NPU (experimental) | 给 NPU 上电并在 ACPI 里声明，供 [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) 使用 |
-| 40-pin UART (experimental) | 把排针上的 UART 作为 COM 口，给 woa-rk3576 的 rk3xuart 驱动用（不包括调试串口） |
+| 40-pin UART (experimental) | 把排针上的 UART 作为 COM 口，给 woa-rockchip 的 rk3xuart 驱动用（不包括调试串口） |
 | 40-pin GPIO/I2C/SPI for apps | 排针上的 GPIO、I2C、SPI 给 Windows.Devices.Gpio、.I2c、.Spi 用（ACPI RhProxy） |
 | Save OS Variable Changes to eMMC | 见[上文](#操作系统写入的启动项) |

@@ -9,7 +9,7 @@ sponsored by ArmSoM.
 ## What works
 
 Board-tested: an OS has booted with firmware 0.4.x; most of the Windows
-column was seen with firmware 0.2.0 and woa-rk3576 0.1.0.
+column was seen with firmware 0.2.0 and woa-rockchip 0.1.0.
 
 | | In the firmware | Windows 11 23H2 | Linux (Fedora) |
 |---|---|---|---|
@@ -20,9 +20,9 @@ column was seen with firmware 0.2.0 and woa-rk3576 0.1.0.
 | USB-A (behind a hub) | works | works | works |
 | USB-C | USB 2.0 | USB 2.0 | works |
 | Ethernet | works | works | works |
-| GPU | powered for the OS | works (wddm-mali-g52) | works (Panfrost) |
+| GPU | powered for the OS | works (wddm-mali) | works (Panfrost) |
 | HDMI audio | declared in ACPI | not tried | not recorded |
-| WiFi, Bluetooth | not used | Wi-Fi works on 2.4 GHz; Bluetooth radio starts, pairing not tried (woa-rk3576 0.6.1 and later) | not recorded |
+| WiFi, Bluetooth | not used | Wi-Fi works on 2.4 GHz; Bluetooth radio starts, pairing not tried (woa-rockchip 0.6.1 and later) | not recorded |
 
 ## Before you start
 
@@ -67,7 +67,7 @@ board so far (2026-11-27).
 | "Armbian (U-Boot)" one-shot | **added** | SPL rebuilt from mainline U-Boot v2026.10 with Armbian's CM5-IO files and the one-shot patch; it now tries the SD card first, like the TaishanPi 3M's |
 | Fan on/off switch ("Fan", default on) | already there (main, `fan-onoff`) | polarity still not settled, see `PwmFanSetSpeed` in this board's RockchipPlatformLib.c: "on" holds the pin low, which is full speed only if the inverted reading is right |
 | CPU frequency asked once at first boot | **added** with CPU Maximum Frequency | `cpu-ask-once` (main) asks on every board that offers Max |
-| Wi-Fi, Bluetooth (BCM43752 on the BW3752-50B1 module) | **added** | Bluetooth: `\_SB.BTH0` (`RKCP4362`) on UART4 M1, BT_REG_ON GPIO1_C7, BT_WAKE GPIO1_D4, for woa-rk3576 bcm4345bt with BCM4362A2.hcd. Wi-Fi: setup option "SDIO Wi-Fi" (off by default) sets up SDIO and probes the card, then installs the `RKCPFE2D` SSDT for woa-rk3576's Broadcom SDIO Wi-Fi driver (board-tested from woa-rk3576 0.6.0). Pins from the ArmSoM-CM5-1V1 schematic pages 11 and 17; they are the TaishanPi 3M's, only the UART differs |
+| Wi-Fi, Bluetooth (BCM43752 on the BW3752-50B1 module) | **added** | Bluetooth: `\_SB.BTH0` (`RKCP4362`) on UART4 M1, BT_REG_ON GPIO1_C7, BT_WAKE GPIO1_D4, for woa-rockchip bcm4345bt with BCM4362A2.hcd. Wi-Fi: setup option "SDIO Wi-Fi" (off by default) sets up SDIO and probes the card, then installs the `RKCPFE2D` SSDT for woa-rockchip's Broadcom SDIO Wi-Fi driver (board-tested from woa-rockchip 0.6.0). Pins from the ArmSoM-CM5-1V1 schematic pages 11 and 17; they are the TaishanPi 3M's, only the UART differs |
 | DSI screen, touch, touch keys | not applicable | the carrier has a DSI connector but no screen was tested; the TaishanPi 3M code is for its own panel |
 | USB-C device wait / USB-A VBUS FDT fixup | not needed | the CM5-IO powers its USB-C port; its USB-A regulator is a PHY supply in the mainline tree |
 
@@ -90,7 +90,7 @@ What to check on the board, firmware first:
   `binaries/idblock_cm5io.bin`.
 - Windows: shutdown powers off; `\_SB.SAI1` and `\_SB.I2C0.ES83` bind
   csaudiork3x/rk3xi2sbus and es8323 with no yellow mark (needs es8323 from
-  woa-rk3576 `es83-optional-irq` or later: older ones create an interrupt
+  woa-rockchip `es83-optional-irq` or later: older ones create an interrupt
   this board's `_CRS` does not have); sound out of CN3 and the T36/T37 pads;
   a microphone on T34/T35 records (differential LIN2/RIN2); the codec's
   `Device Parameters` show `ActiveOutputRoute` 3, `ActiveInputSelect` 4,

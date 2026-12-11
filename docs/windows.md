@@ -12,8 +12,8 @@ run and has not been tried.
 Windows Setup does not work here (no eMMC driver, no TPM). The image is
 applied with DISM by one of:
 
-- the WinPE USB stick from [woa-rk3576](https://github.com/gahingwoo/woa-rk3576),
-  following its [install guide](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/INSTALL.md);
+- the WinPE USB stick from [woa-rockchip](https://github.com/gahingwoo/woa-rockchip),
+  following its [install guide](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.md);
 - [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio), from the PC
   over USB without a stick. Run on the ROCK 4D (Windows to NVMe). On the
   ROCK 4D it also offers Windows on NVMe with Armbian on an SD card
@@ -39,8 +39,8 @@ boot with bugcheck 0x5C ([firmware menus](firmware-menus.md#options-for-operatin
 
 ## More drivers
 
-- GPU and display: [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52)
-  (rotation, brightness, HDMI hot-plug and audio), in the [woa-rk3576 0.6.3](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.6.3)
+- GPU and display: [wddm-mali](https://github.com/gahingwoo/wddm-mali)
+  (rotation, brightness, HDMI hot-plug and audio), in the [woa-rockchip 0.6.3](https://github.com/gahingwoo/woa-rockchip/releases/tag/0.6.3)
   driver package. Without it the CPU draws the desktop into the firmware's
   framebuffer at one fixed mode.
 - NPU: [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu), with
@@ -54,4 +54,4 @@ The TaishanPi 3M's RTC holds no valid time, so without a network cable
 syncs it. Set
 `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation\RealTimeIsUniversal`
 to 1 (REG_DWORD) so Windows reads the firmware clock as UTC. More in
-woa-rk3576's [troubleshooting](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/troubleshooting.md).
+woa-rockchip's [troubleshooting](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/troubleshooting.md).

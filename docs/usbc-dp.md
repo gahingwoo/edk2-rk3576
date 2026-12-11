@@ -5,7 +5,7 @@
 On `main`, off by default. A monitor on the USB-C port of a JLCLab (LCKFB) TaishanPi 3M or a CM5-IO
 through DisplayPort Alt Mode, as a second display next to HDMI under
 Windows. The firmware's half is described here; the Windows display driver's
-half is wddm-mali-g52's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md). **Not run on a
+half is wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md). **Not run on a
 board yet.** With the option off nothing in the boot changes.
 
 ## Using it
@@ -64,7 +64,7 @@ VCONN, VBUS cycled; id, mode, status, config VDOs; pin, HPD` and
 What is left running for Windows: the FUSB302 with automatic GoodCRC (so the
 partner's later messages are acknowledged), VCONN if it was turned on, VBUS,
 PD_VO1 and the DP clocks. The display driver does the link rate, training,
-EDID and the video stream (wddm-mali-g52 `dp.c`).
+EDID and the video stream (wddm-mali `dp.c`).
 
 ## Why the firmware, and not a Windows Type-C driver
 
@@ -80,7 +80,7 @@ HYM8563 that the firmware's runtime RTC service drives for Windows.
 For "plugged in before boot", the firmware is the cheapest place: no OS
 driver, no ACPI device, no bus sharing at runtime, and the same code can
 later give a boot picture. Hot-plug needs the Windows driver; that is phase
-2 (wddm-mali-g52's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md)).
+2 (wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)).
 
 ## Why always two DP lanes
 
@@ -121,7 +121,7 @@ part about 150, option and boards about 200.
 4. Serial log at OS start: the `DP alt mode:` line (want `config` and
    `HPD`) and the `UsbDpPhy DP: PD_VO1 on` line. Windows must still
    reach the desktop on HDMI with the driver's `UsbcDp` still 0.
-5. Then install wddm-mali-g52 `usbc-dp` and set `UsbcDp` = 1 ([USBC-DP.md](https://github.com/gahingwoo/wddm-mali-g52/blob/main/docs/USBC-DP.md)). Both plug orientations, three boots each.
+5. Then install wddm-mali `usbc-dp` and set `UsbcDp` = 1 ([USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)). Both plug orientations, three boots each.
 
 Back out: setup option to Disabled, or reflash the main build.
 

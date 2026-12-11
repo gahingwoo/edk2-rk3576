@@ -66,8 +66,8 @@ Pictures: [gallery](docs/gallery.md).
 
 | Repository | What |
 |---|---|
-| [woa-rk3576](https://github.com/gahingwoo/woa-rk3576) | Windows drivers and the WinPE install image |
-| [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) | Windows GPU and display driver for the Mali-G52 |
+| [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) | Windows drivers and the WinPE install image |
+| [wddm-mali](https://github.com/gahingwoo/wddm-mali) | Windows GPU and display driver for the Mali-G52 |
 | [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) | Windows NPU driver and the charsiu LLM runtime |
 | [maskrom-studio](https://github.com/gahingwoo/maskrom-studio) | Desktop app: firmware, Windows without a USB stick, back to Armbian or the factory image |
 | [edk2-webflash](https://github.com/gahingwoo/edk2-webflash) | The browser flasher at flash.gahingwoo.com |

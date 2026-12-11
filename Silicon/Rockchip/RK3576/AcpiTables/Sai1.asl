@@ -2,7 +2,7 @@
  *
  *  SAI1, the audio interface of a board's I2S codec.
  *
- *  Driver: rk3xi2sbus and csaudiork3x in github.com/gahingwoo/woa-rk3576.
+ *  Driver: rk3xi2sbus and csaudiork3x in github.com/gahingwoo/woa-rockchip.
  *  "rockchip,tplg" = "i2s-jack" makes csaudiork3x publish a headphone
  *  endpoint and a jack microphone endpoint; "rockchip,sai" = 1 makes it run
  *  this block as a SAI (bit-clock and frame master, two 32-bit slots, 24

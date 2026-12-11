@@ -1,7 +1,7 @@
 /** @file
  *
  *  The display: the VOP2 and HDMI output the firmware has already set up.
- *  Driver: malidod, the display-only driver in github.com/gahingwoo/wddm-mali-g52.
+ *  Driver: malidod, the display-only driver in github.com/gahingwoo/wddm-mali.
  *
  *  A device of its own, apart from GPU0, because Windows pairs a
  *  display-only driver with a render-only one: the Mali's WDDM driver

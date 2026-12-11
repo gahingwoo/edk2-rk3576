@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| ![Windows 11 on the TaishanPi 3M](imgs/tspi3m-win11-desktop.jpg) | JLCLab (LCKFB) TaishanPi 3M 从 eMMC 启动的 Windows 11 23H2。桌面由 [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) 在 Mali-G52 上绘制。 |
+| ![Windows 11 on the TaishanPi 3M](imgs/tspi3m-win11-desktop.jpg) | JLCLab (LCKFB) TaishanPi 3M 从 eMMC 启动的 Windows 11 23H2。桌面由 [wddm-mali](https://github.com/gahingwoo/wddm-mali) 在 Mali-G52 上绘制。 |
 | ![Windows 11 on the CM5-IO](imgs/cm5io-win11-desktop.jpg) | ArmSoM CM5-IO 从 eMMC 启动的 Windows 11 23H2：八个核心、3.7 GB 内存，eMMC 作为 C: 盘，NVMe、SD 卡、以太网和两个 USB 控制器都能用。 |
 | ![HWiNFO on the TaishanPi 3M](imgs/tspi3m-hwinfo.jpg) | TaishanPi 3M 上 Windows 里的 HWiNFO：八个核心、3838 MB 内存，来自 SMBIOS 的板子和固件名称，以及 Mali-G52。 |
 | ![GNOME on the CM5-IO](imgs/cm5io-desktop.png) | CM5-IO 上 GNOME 的"关于"页面：Fedora 45 Workstation，内核 7.2，3.7 GiB 内存，Mali-G52 走 Panfrost 驱动。 |

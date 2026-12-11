@@ -1,6 +1,6 @@
 /** @file
  *
- *  Arm Mali-G52 (Bifrost, job manager). Driver: github.com/gahingwoo/wddm-mali-g52.
+ *  Arm Mali-G52 (Bifrost, job manager). Driver: github.com/gahingwoo/wddm-mali.
  *
  *  RK3576Dxe powers the GPU domain and sets its clock before boot; nothing
  *  here or in the driver changes either. Interrupts are GIC SPI 347, 348 and

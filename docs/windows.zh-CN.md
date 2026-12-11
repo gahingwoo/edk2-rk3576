@@ -10,8 +10,8 @@ Windows 11 23H2（build 22631）可以从 ArmSoM CM5-IO 和 JLCLab (LCKFB) Taish
 
 Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）。改用 DISM 写入系统映像，有两个工具：
 
-- [woa-rk3576](https://github.com/gahingwoo/woa-rk3576) 的 WinPE U 盘，按它的
-  [安装说明](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/INSTALL.zh-CN.md)操作；
+- [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) 的 WinPE U 盘，按它的
+  [安装说明](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.zh-CN.md)操作；
 - [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：在电脑上通过 USB 安装，不用 U 盘。在 ROCK 4D 上跑过
   （把 Windows 装到 NVMe）。在 ROCK 4D 上它还能装 NVMe 上的 Windows 加 SD 卡上的 Armbian（固件 0.5.0 或更新）。
 
@@ -34,8 +34,8 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 
 ## 更多驱动
 
-- GPU 和显示：[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52)（旋转、亮度、HDMI 热插拔和音频），
-  在 [woa-rk3576 0.6.3](https://github.com/gahingwoo/woa-rk3576/releases/tag/0.6.3) 的驱动包里。没有它时，桌面由 CPU 画到固件的帧缓冲里，只有一个固定分辨率。
+- GPU 和显示：[wddm-mali](https://github.com/gahingwoo/wddm-mali)（旋转、亮度、HDMI 热插拔和音频），
+  在 [woa-rockchip 0.6.3](https://github.com/gahingwoo/woa-rockchip/releases/tag/0.6.3) 的驱动包里。没有它时，桌面由 CPU 画到固件的帧缓冲里，只有一个固定分辨率。
 - NPU：[woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu)，需要在设置里打开 "NPU (experimental)"。也在驱动包里。
 - ROCK 4D 的 Wi-Fi 和蓝牙（USB 的 AIC8800D80）：还没有驱动。
 
@@ -43,5 +43,5 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 
 TaishanPi 3M 的 RTC 保存不了有效时间，所以不插网线时（见[固件时钟](firmware-menus.zh-CN.md#时钟)），时间要等 Windows
 自己同步才对。把 `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation\RealTimeIsUniversal`
-设为 1（REG_DWORD），让 Windows 把固件时钟当作 UTC。更多见 woa-rk3576 的
-[故障排查](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/troubleshooting.zh-CN.md)。
+设为 1（REG_DWORD），让 Windows 把固件时钟当作 UTC。更多见 woa-rockchip 的
+[故障排查](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/troubleshooting.zh-CN.md)。

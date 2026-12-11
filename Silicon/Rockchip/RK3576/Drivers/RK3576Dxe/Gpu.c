@@ -4,7 +4,7 @@
  *  framework (Windows) finds it ready.
  *
  *  The sequence is the one proven from Linux userspace with no GPU driver
- *  loaded (github.com/gahingwoo/wddm-mali-g52, tools/m1/m1_raw.c), which in
+ *  loaded (github.com/gahingwoo/wddm-mali, tools/m1/m1_raw.c), which in
  *  turn follows mainline rockchip_pd_power() and clk-rk3576.c. The supply,
  *  vdd_gpu_s0 (RK806 BUCK5), is on from power-up (regulator-boot-on); nothing
  *  in this firmware configures the RK806, so this code relies on that.

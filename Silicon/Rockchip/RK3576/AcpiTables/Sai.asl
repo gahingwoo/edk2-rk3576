@@ -2,7 +2,7 @@
  *
  *  SAI6, the audio interface that feeds the HDMI controller.
  *
- *  Driver: rk3xi2sbus and csaudiork3x in github.com/gahingwoo/woa-rk3576,
+ *  Driver: rk3xi2sbus and csaudiork3x in github.com/gahingwoo/woa-rockchip,
  *  with SAI support (the RK3588 drivers they come from only know the I2S/TDM
  *  block).  The bus driver reads the _DSD below; "rockchip,tplg" = "hdmi"
  *  makes csaudiork3x publish one fixed-format HDMI render endpoint and no

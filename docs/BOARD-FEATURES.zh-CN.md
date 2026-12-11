@@ -43,5 +43,5 @@
 
 - 每个设置项、它的变量和各板子的默认值：[设置项参考](settings.zh-CN.md)；
 - 各板子的 ACPI 设备以及由什么决定：[ACPI](dev/acpi.zh-CN.md)；
-- Windows 驱动：[woa-rk3576](https://github.com/gahingwoo/woa-rk3576)；
+- Windows 驱动：[woa-rockchip](https://github.com/gahingwoo/woa-rockchip)；
 - 2026-11-25 手写的功能清单（含各板子的 ACPI、驱动表和测试情况）：[历史](history/2026-11-26-board-features.md)。

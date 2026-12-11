@@ -11,8 +11,8 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 | | 固件里 | Windows 11 23H2 | Linux（Armbian edge） |
 |---|---|---|---|
-| HDMI | 可用，分辨率取自 EDID | 可用；配合 [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) 支持热插拔和 HDMI 音频 | 关掉"Force UEFI GOP Display"时未试过 |
-| DSI 屏（立创 800x1280） | 可用，带触摸 | 配合 wddm-mali-g52 和 gt9271 可横屏、可触摸 | 可用（Armbian 的屏驱动） |
+| HDMI | 可用，分辨率取自 EDID | 可用；配合 [wddm-mali](https://github.com/gahingwoo/wddm-mali) 支持热插拔和 HDMI 音频 | 关掉"Force UEFI GOP Display"时未试过 |
+| DSI 屏（立创 800x1280） | 可用，带触摸 | 配合 wddm-mali 和 gt9271 可横屏、可触摸 | 可用（Armbian 的屏驱动） |
 | eMMC | 可用，设置能保存 | 可用，作为系统盘 | 可用 |
 | SD 卡 | 可用 | 驱动能启动；没插卡试过 | 未试过 |
 | USB-A（4 个） | 可用 | 可用 | 可用 |
@@ -21,7 +21,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 | 耳机孔 | 不用 | 播放和麦克风 | ALSA 可以播放；桌面声音还没调通 |
 | 蓝牙 | 不用 | 配对、传文件；不能通话 | 未试过 |
 | WiFi | 不用 | 不能用 | 未试过 |
-| GPU | 为系统上电 | wddm-mali-g52，最高 702 MHz | 固件设备树里关掉了 |
+| GPU | 为系统上电 | wddm-mali，最高 702 MHz | 固件设备树里关掉了 |
 | NPU | 打开设置项时上电 | [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) | 固件设备树里关掉了 |
 | 风扇 | 100% | 100%，或打开设置项后按温度调速 | 100% |
 
@@ -60,7 +60,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 | RECOVERY | 无作用 | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
 | RESET | 复位开发板 | 复位开发板 | 复位开发板 |
 
-RECOVERY 作为电源按钮，需要 woa-rk3576 的 rk3xsaradc 驱动和设置项 "ADC keys (experimental)"（这块板子默认打开）。
+RECOVERY 作为电源按钮，需要 woa-rockchip 的 rk3xsaradc 驱动和设置项 "ADC keys (experimental)"（这块板子默认打开）。
 开机时按住它没有作用：按键要先被看到松开才生效。如果 Windows 在 ADC 设备上出问题，关掉这个设置项，固件就不再碰 ADC。
 
 ## 硬件细节

@@ -46,7 +46,7 @@ unless noted.
 | Touch GT9271 (`\_SB.I2C0.TCH0`) | `RKCP9271` | T | when the screen answers at boot |
 | Bluetooth BCM4345C5 (`\_SB.BTH0`) | `RKCP4345` | T | board DSDT |
 | RTC HYM8563 | `HYMB0001` | C R T | board DSDT |
-| PMIC RK806 (`\_SB.I2C1.PMC0`) | `RKCP0806`, `_CID` `PRP0001` | C R T | board DSDT; no Windows driver (woa-rk3576 `drivers/null` names it) |
+| PMIC RK806 (`\_SB.I2C1.PMC0`) | `RKCP0806`, `_CID` `PRP0001` | C R T | board DSDT; no Windows driver (woa-rockchip `drivers/null` names it) |
 | Pin controller (`\_SB.PINC`) | `RKCP3005`, `_CID` `PRP0001` | C R T | always; no Windows driver |
 | UART2 (`\_SB.UAR2`) | `HISI0031` | C R | board DSDT (no T pin option reaches a connector) |
 | Thermal zones (TSADC) | | C R T | always; an untrusted reading shows as 100.0 C |
@@ -82,7 +82,7 @@ and on the TaishanPi 3M a watchdog reset is one (2026-11-26).
 Board test:
 
 1. Option on, Windows idle and then loaded for an hour: no reset.
-2. Hang Windows with woa-rk3576 `tools/wdthang`: reset within about
+2. Hang Windows with woa-rockchip `tools/wdthang`: reset within about
    3 minutes, no ResetSystem in the log before it. The next boot logs
    "last reset WAS the watchdog" or, where the PMIC power-cycles the chip
    (TaishanPi 3M), "last reset cause unknown".
@@ -92,7 +92,7 @@ Board test:
 
 | Variable | Set by | Read by |
 |---|---|---|
-| `GpuRail` (volatile) | `GpuRail.c`: BUCK5 voltage, GPU OTP bytes | wddm-mali-g52, to allow 702 MHz |
+| `GpuRail` (volatile) | `GpuRail.c`: BUCK5 voltage, GPU OTP bytes | wddm-mali, to allow 702 MHz |
 | `AcpiNpu` | the setup option, or `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` in the UEFI Shell | the firmware at the next boot |
 
 ## Where to look

@@ -18,7 +18,7 @@ BootROM → U-Boot SPL → TF-A BL31 → EDK2 (BL33) → OS
 Three boards are supported: the Radxa ROCK 4D, the ArmSoM CM5-IO and the LCKFB
 TaishanPi 3M. The ROCK 4D and the CM5-IO boot Fedora from NVMe. The CM5-IO and
 the TaishanPi 3M boot Windows 11 23H2 from their eMMC, with the drivers from
-[woa-rk3576](https://github.com/gahingwoo/woa-rk3576); see
+[woa-rk3576](https://github.com/gahingwoo/woa-rockchip); see
 [Windows](#windows) below.
 
 - Images: [latest release](https://github.com/gahingwoo/edk2-rk3576/releases/latest);
@@ -157,9 +157,9 @@ with the power off.
   the wheel is Up and Down, a left click Enter and a right click Esc
   anywhere off the keyboard. Not run on a board yet.
 - Windows shows its picture on the screen. With
-  [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) it can be
+  [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali) it can be
   turned to landscape in Settings, and touch works with the GT9271 driver
-  from [woa-rk3576](https://github.com/gahingwoo/woa-rk3576) (ten points).
+  from [woa-rk3576](https://github.com/gahingwoo/woa-rockchip) (ten points).
   "Screen Brightness (%)" on the display page sets the backlight from 10 to
   100%; Windows gets a brightness slider of its own from wddm-mali-g52's
   `dsi-brightness` branch, which is not merged yet.
@@ -230,7 +230,7 @@ DISM from a WinPE that carries the drivers and a script that does the rest:
 1. Flash this firmware to the eMMC. On the TaishanPi 3M that is the
    `emmc` image, written at sector 0 from MaskROM.
 2. Write the WinPE image from the
-   [woa-rk3576 release](https://github.com/gahingwoo/woa-rk3576/releases/latest)
+   [woa-rk3576 release](https://github.com/gahingwoo/woa-rockchip/releases/latest)
    to a USB stick. Add an exFAT or NTFS partition in the free space behind it
    and copy `sources\install.wim` there from a Windows 11 23H2 ARM64 ISO.
 3. Take out any SD card, plug the stick into a USB-A port and boot it from
@@ -244,14 +244,14 @@ DISM from a WinPE that carries the drivers and a script that does the rest:
 
 The full procedure, the reasons for each step and what to do when it does not
 boot are in
-[woa-rk3576's INSTALL.md](https://github.com/gahingwoo/woa-rk3576/blob/main/docs/INSTALL.md).
+[woa-rk3576's INSTALL.md](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.md).
 Do not make this stick with Ventoy: with the WinPE image its UDF driver
 stopped with a synchronous exception. Ventoy itself does start on this
 firmware, and has handed over to a Linux disk image once.
 
 Out of the box the desktop is drawn on the CPU into the firmware's
 framebuffer, at the one mode the firmware set.
-[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) is a display
+[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali) is a display
 driver for the Mali-G52 that moves the desktop onto the GPU. It is an early
 driver, built by that repository's CI and without a release, and has run on
 the TaishanPi 3M only.
@@ -260,7 +260,7 @@ Bluetooth works under Windows on the TaishanPi 3M: the firmware declares the
 module's controller on UART6 (`ACPI\RKCP4345`), and sets its pins and clock.
 The module runs from the RTC chip's 32 kHz output, which is on as the chip
 leaves the factory; the driver is
-[bcm4345bt](https://github.com/gahingwoo/woa-rk3576/tree/main/drivers/bluetooth/bcm4345bt)
+[bcm4345bt](https://github.com/gahingwoo/woa-rockchip/tree/main/drivers/bluetooth/bcm4345bt)
 in woa-rk3576. Pairing and file transfer work; voice (SCO) does not yet.
 
 Not working under Windows on either board: audio and WiFi, and Bluetooth on

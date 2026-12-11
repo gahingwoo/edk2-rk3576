@@ -14,12 +14,12 @@ Only tracked .md files are read (git ls-files), minus the prefixes given with
 path, a Windows inbox file) go in .docs-check-ignore, one fnmatch pattern per
 line; lines starting with # are comments.
 
-The same script is copied into edk2-rk3576, maskrom-studio, woa-rk3576 and
-wddm-mali-g52.  Keep the copies identical; repository differences go in
+The same script is copied into edk2-rk3576, maskrom-studio, woa-rockchip and
+wddm-mali.  Keep the copies identical; repository differences go in
 flags and in .docs-check-ignore.
 
 Usage: scripts/check-docs [--edk2] [--exclude PREFIX ...]
-(tools/check-docs in woa-rk3576 and wddm-mali-g52)
+(tools/check-docs in woa-rockchip and wddm-mali)
 """
 
 import argparse
@@ -35,12 +35,12 @@ ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"],
 
 # A path in backticks shortly after one of these names is that project's,
 # not this repository's ("Linux `drivers/spi/spi-rockchip.c`",
-# "wddm-mali-g52 `docs/USBC-DP.md`").  More names: "external NAME" lines in
+# "wddm-mali `docs/USBC-DP.md`").  More names: "external NAME" lines in
 # .docs-check-ignore.
 EXTERNAL = {
     "Linux", "kernel", "mainline", "U-Boot", "TF-A", "Mesa", "mesa", "MPP", "OpenBSD", "Armbian",
-    "armbian/build", "TianoCore", "edk2-rockchip", "edk2-rk3576", "woa-rk3576", "woa-rk3576-npu",
-    "wddm-mali-g52", "maskrom-studio", "edk2-webflash", "worproject", "Radxa", "Rockchip", "vendor",
+    "armbian/build", "TianoCore", "edk2-rockchip", "edk2-rk3576", "woa-rockchip", "woa-rk3576", "woa-rk3576-npu",
+    "wddm-mali", "wddm-mali-g52", "maskrom-studio", "edk2-webflash", "worproject", "Radxa", "Rockchip", "vendor",
     "Vulkan-Loader",
 }
 

@@ -12,8 +12,8 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 
 | | In the firmware | Windows 11 23H2 | Linux (Armbian edge) |
 |---|---|---|---|
-| HDMI | works, mode from EDID | works; hot-plug and HDMI audio with [wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) | not tried with "Force UEFI GOP Display" off |
-| DSI screen (LCKFB 800x1280) | works, with touch | works, landscape and touch with wddm-mali-g52 and gt9271 | works (Armbian's panel driver) |
+| HDMI | works, mode from EDID | works; hot-plug and HDMI audio with [wddm-mali](https://github.com/gahingwoo/wddm-mali) | not tried with "Force UEFI GOP Display" off |
+| DSI screen (LCKFB 800x1280) | works, with touch | works, landscape and touch with wddm-mali and gt9271 | works (Armbian's panel driver) |
 | eMMC | works, settings saved | works, boot disk | works |
 | SD card | works | driver starts; no card tried | not tried |
 | USB-A (4 ports) | works | works | works |
@@ -22,7 +22,7 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 | Headphone jack | not used | playback and microphone | playback through ALSA; desktop sound not set up |
 | Bluetooth | not used | pairing, file transfer; no voice | not tried |
 | WiFi | not used | not working | not tried |
-| GPU | powered for the OS | wddm-mali-g52, up to 702 MHz | disabled in the firmware's device tree |
+| GPU | powered for the OS | wddm-mali, up to 702 MHz | disabled in the firmware's device tree |
 | NPU | powered when the setup option is on | [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) | disabled in the firmware's device tree |
 | Fan | 100% | 100%, or by temperature with the setup option | 100% |
 
@@ -78,7 +78,7 @@ on when power is applied.
 | RECOVERY | nothing | power button: does what Windows' Power Options say | `KEY_VENDOR` |
 | RESET | resets the board | resets the board | resets the board |
 
-RECOVERY as the power button needs the woa-rk3576 driver rk3xsaradc and the
+RECOVERY as the power button needs the woa-rockchip driver rk3xsaradc and the
 setup option "ADC keys (experimental)" (on by default here). Holding it during
 boot does nothing: a key counts only after it has been seen released. If
 Windows has trouble with the ADC device, turn the option off and the firmware

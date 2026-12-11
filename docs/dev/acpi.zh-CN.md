@@ -41,7 +41,7 @@ C = CM5-IO，R = ROCK 4D，T = TaishanPi 3M。"设置项"指固件设置里的�
 | 触摸 GT9271（`\_SB.I2C0.TCH0`） | `RKCP9271` | T | 启动时屏幕有应答 |
 | 蓝牙 BCM4345C5（`\_SB.BTH0`） | `RKCP4345` | T | 板级 DSDT |
 | RTC HYM8563 | `HYMB0001` | C R T | 板级 DSDT |
-| PMIC RK806（`\_SB.I2C1.PMC0`） | `RKCP0806`，`_CID` `PRP0001` | C R T | 板级 DSDT；没有 Windows 驱动（woa-rk3576 的 `drivers/null` 认领它） |
+| PMIC RK806（`\_SB.I2C1.PMC0`） | `RKCP0806`，`_CID` `PRP0001` | C R T | 板级 DSDT；没有 Windows 驱动（woa-rockchip 的 `drivers/null` 认领它） |
 | 引脚控制器（`\_SB.PINC`） | `RKCP3005`，`_CID` `PRP0001` | C R T | 总是；没有 Windows 驱动 |
 | UART2（`\_SB.UAR2`） | `HISI0031` | C R | 板级 DSDT（T 上没有引脚方案能引到接口） |
 | 温度区（TSADC） | | C R T | 总是；不可信的读数显示为 100.0 C |
@@ -69,14 +69,14 @@ CRU 保留了看门狗复位记录时，串口日志显示 "last reset WAS the w
 板上测试：
 
 1. 打开设置项，Windows 空闲再加负载，共一小时：不复位。
-2. 用 woa-rk3576 的 `tools/wdthang` 让 Windows 卡死：约 3 分钟内复位，之前日志里没有 ResetSystem。下次启动日志显示 "last reset WAS the watchdog"，或在 PMIC 给芯片断电重上电的板子（TaishanPi 3M）上显示 "last reset cause unknown"。
+2. 用 woa-rockchip 的 `tools/wdthang` 让 Windows 卡死：约 3 分钟内复位，之前日志里没有 ResetSystem。下次启动日志显示 "last reset WAS the watchdog"，或在 PMIC 给芯片断电重上电的板子（TaishanPi 3M）上显示 "last reset cause unknown"。
 3. 关闭设置项，同样卡死：板子一直卡住。
 
 ## 给操作系统驱动用的变量
 
 | 变量 | 由谁设置 | 由谁读取 |
 |---|---|---|
-| `GpuRail`（易失） | `GpuRail.c`：BUCK5 电压、GPU OTP 字节 | wddm-mali-g52，决定能否跑 702 MHz |
+| `GpuRail`（易失） | `GpuRail.c`：BUCK5 电压、GPU OTP 字节 | wddm-mali，决定能否跑 702 MHz |
 | `AcpiNpu` | 设置项，或在 UEFI Shell 里 `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` | 下次启动时的固件 |
 
 ## 去哪里看

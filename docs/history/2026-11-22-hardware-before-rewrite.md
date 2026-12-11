@@ -92,9 +92,9 @@ ACPI: the image installs ACPI tables next to the device tree, as the CM5-IO
 does (ConfigTableMode ACPI + FDT, switchable in the front-page menu).
 `acpiview` reports no errors on the board. Windows 11 23H2 is installed on
 the eMMC with the drivers from
-[woa-rk3576](https://github.com/gahingwoo/woa-rk3576) and has run there
+[woa-rk3576](https://github.com/gahingwoo/woa-rockchip) and has run there
 since 2026-11-12, with its desktop on the Mali-G52 through
-[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali-g52) since
+[wddm-mali-g52](https://github.com/gahingwoo/wddm-mali) since
 2026-11-13. The SoC tables (MADT, GTDT, PPTT, MCFG, SPCR, DBG2,
 FADT) are the CM5-IO's and compile to the same bytes. The DSDT
 (`Platform/LCKFB/TaishanPi3M/AcpiTables/Dsdt.asl`) is the CM5-IO's minus
