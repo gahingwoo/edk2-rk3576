@@ -1,0 +1,263 @@
+From c5f89c8e0abe54a9c67c01af2a4a5ee72be3a831 Mon Sep 17 00:00:00 2001
+From: gahingwoo <gahing@gahingwoo.com>
+Date: Sat, 12 Dec 2026 00:50:14 +1300
+Subject: [PATCH] rockchip: spl: armbian-once: eMMC first, and refuse FITs for
+ other SoCs
+
+The CM5-IO and the TaishanPi 3M SPLs tried the SD card before the eMMC.
+A card with another board's firmware FIT (/images/edk2, such as an
+edk2-rk3588 image) was booted from the card and hung.
+
+The boot order on those boards becomes "same-as-spl", SD card, eMMC:
+with the SPL on the eMMC, the eMMC is tried first. The SD card is
+visited first only when a request asks for its U-Boot, or when the eMMC
+does not carry this board's firmware and the card does (firmware on the
+card, Armbian on the eMMC). The second eMMC visit is the fallback when
+a requested U-Boot does not load.
+
+ao_classify() now returns AO_WRONG for a firmware FIT whose default
+configuration is not named after this board's device tree, for a U-Boot
+FIT whose arm64 U-Boot image does not load into RK3576 DRAM (0x40000000
+to 0x50000000), and for a FIT with embedded data, which it cannot
+check. Such a FIT is never booted from the SD card, with or without a
+request.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+ arch/arm/mach-rockchip/spl-armbian-once.c | 140 +++++++++++++++++++---
+ 1 file changed, 122 insertions(+), 18 deletions(-)
+
+diff --git a/arch/arm/mach-rockchip/spl-armbian-once.c b/arch/arm/mach-rockchip/spl-armbian-once.c
+index f54bb30..2e20353 100644
+--- a/arch/arm/mach-rockchip/spl-armbian-once.c
++++ b/arch/arm/mach-rockchip/spl-armbian-once.c
+@@ -23,6 +23,10 @@
+  * card left in the slot no longer takes over every boot.  With no firmware
+  * on the eMMC the card boots as before.
+  *
++ * The eMMC boards try the eMMC first (boot order "same-as-spl", SD card,
++ * eMMC).  A FIT on the card that was built for another board or SoC is never
++ * booted (AO_WRONG).
++ *
+  * The record is the only state, and it lives on the eMMC because nothing
+  * on the chip survives a reset on these boards: TF-A's first global reset
+  * drives the reset output to the PMIC, which power-cycles the SoC.
+@@ -66,7 +70,16 @@ struct ao_request {
+ 	__le32	crc32;		/* crc32(0, bytes 0..507) */
+ } __packed;
+ 
+-enum ao_kind { AO_NONE, AO_FIRMWARE, AO_FOREIGN };
++/*
++ * AO_WRONG: a FIT this board must not boot: the firmware of another board,
++ * or a U-Boot built for a SoC whose DRAM does not start at 1 GiB (RK3588,
++ * RK356x: a card for one of those used to take over the boot).
++ */
++enum ao_kind { AO_NONE, AO_FIRMWARE, AO_FOREIGN, AO_WRONG };
++
++/* Where an RK3576 U-Boot is loaded: DRAM starts at 0x40000000. */
++#define AO_UBOOT_LOAD_MIN	0x40000000UL
++#define AO_UBOOT_LOAD_END	0x50000000UL
+ 
+ /* Also the string the firmware looks for to tell that this SPL can do it. */
+ static const char ao_tag[] = "ArmbianOnce/1";
+@@ -75,7 +88,9 @@ static bool ao_done;
+ static bool ao_requested;
+ static u32 ao_target;
+ static enum ao_kind ao_emmc_fit;
++static enum ao_kind ao_sd_fit;
+ static bool ao_slot_tried;
++static bool ao_sd_tried;
+ static bool ao_last_foreign;
+ 
+ /* Scratch memory in DRAM, below where the SPL puts FIT headers itself. */
+@@ -84,6 +99,55 @@ static void *ao_buf(size_t offset, size_t len)
+ 	return (void *)spl_get_load_buffer(-(ssize_t)(offset + len), len);
+ }
+ 
++/*
++ * package.sh names the default configuration of the firmware FIT after the
++ * board's device tree ("rk3576-lckfb-tspi-3m"), as this SPL's
++ * DEFAULT_DEVICE_TREE does ("rockchip/rk3576-lckfb-tspi-3m").
++ */
++static bool ao_fit_is_this_board(const void *fit)
++{
++	const char *board = strrchr(CONFIG_DEFAULT_DEVICE_TREE, '/');
++	const char *def, *desc;
++	int confs, conf;
++
++	board = board ? board + 1 : CONFIG_DEFAULT_DEVICE_TREE;
++	confs = fdt_path_offset(fit, "/configurations");
++	if (confs < 0)
++		return false;
++	def = fdt_getprop(fit, confs, "default", NULL);
++	conf = def ? fdt_subnode_offset(fit, confs, def) : -1;
++	desc = conf >= 0 ? fdt_getprop(fit, conf, "description", NULL) : NULL;
++
++	return desc && !strcmp(desc, board);
++}
++
++/* An arm64 U-Boot image whose load address is in RK3576 DRAM. */
++static bool ao_fit_is_rk3576_uboot(const void *fit)
++{
++	int images = fdt_path_offset(fit, "/images");
++	int node;
++
++	fdt_for_each_subnode(node, fit, images) {
++		const char *os = fdt_getprop(fit, node, "os", NULL);
++		const char *arch = fdt_getprop(fit, node, "arch", NULL);
++		const fdt32_t *load;
++		int len;
++
++		if (!os || strcmp(os, "u-boot") || !arch || strcmp(arch, "arm64"))
++			continue;
++		load = fdt_getprop(fit, node, "load", &len);
++		if (!load || (len != 4 && len != 8))
++			continue;
++		if (len == 8 && fdt32_to_cpu(load[0]))
++			continue;
++		if (fdt32_to_cpu(load[len / 4 - 1]) >= AO_UBOOT_LOAD_MIN &&
++		    fdt32_to_cpu(load[len / 4 - 1]) < AO_UBOOT_LOAD_END)
++			return true;
++	}
++
++	return false;
++}
++
+ static enum ao_kind ao_classify(struct blk_desc *bd, lbaint_t sect)
+ {
+ 	void *buf = ao_buf(0, AO_HDR_MAX);
+@@ -97,23 +161,21 @@ static enum ao_kind ao_classify(struct blk_desc *bd, lbaint_t sect)
+ 
+ 	size = fdt_totalsize(buf);
+ 	if (size > AO_HDR_MAX)
+-		return AO_FOREIGN;	/* a FIT with embedded data; ours never is */
++		return AO_WRONG;	/* embedded data: cannot be checked here */
+ 
+ 	cnt = DIV_ROUND_UP(size, 512);
+ 	if (blk_dread(bd, sect, cnt, buf) != cnt || fdt_check_header(buf))
+ 		return AO_NONE;
+ 	if (fdt_path_offset(buf, "/images/edk2") >= 0)
+-		return AO_FIRMWARE;
++		return ao_fit_is_this_board(buf) ? AO_FIRMWARE : AO_WRONG;
+ 	if (fdt_path_offset(buf, "/images") >= 0)
+-		return AO_FOREIGN;
++		return ao_fit_is_rk3576_uboot(buf) ? AO_FOREIGN : AO_WRONG;
+ 
+ 	return AO_NONE;
+ }
+ 
+-/* The eMMC, or with SD_REQUEST the SD card: where the request is kept. */
+-static struct mmc *ao_find_req_mmc(void)
++static struct mmc *ao_find_mmc(bool want_sd)
+ {
+-	bool want_sd = IS_ENABLED(CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_SD_REQUEST);
+ 	int n;
+ 
+ 	/* The SPL knows two MMC boot devices; spl_mmc.c maps them to 0 and 1. */
+@@ -169,7 +231,8 @@ static void ao_init(void)
+ 		return;
+ 	ao_done = true;
+ 
+-	emmc = ao_find_req_mmc();
++	/* The eMMC, or with SD_REQUEST the SD card: where the request is kept. */
++	emmc = ao_find_mmc(sd_req);
+ 	if (!emmc) {
+ 		printf("%s: no %s, no request to look for\n", ao_tag, where);
+ 		return;
+@@ -178,6 +241,19 @@ static void ao_init(void)
+ 	if (!sd_req)
+ 		ao_emmc_fit = ao_classify(bd, CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR);
+ 
++	/*
++	 * The eMMC is tried first.  Only when it does not carry this board's
++	 * firmware does the SD card get a look before it: the firmware on the
++	 * card then boots (the layout with Armbian on the eMMC).
++	 */
++	if (!sd_req && ao_emmc_fit != AO_FIRMWARE) {
++		struct mmc *sd = ao_find_mmc(true);
++
++		if (sd)
++			ao_sd_fit = ao_classify(mmc_get_blk_desc(sd),
++						CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR);
++	}
++
+ 	if (blk_dread(bd, AO_REQ_SECTOR, 1, req) != 1 || !ao_request_valid(req))
+ 		return;
+ 	target = le32_to_cpu(req->target);
+@@ -217,6 +293,13 @@ static void ao_init(void)
+ 	       target == AO_TARGET_EMMC_SLOT ? "eMMC slot" : "eMMC");
+ }
+ 
++/*
++ * The boot order is "same-as-spl", SD card, eMMC: with the SPL on the eMMC
++ * that is eMMC, SD card, eMMC again.  The eMMC goes first, so a card left in
++ * the slot does not take over the boot; the second eMMC visit is the
++ * fallback when a requested U-Boot did not load.  Returning AO_SKIP_SECTOR
++ * makes the SPL move on to the next device.
++ */
+ unsigned long board_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 						  unsigned long raw_sect)
+ {
+@@ -226,20 +309,41 @@ unsigned long board_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 	ao_last_foreign = false;
+ 
+ 	if (!IS_SD(mmc)) {
+-		/* Try the slot once; a second visit of the eMMC gets the firmware. */
+-		if (ao_requested && ao_target == AO_TARGET_EMMC_SLOT && !ao_slot_tried) {
+-			ao_slot_tried = true;
+-			ao_last_foreign = true;
+-			return AO_SLOT_SECTOR;
++		if (ao_requested && ao_target == AO_TARGET_EMMC_SLOT) {
++			/* Try the slot once; a second visit gets the firmware. */
++			if (!ao_slot_tried) {
++				ao_slot_tried = true;
++				ao_last_foreign = true;
++				return AO_SLOT_SECTOR;
++			}
++			return raw_sect;
+ 		}
+-		ao_last_foreign = ao_requested && ao_target == AO_TARGET_EMMC_FIT;
+-		if (ao_requested && ao_target == AO_TARGET_SD)
++		if (ao_requested && ao_target == AO_TARGET_SD) {
++			if (!ao_sd_tried)
++				return AO_SKIP_SECTOR;
+ 			printf("%s: U-Boot was not loaded from the SD card, booting the firmware\n", ao_tag);
++			return raw_sect;
++		}
++		if (ao_requested && ao_target == AO_TARGET_EMMC_FIT) {
++			ao_last_foreign = true;
++			return raw_sect;
++		}
++		if (!ao_sd_tried && ao_emmc_fit != AO_FIRMWARE && ao_sd_fit == AO_FIRMWARE) {
++			printf("%s: the firmware is on the SD card, not on the eMMC\n", ao_tag);
++			return AO_SKIP_SECTOR;
++		}
+ 		return raw_sect;
+ 	}
+ 
++	ao_sd_tried = true;
+ 	kind = ao_classify(mmc_get_blk_desc(mmc), raw_sect);
+ 
++	if (kind == AO_WRONG) {
++		printf("%s: not booting the FIT on the SD card, it is for another board or SoC\n",
++		       ao_tag);
++		return AO_SKIP_SECTOR;
++	}
++
+ 	if (ao_requested && ao_target == AO_TARGET_SD) {
+ 		if (kind == AO_FOREIGN) {
+ 			ao_last_foreign = true;
+@@ -247,10 +351,10 @@ unsigned long board_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 		}
+ 		printf("%s: no U-Boot FIT on the SD card any more, booting the firmware\n",
+ 		       ao_tag);
+-	} else if (ao_requested) {
+-		/* The eMMC comes after the card in the boot order: go there. */
+-		return AO_SKIP_SECTOR;
++		return kind == AO_FIRMWARE ? raw_sect : AO_SKIP_SECTOR;
+ 	}
++	if (ao_requested)
++		return AO_SKIP_SECTOR;	/* the request is for the eMMC */
+ 
+ 	if (kind == AO_FOREIGN && ao_emmc_fit == AO_FIRMWARE) {
+ 		printf("%s: not booting the U-Boot FIT on the SD card, the firmware is on the eMMC\n",

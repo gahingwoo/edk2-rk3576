@@ -23,16 +23,16 @@
 };
 
 /*
- * Not in Armbian's file (everything above is): let the SPL look on the SD
- * card first for its FIT, and fall back to the device it was loaded from,
- * as on the TaishanPi 3M.  The SPL's Armbian one-shot code visits the SD
- * card before the eMMC (docs/ARMBIAN-CHAINLOAD.md), and with the firmware
- * on the eMMC it skips an Armbian FIT on the card unless a request asks
- * for it.  A card that carries this firmware's own FIT does boot from the
- * card.
+ * Not in Armbian's file (everything above is): the eMMC first, then the SD
+ * card, then the eMMC again ("same-as-spl" is the eMMC when the BootROM
+ * loaded the SPL from there, the SD card when it loaded it from the card).
+ * A card in the slot no longer takes over the boot.  The SPL's Armbian
+ * one-shot code (docs/ARMBIAN-CHAINLOAD.md) skips the eMMC once when the
+ * firmware asks for the card's U-Boot, and the second eMMC visit boots the
+ * firmware when that U-Boot does not load.
  */
 / {
 	chosen {
-		u-boot,spl-boot-order = &sdmmc, "same-as-spl", &sdhci;
+		u-boot,spl-boot-order = "same-as-spl", &sdmmc, &sdhci;
 	};
 };

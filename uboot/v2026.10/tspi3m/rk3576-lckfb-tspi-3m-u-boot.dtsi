@@ -4,12 +4,15 @@
 
 /*
  * The BootROM on this board only tries the eMMC, so the SPL always comes
- * from there.  Let the SPL look on the SD card first for its FIT, and fall
- * back to the device it was loaded from.  With no card, or a card without a
- * FIT at sector 16384, the board boots from the eMMC as before.
+ * from there and "same-as-spl" is the eMMC: the eMMC first, then the SD
+ * card, then the eMMC again.  A card in the slot no longer takes over the
+ * boot.  The SPL's Armbian one-shot code (docs/ARMBIAN-CHAINLOAD.md) skips
+ * the eMMC once when the firmware asks for the card's U-Boot, or when the
+ * firmware is on the card and not on the eMMC; the second eMMC visit is
+ * the fallback.
  */
 / {
 	chosen {
-		u-boot,spl-boot-order = &sdmmc, "same-as-spl", &sdhci;
+		u-boot,spl-boot-order = "same-as-spl", &sdmmc, &sdhci;
 	};
 };

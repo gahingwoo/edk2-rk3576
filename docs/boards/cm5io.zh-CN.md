@@ -55,7 +55,7 @@ CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-
 | GPU 电压上报（`GpuRail` 变量） | **新增** | 每次启动读取并交给 Windows GPU 驱动 |
 | GPU voltage for 702 MHz (775 mV) | **新增**，默认开 | vdd_gpu_s0 是 I2C1 0x23 上 RK806S-5 的 BUCK5（CM5 原理图第 2、13 页；`rk3576-armsom-cm5.dtsi` dcdc-reg5，550000 到 900000 uV），和 TaishanPi 3M 相同。开：在过热关机已启用时从 750 mV 以 6.25 mV 一步升到 775 mV，每步读回，maliwddm 运行 702 MHz；电源芯片或 BUCK5 读数不符时不动电压，maliwddm 运行 594 MHz；关：750 mV、594 MHz |
 | 模拟音频（ES8388） | **新增** | I2C0 0x10，SAI1 M0（SDO0），输出到 3 针座子 CN3（OUT1；OUT2 只到测试点 T36/T37），麦克风焊盘 T34/T35 接 LIN2/RIN2 差分；`_DSD` `rockchip,output-route` 3、`rockchip,input-select` 4；没有耳机插入检测（CN3 没有检测脚），没有功放 |
-| "Armbian (U-Boot)" 单次启动 | **新增** | SPL 改为用主线 U-Boot v2026.10 加 Armbian 的 CM5-IO 板级文件和单次启动补丁编译；现在先试 SD 卡，和 TaishanPi 3M 一样 |
+| "Armbian (U-Boot)" 单次启动 | **新增** | SPL 改为用主线 U-Boot v2026.10 加 Armbian 的 CM5-IO 板级文件和单次启动补丁编译；先试 eMMC，再试 SD 卡，和 TaishanPi 3M 一样 |
 | 风扇开关（"Fan"，默认开） | 早已具备（main，`fan-onoff`） | 极性仍未确定，见本板 RockchipPlatformLib.c 里的 `PwmFanSetSpeed`："开"会把引脚拉低，只有反相的解读正确时才是全速 |
 | 首次启动询问一次 CPU 频率 | 随 CPU Maximum Frequency **新增** | `cpu-ask-once`（已在 main）会在所有提供 Max 的板子上询问 |
 | Wi-Fi、蓝牙（BW3752-50B1 模组上的 BCM43752） | **已加** | 蓝牙：`\_SB.BTH0`（`RKCP4362`），UART4 M1，BT_REG_ON 为 GPIO1_C7，BT_WAKE 为 GPIO1_D4，配 woa-rockchip 的 bcm4345bt 和 BCM4362A2.hcd。Wi-Fi：设置项“SDIO Wi-Fi”（默认关）打开后固件配置 SDIO 并探测一次网卡，再装 `RKCPFE2D` 的 SSDT，给 woa-rockchip 的 Broadcom SDIO Wi-Fi 驱动用（woa-rockchip 0.6.0 起板测）。引脚取自 ArmSoM-CM5-1V1 原理图第 11、17 页，和 TaishanPi 3M 相同，只有串口不同 |
