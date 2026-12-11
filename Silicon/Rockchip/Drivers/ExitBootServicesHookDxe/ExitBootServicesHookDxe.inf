@@ -17,6 +17,7 @@
 [Sources]
   ExitBootServicesHookDxe.c
   OsIdentification.c
+  PeIdentify.h
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -25,14 +26,15 @@
 [LibraryClasses]
   BaseLib
   DebugLib
+  DxeServicesTableLib
   MemoryAllocationLib
-  PeCoffGetEntryPointLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
 
 [Protocols]
   gExitBootServicesOsNotifyProtocolGuid     ## PRODUCES
+  gEfiLoadedImageProtocolGuid               ## SOMETIMES_CONSUMES
 
 [Depex]
   TRUE

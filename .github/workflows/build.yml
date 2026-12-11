@@ -9,8 +9,9 @@ on:
 jobs:
   # Code that can be checked without a board: the USB PD and DisplayPort
   # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), the BCD reader
-  # that names the Windows boot option (WindowsBcd.h), and the device tree
-  # fix-ups (FdtPlatformFixups.h).
+  # that names the Windows boot option (WindowsBcd.h), the OS identification
+  # at ExitBootServices (PeIdentify.h) and the device tree fix-ups
+  # (FdtPlatformFixups.h).
   host-tests:
     runs-on: ubuntu-24.04
     steps:
@@ -23,6 +24,8 @@ jobs:
         run: python3 scripts/test_features.py
       - name: eMMC partition tables fit each board's smallest eMMC (check-emmc-fit.py)
         run: python3 scripts/test_emmc_fit.py
+      - name: OS loader identification at ExitBootServices (PeIdentify.h)
+        run: make -C scripts/tests/osid-host run
       - name: Device tree fix-ups on the firmware's and mainline trees (FdtPlatformFixups.h)
         # The mainline DTBs are the ones stubble (Ubuntu 25.10+) hands to
         # EFI_DT_FIXUP_PROTOCOL; built from torvalds/linux master each run.

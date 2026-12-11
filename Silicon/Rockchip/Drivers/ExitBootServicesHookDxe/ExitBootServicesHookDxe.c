@@ -112,8 +112,7 @@ ExitBootServicesHook (
   Context.ReturnAddress = (EFI_PHYSICAL_ADDRESS)RETURN_ADDRESS (0);
   ASSERT (Context.ReturnAddress != 0);
 
-  Context.OsLoaderAddress = FindPeImageBase (Context.ReturnAddress);
-  Context.OsType          = IdentifyOsType (Context.OsLoaderAddress);
+  IdentifyOsLoader (ImageHandle, Context.ReturnAddress, &Context.OsLoaderAddress, &Context.OsType);
 
   DEBUG ((
     DEBUG_INFO,
