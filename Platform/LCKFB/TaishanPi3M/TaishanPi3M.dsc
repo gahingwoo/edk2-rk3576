@@ -102,7 +102,7 @@
 
   # SMBIOS identification
   gRockchipTokenSpaceGuid.PcdPlatformName|"TaishanPi 3M"
-  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"LCKFB"
+  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"JLCLab (LCKFB)"
   gRockchipTokenSpaceGuid.PcdFamilyName|"TaishanPi"
   gRockchipTokenSpaceGuid.PcdProductUrl|"https://wiki.lckfb.com/"
   gRockchipTokenSpaceGuid.PcdDeviceTreeName|"rk3576-lckfb-tspi-3m"

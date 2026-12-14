@@ -239,7 +239,9 @@ ZH = {
 
 # Board names as the docs show them, where that is not "<vendor directory>
 # <PcdPlatformName>".  The board maker asked for the TaishanPi boards to be
-# shown under JLCLab; the directory and the SMBIOS vendor stay "LCKFB".
+# shown under JLCLab.  The SMBIOS vendor (PcdPlatformVendorName) says
+# "JLCLab (LCKFB)" too; the directory stays "LCKFB", and that is what the
+# name here is built from.
 DISPLAY_NAMES = {"LCKFB TaishanPi 3M": "JLCLab (LCKFB) TaishanPi 3M"}
 
 # Board names as the Chinese pages write them (none differ: the Chinese pages
