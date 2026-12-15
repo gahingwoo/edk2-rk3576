@@ -18,6 +18,10 @@ jobs:
         run: make -C scripts/tests/usbpd-host run
       - name: Windows BCD reader (WindowsBcd.h)
         run: make -C scripts/tests/bcd-host run
+      - name: Boot progress bar spans the screen (BootProgress.h)
+        run: make -C scripts/tests/bootprogress-host run
+      - name: On-screen keyboard toggle in the corner (ToggleLayout.h)
+        run: make -C scripts/tests/osk-toggle-host run
       - name: Settings read from the setup forms (features.py)
         run: python3 scripts/test_features.py
       - name: eMMC partition tables fit each board's smallest eMMC (check-emmc-fit.py)

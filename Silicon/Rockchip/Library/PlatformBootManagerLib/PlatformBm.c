@@ -47,6 +47,7 @@
 #include <Protocol/FirmwareVolume2.h>
 
 #include "PlatformBm.h"
+#include "BootProgress.h"
 
 #define BOOT_PROMPT  L"Setup (ESC/F2)   Shell (F1)   Reset to MaskROM (F4)   Continue (Enter)"
 //
@@ -127,7 +128,7 @@ PlatformHasTouchKeys (
 /**
   The boot prompt for under the logo, in the platform language.
 
-  BootLogoUpdateProgress () centres its title as StrLen () narrow cells.  A
+  PlatformBmUpdateProgress () centres its title as StrLen () narrow cells.  A
   wide character takes two, and the \wide / \narrow markers take none, so
   the string is given as many leading NARROW_CHARs (drawn as nothing) as it
   has wide characters beyond its markers, and is centred again.
@@ -1787,6 +1788,114 @@ PlatformBootManagerAfterConsole (
 }
 
 /**
+  BootLogoUpdateProgress () of MdeModulePkg with a bar that reaches the
+  right edge: the blocks come from BpBlock () (BootProgress.h) instead of
+  being HorizontalResolution / 100 pixels each, rounded down.  The rest,
+  the clearing, the place of the bar and the title, is the same.
+
+  @param TitleForeground  Foreground color of the title.
+  @param TitleBackground  Background color of the title.
+  @param Title            The title, centred as StrLen () narrow cells.
+  @param ProgressColor    Color of the bar.
+  @param Progress         Progress, 0 - 100.
+  @param PreviousValue    Progress drawn before; its blocks are not drawn
+                          again.
+
+  @retval EFI_SUCCESS            Drawn.
+  @retval EFI_INVALID_PARAMETER  Progress is over 100.
+  @retval EFI_UNSUPPORTED        The console has no GOP.
+**/
+STATIC
+EFI_STATUS
+PlatformBmUpdateProgress (
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  TitleForeground,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  TitleBackground,
+  IN CHAR16                         *Title,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL  ProgressColor,
+  IN UINTN                          Progress,
+  IN UINTN                          PreviousValue
+  )
+{
+  EFI_STATUS                     Status;
+  EFI_GRAPHICS_OUTPUT_PROTOCOL   *GraphicsOutput;
+  UINT32                         SizeOfX;
+  UINT32                         SizeOfY;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Color;
+  UINTN                          BlockHeight;
+  UINTN                          PosY;
+  UINTN                          Index;
+  bp_u32                         BlockX;
+  bp_u32                         BlockW;
+
+  if (Progress > BP_BLOCKS) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = gBS->HandleProtocol (gST->ConsoleOutHandle, &gEfiGraphicsOutputProtocolGuid, (VOID **)&GraphicsOutput);
+  if (EFI_ERROR (Status)) {
+    return EFI_UNSUPPORTED;
+  }
+
+  SizeOfX = GraphicsOutput->Mode->Info->HorizontalResolution;
+  SizeOfY = GraphicsOutput->Mode->Info->VerticalResolution;
+  if ((SizeOfY < 50) || (SizeOfY * 48 / 50 < EFI_GLYPH_HEIGHT + 1)) {
+    return EFI_UNSUPPORTED;
+  }
+
+  BlockHeight = SizeOfY / 50;
+  PosY        = SizeOfY * 48 / 50;
+
+  if (Progress == 0) {
+    //
+    // Clear progress area
+    //
+    SetMem (&Color, sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL), 0x0);
+    GraphicsOutput->Blt (
+                      GraphicsOutput,
+                      &Color,
+                      EfiBltVideoFill,
+                      0,
+                      0,
+                      0,
+                      PosY - EFI_GLYPH_HEIGHT - 1,
+                      SizeOfX,
+                      SizeOfY - (PosY - EFI_GLYPH_HEIGHT - 1),
+                      SizeOfX * sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL)
+                      );
+  }
+
+  for (Index = PreviousValue; Index < Progress; Index++) {
+    BpBlock (SizeOfX, (bp_u32)Index, &BlockX, &BlockW);
+    if (BlockW == 0) {
+      continue;
+    }
+
+    GraphicsOutput->Blt (
+                      GraphicsOutput,
+                      &ProgressColor,
+                      EfiBltVideoFill,
+                      0,
+                      0,
+                      BlockX,
+                      PosY,
+                      BlockW,
+                      BlockHeight,
+                      0
+                      );
+  }
+
+  PrintXY (
+    (SizeOfX - StrLen (Title) * EFI_GLYPH_WIDTH) / 2,
+    PosY - EFI_GLYPH_HEIGHT - 1,
+    &TitleForeground,
+    &TitleBackground,
+    Title
+    );
+
+  return EFI_SUCCESS;
+}
+
+/**
   This function is called each second during the boot manager waits the
   timeout.
 
@@ -1808,7 +1917,7 @@ PlatformBootManagerWaitCallback (
   Black.Raw = 0x00000000;
   White.Raw = 0x00FFFFFF;
 
-  Status = BootLogoUpdateProgress (
+  Status = PlatformBmUpdateProgress (
              White.Pixel,
              Black.Pixel,
              (CHAR16 *)PlatformBmLogoPrompt (),
