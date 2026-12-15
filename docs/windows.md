@@ -43,7 +43,7 @@ boot with bugcheck 0x5C ([firmware menus](firmware-menus.md#options-for-operatin
   (rotation, brightness, HDMI hot-plug and audio), in the [woa-rockchip 0.6.3](https://github.com/gahingwoo/woa-rockchip/releases/tag/0.6.3)
   driver package. Without it the CPU draws the desktop into the firmware's
   framebuffer at one fixed mode.
-- NPU: [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu), with
+- NPU: [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu), with
   "NPU (experimental)" on in setup. Also in the driver package.
 - ROCK 4D Wi-Fi and Bluetooth (USB AIC8800D80): no driver yet.
 

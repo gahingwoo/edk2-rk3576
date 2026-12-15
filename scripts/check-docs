@@ -39,7 +39,7 @@ ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"],
 # .docs-check-ignore.
 EXTERNAL = {
     "Linux", "kernel", "mainline", "U-Boot", "TF-A", "Mesa", "mesa", "MPP", "OpenBSD", "Armbian",
-    "armbian/build", "TianoCore", "edk2-rockchip", "edk2-rk3576", "woa-rockchip", "woa-rk3576", "woa-rk3576-npu",
+    "armbian/build", "TianoCore", "edk2-rockchip", "edk2-rk3576", "woa-rockchip", "woa-rk3576", "woa-rk3576-npu", "woa-rockchip-npu",
     "wddm-mali", "wddm-mali-g52", "maskrom-studio", "edk2-webflash", "worproject", "Radxa", "Rockchip", "vendor",
     "Vulkan-Loader",
 }

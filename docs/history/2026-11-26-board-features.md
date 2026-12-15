@@ -131,7 +131,7 @@ wiring take it from ACPI (`_CRS`, `_DSD`).
 | bcmwlsdio (branch `tspi3m-wifi-driver`) | SDIO card under RKCPFE2D | branch | could reuse it for the SYN43752 | n/a |
 | Wi-Fi + Bluetooth on USB (AIC8800D80) | USB | n/a | n/a | missing: no driver on main (Mario Bălănică's aicwlan needs a newer WiFiCx than 23H2 has) |
 | malidod, maliwddm, malikm (wddm-mali-g52) | RKCP7403, RKCP7402 | yes | yes | verified, 1920x1080 at 60 Hz. HPD on GPIO4_C1 is the same on all three |
-| rknpu (woa-rk3576-npu) | RKCP3576 | yes | option hidden | verified, with the NPU option on |
+| rknpu (woa-rockchip-npu) | RKCP3576 | yes | option hidden | verified, with the NPU option on |
 | Inbox: usbxhci, pci, ACPI thermal and fan | PNP0D10, PNP0A08, PNP0C0B | yes | yes | yes |
 
 ## What is left for the ROCK 4D, and why

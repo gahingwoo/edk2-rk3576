@@ -544,7 +544,7 @@ RK3576EntryPoint (
 
   /*
    * The NPU, only if setup asks for it, the OS gets ACPI and the board can
-   * set the NPU rail: the Windows driver (woa-rk3576-npu) is its only user.
+   * set the NPU rail: the Windows driver (woa-rockchip-npu) is its only user.
    * On by default; a board that cannot set the rail does not show the
    * option, so the default being on says nothing there and is not logged
    * as an error.

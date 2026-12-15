@@ -22,7 +22,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 | 蓝牙 | 不用 | 配对、传文件；不能通话 | 未试过 |
 | WiFi | 不用 | 不能用 | 未试过 |
 | GPU | 为系统上电 | wddm-mali，最高 702 MHz | 固件设备树里关掉了 |
-| NPU | 打开设置项时上电 | [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) | 固件设备树里关掉了 |
+| NPU | 打开设置项时上电 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | 固件设备树里关掉了 |
 | 风扇 | 100% | 100%，或打开设置项后按温度调速 | 100% |
 
 ## 开始之前

@@ -94,7 +94,7 @@ What to check on the board, firmware first:
   this board's `_CRS` does not have); sound out of CN3 and the T36/T37 pads;
   a microphone on T34/T35 records (differential LIN2/RIN2); the codec's
   `Device Parameters` show `ActiveOutputRoute` 3, `ActiveInputSelect` 4,
-  `JackInterrupt` 0; NPU (with the option on) binds woa-rk3576-npu; maliwddm
+  `JackInterrupt` 0; NPU (with the option on) binds woa-rockchip-npu; maliwddm
   reads the GpuRail variable.
 - GPU voltage, with the fan on ("GPU voltage for 702 MHz (775 mV)" is On by
   default). Serial log: `GpuRail: raised BUCK5 0x28 -> 0x2C, read back

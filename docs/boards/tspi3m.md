@@ -23,7 +23,7 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 | Bluetooth | not used | pairing, file transfer; no voice | not tried |
 | WiFi | not used | not working | not tried |
 | GPU | powered for the OS | wddm-mali, up to 702 MHz | disabled in the firmware's device tree |
-| NPU | powered when the setup option is on | [woa-rk3576-npu](https://github.com/gahingwoo/woa-rk3576-npu) | disabled in the firmware's device tree |
+| NPU | powered when the setup option is on | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | disabled in the firmware's device tree |
 | Fan | 100% | 100%, or by temperature with the setup option | 100% |
 
 ## Before you start

@@ -83,7 +83,7 @@
 
 #string STR_ACPI_NPU_PROMPT                                #language en-US "NPU (experimental)"
 #string STR_ACPI_NPU_HELP                                  #language en-US "Disabled - the NPU stays powered off and the OS is not told about it.\n\n"
-                                                                           "Enabled (default) - the firmware sets the NPU rail to 800 mV, powers the NPU, turns on its clocks at 594 MHz and describes it in an ACPI SSDT for a Windows driver (woa-rk3576-npu). Only in ACPI mode. Linux with a device tree finds the NPU already powered, at 800 mV."
+                                                                           "Enabled (default) - the firmware sets the NPU rail to 800 mV, powers the NPU, turns on its clocks at 594 MHz and describes it in an ACPI SSDT for a Windows driver (woa-rockchip-npu). Only in ACPI mode. Linux with a device tree finds the NPU already powered, at 800 mV."
 
 #string STR_ACPI_VDEC_PROMPT                               #language en-US "Video Decoder (experimental)"
 #string STR_ACPI_VDEC_HELP                                 #language en-US "Disabled - the video decoder stays powered off and the OS is not told about it.\n\n"
@@ -369,7 +369,7 @@
 
 #string STR_ACPI_NPU_PROMPT                                #language zh-Hans "NPU\wide（实验性）\narrow"
 #string STR_ACPI_NPU_HELP                                  #language zh-Hans "\wide禁用\narrow - NPU \wide保持断电，操作系统看不到它。\narrow\n\n"
-                                                                             "\wide启用（默认）\narrow - \wide固件把\narrow NPU \wide电压设为\narrow 800 mV\wide，为\narrow NPU \wide上电，以\narrow 594 MHz \wide打开它的时钟，并通过\narrow ACPI SSDT \wide提供给\narrow Windows \wide驱动（\narrowwoa-rk3576-npu\wide）。仅在\narrow ACPI \wide模式下生效。使用设备树的\narrow Linux \wide会看到\narrow NPU \wide已经上电，电压为\narrow 800 mV\wide。\narrow"
+                                                                             "\wide启用（默认）\narrow - \wide固件把\narrow NPU \wide电压设为\narrow 800 mV\wide，为\narrow NPU \wide上电，以\narrow 594 MHz \wide打开它的时钟，并通过\narrow ACPI SSDT \wide提供给\narrow Windows \wide驱动（\narrowwoa-rockchip-npu\wide）。仅在\narrow ACPI \wide模式下生效。使用设备树的\narrow Linux \wide会看到\narrow NPU \wide已经上电，电压为\narrow 800 mV\wide。\narrow"
 
 #string STR_ACPI_VDEC_PROMPT                               #language zh-Hans "\wide视频解码器（实验性）\narrow"
 #string STR_ACPI_VDEC_HELP                                 #language zh-Hans "\wide禁用\narrow - \wide视频解码器保持断电，操作系统看不到它。\narrow\n\n"

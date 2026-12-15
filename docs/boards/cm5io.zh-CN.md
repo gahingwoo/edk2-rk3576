@@ -73,7 +73,7 @@ CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-
   下次重启又回到 UEFI。还要确认换了 SPL 以后画面不变；如果变了，把 `boards/cm5io.conf` 里的
   `SPL_DEFCONFIG` 删掉，回到 `binaries/idblock_cm5io.bin`。
 - Windows：关机能断电；`\_SB.SAI1` 和 `\_SB.I2C0.ES83` 绑定 csaudiork3x/rk3xi2sbus 和 es8323，
-  没有黄色感叹号（es8323 需要 woa-rockchip `es83-optional-irq` 或更新：旧版会创建一个这块板 `_CRS` 里没有的中断）；CN3 和 T36/T37 测试点有声音；T34/T35 上接的麦克风能录音（LIN2/RIN2 差分）；codec 的 `Device Parameters` 里 `ActiveOutputRoute` 为 3、`ActiveInputSelect` 为 4、`JackInterrupt` 为 0；打开 NPU 选项后 woa-rk3576-npu 能绑定；maliwddm
+  没有黄色感叹号（es8323 需要 woa-rockchip `es83-optional-irq` 或更新：旧版会创建一个这块板 `_CRS` 里没有的中断）；CN3 和 T36/T37 测试点有声音；T34/T35 上接的麦克风能录音（LIN2/RIN2 差分）；codec 的 `Device Parameters` 里 `ActiveOutputRoute` 为 3、`ActiveInputSelect` 为 4、`JackInterrupt` 为 0；打开 NPU 选项后 woa-rockchip-npu 能绑定；maliwddm
   读到 GpuRail 变量。
 - GPU 电压（风扇开着，"GPU voltage for 702 MHz (775 mV)" 默认开）。串口日志：
   `GpuRail: raised BUCK5 0x28 -> 0x2C, read back 775000 uV`（如果出现的是 `not raising BUCK5: ...`，

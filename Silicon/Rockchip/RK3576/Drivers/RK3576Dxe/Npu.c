@@ -1,7 +1,7 @@
 /** @file
  *
  *  Power up the NPU (RKNN, two cores) for an OS driver that has no clock,
- *  regulator or power-domain framework (Windows, woa-rk3576-npu).
+ *  regulator or power-domain framework (Windows, woa-rockchip-npu).
  *
  *  On by default.  Runs only when "NPU (experimental)" is enabled in setup
  *  (PcdAcpiNpu), the firmware hands the OS ACPI tables, and the board names

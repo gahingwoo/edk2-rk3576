@@ -1,7 +1,7 @@
 /** @file
  *
  *  Secondary System Description Table (SSDT): the RK3576 NPU (RKNN, two
- *  cores) for the Windows driver in woa-rk3576-npu.
+ *  cores) for the Windows driver in woa-rockchip-npu.
  *
  *  Installed only when "NPU (experimental)" is enabled in setup (PcdAcpiNpu,
  *  default off) on a board that can set the NPU rail (PcdRk806I2cBase):
