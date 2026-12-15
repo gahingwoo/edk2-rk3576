@@ -18,6 +18,7 @@
 
 [Sources]
   OnScreenKeyboard.h
+  ToggleLayout.h
   OnScreenKeyboardDxe.c
   Keyboard.c
   Overlay.c

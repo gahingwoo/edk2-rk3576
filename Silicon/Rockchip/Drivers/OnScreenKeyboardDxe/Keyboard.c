@@ -22,6 +22,7 @@
 #include <Protocol/RockchipScreenshot.h>
 
 #include "OnScreenKeyboard.h"
+#include "ToggleLayout.h"
 
 #define CH(Q, C, S)           { Q, OSK_ACT_KEY, FALSE, SCAN_NULL, C, S, NULL, NULL }
 #define CTL(Q, C, L, R)       { Q, OSK_ACT_KEY, R, SCAN_NULL, C, 0, L, NULL }
@@ -734,8 +735,6 @@ OskLayout (
   UINTN          Row;
   UINT32         Start;
   CONST OSK_KEY  *Key;
-  UINT32         ToggleH;
-  UINT32         Margin;
   UINTN          FirstIcon;
   VOID           *Screenshot;
   UINTN          Size;
@@ -837,19 +836,9 @@ OskLayout (
   *KeyboardH = mHandleH + ROWS * RowH + 2 * Pad;
 
   //
-  // The toggle: a small key in the top right corner, kept clear of the
-  // corner itself, where the touch test puts a marker to be touched.
+  // The toggle: a small key in the top right corner (ToggleLayout.h).
   //
-  // sized from the docked rows, so that it does not change with the mode
-  ToggleH   = MAX (MAX (MIN (ScreenH / 15, 4 * MAX (ScreenW / ROW_UNITS, 4)), 20) * 4 / 5, 24);
-  Margin    = MAX (ScreenW / 32, 40);
-  Toggle->W = (INT32)(ToggleH * 3 / 2);
-  Toggle->H = (INT32)ToggleH;
-  Toggle->X = (INT32)ScreenW - Toggle->W - (INT32)Margin;
-  Toggle->Y = 2;
-  if (Toggle->X < 0) {
-    Toggle->X = 0;
-  }
+  OtlToggleRect (ScreenW, ScreenH, ROW_UNITS, &Toggle->X, &Toggle->Y, &Toggle->W, &Toggle->H);
 
   *CursorScale = MAX (ScreenH / 900, 1);
 }

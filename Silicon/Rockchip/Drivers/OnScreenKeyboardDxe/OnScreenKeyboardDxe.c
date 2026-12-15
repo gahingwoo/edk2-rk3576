@@ -9,7 +9,7 @@
  *  the UEFI Shell, GRUB and the Windows boot manager all get the keys.
  *
  *  Opening and closing: while there is at least one pointer device, a small
- *  key with a keyboard drawn on it sits near the top right corner of the
+ *  key with a keyboard drawn on it sits in the top right corner of the
  *  picture.  A tap or a click on it opens the keyboard; Hide on the
  *  keyboard closes it.  With no pointer device nothing is drawn at all.
  *
