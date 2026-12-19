@@ -3,7 +3,7 @@
 [English](hardware.md) | 简体中文
 
 固件所依赖的板级事实。每块板子上什么能用：[ROCK 4D](../boards/rock4d.zh-CN.md)、[CM5-IO](../boards/cm5io.zh-CN.md)、
-[JLCLab (LCKFB) TaishanPi 3M](../boards/tspi3m.zh-CN.md)。ACPI 设备见 [ACPI](acpi.zh-CN.md)。移植笔记见[历史记录](../history/2026-11-22-hardware-before-rewrite.md)。
+[JLCLab (LCKFB) TaishanPi 3M](../boards/tspi3m.zh-CN.md)。ACPI 设备见 [ACPI](acpi.zh-CN.md)。
 
 ## 所有板子共有
 

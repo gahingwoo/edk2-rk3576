@@ -44,7 +44,6 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 - For developers: [building](dev/building.md), [architecture](dev/architecture.md),
   [image layout](dev/image-layout.md), [hardware](dev/hardware.md),
   [ACPI](dev/acpi.md), [testing](dev/testing.md), [releasing](dev/releasing.md)
-- [History](history/README.md): dated notes kept as written
 
 ## Related projects
 

@@ -47,6 +47,4 @@ More:
 - every setup option, its variable and its default per board:
   [settings reference](settings.md);
 - ACPI devices per board and what decides them: [ACPI](dev/acpi.md);
-- Windows drivers: [woa-rockchip](https://github.com/gahingwoo/woa-rockchip);
-- the hand-written inventory of 2026-11-25, with per-board ACPI and driver
-  tables and test status: [history](history/2026-11-26-board-features.md).
+- Windows drivers: [woa-rockchip](https://github.com/gahingwoo/woa-rockchip).

@@ -33,5 +33,3 @@
 - 启动时接着受电设备时打开 USB-C VBUS，接充电器时关闭；
 - GPU 供电 775 mV，Windows 驱动跑在 702 MHz；
 - Windows 下的蓝牙。
-
-2026-11-14 未经上板检查就合并的改动清单在[历史记录](../history/2026-11-22-hardware-before-rewrite.md)里。

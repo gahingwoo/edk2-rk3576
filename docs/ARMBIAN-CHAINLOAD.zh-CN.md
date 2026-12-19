@@ -25,7 +25,6 @@
 
 在这些板子上，芯片里没有任何东西能熬过一次复位：TF-A 的 PSCI SYSTEM_RESET 会让电源管理芯片给 SoC 断电重上电，
 GRF 寄存器、PMU SRAM、DRAM 和 RTC 实测都会丢失内容。一个 eMMC 扇区什么都能熬过，EDK2 本来就写 eMMC，SPL 本来就读它。
-测量记录见[历史](history/2026-11-27-armbian-once-notes.md)。
 
 ## 磁盘上的布局
 
@@ -173,7 +172,3 @@ scripts/package.sh tspi3m       # 会使用 out/TaishanPi3M/idbloader.img
 升级 U-Boot：把 `uboot/v2026.10` 复制成新版本，从 Armbian 的 `patch/u-boot/<版本>` 更新板级文件，rebase 补丁
 （它只改 `arch/arm/mach-rockchip/{Kconfig,Makefile}` 并新增一个文件），再改 `boards/tspi3m.conf` 里的
 `SPL_UBOOT_TAG`、`SPL_UBOOT_COMMIT`、`SPL_PATCH_DIR`、`SPL_BOARD_DIR`。
-
-## 板上测试
-
-这个功能在 TaishanPi 3M 上通过的板上测试（每一步应该看到的串口日志）见[历史](history/2026-11-27-armbian-once-notes.md#board-test-taishanpi-3m)（英文）。

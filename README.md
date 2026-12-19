@@ -83,8 +83,7 @@ scripts/package.sh cm5io      # -> out/CM5IO/
 [Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
 [Image layout](docs/dev/image-layout.md) · [Hardware](docs/dev/hardware.md) ·
 [ACPI](docs/dev/acpi.md) · [Testing](docs/dev/testing.md) ·
-[Releasing](docs/dev/releasing.md) · [Core patches](patches/README.md) ·
-[History](docs/history/README.md)
+[Releasing](docs/dev/releasing.md) · [Core patches](patches/README.md)
 
 ## Acknowledgements
 

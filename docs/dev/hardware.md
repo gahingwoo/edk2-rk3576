@@ -5,7 +5,6 @@ English | [简体中文](hardware.zh-CN.md)
 Board facts the firmware depends on. What works on each board:
 [ROCK 4D](../boards/rock4d.md), [CM5-IO](../boards/cm5io.md),
 [JLCLab (LCKFB) TaishanPi 3M](../boards/tspi3m.md). ACPI devices: [ACPI](acpi.md).
-Bring-up notes: [history](../history/2026-11-22-hardware-before-rewrite.md).
 
 ## Common to all boards
 

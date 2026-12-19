@@ -32,7 +32,7 @@ Nothing on the chip survives a reset on these boards: TF-A's PSCI
 SYSTEM_RESET makes the PMIC power-cycle the SoC, and GRF registers, PMU
 SRAM, DRAM and the RTC were all measured to lose their contents. One eMMC
 sector survives anything, EDK2 already writes the eMMC and the SPL already
-reads it. The measurements: [history](history/2026-11-27-armbian-once-notes.md).
+reads it.
 
 ## On-disk layout
 
@@ -231,8 +231,3 @@ files from Armbian's `patch/u-boot/<version>`, rebase the patch (it touches
 only `arch/arm/mach-rockchip/{Kconfig,Makefile}` and adds one file), and
 update `SPL_UBOOT_TAG`, `SPL_UBOOT_COMMIT`, `SPL_PATCH_DIR`, `SPL_BOARD_DIR`
 in `boards/tspi3m.conf`.
-
-## Board test
-
-The TaishanPi 3M board test the feature passed (serial log lines to expect
-at each step) is in [history](history/2026-11-27-armbian-once-notes.md#board-test-taishanpi-3m).

@@ -45,6 +45,3 @@ message names that image.
 - USB-C VBUS on for a sink attached at boot, off for a charger;
 - GPU rail at 775 mV with the Windows driver at 702 MHz;
 - Bluetooth under Windows.
-
-The 2026-11-14 list of changes merged without a board check is in
-[history](../history/2026-11-22-hardware-before-rewrite.md).
