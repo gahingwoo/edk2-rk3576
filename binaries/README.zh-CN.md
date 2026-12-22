@@ -7,7 +7,7 @@
 
 | 文件 | 是什么 |
 |---|---|
-| `bl31.elf` | TF-A BL31 v2.14.0，开源。优先使用。 |
+| `bl31.elf` | TF-A BL31，开源：上游 `de387341e`（v2.14.0 之后）加上 `tfa/`，由 `scripts/build-bl31.sh` 构建；CI 检查它和源码一致。优先使用。 |
 | `rk3576_bl31_vendor.elf` | Rockchip 的 BL31，没有 `bl31.elf` 时使用。 |
 | `rk3576_ddr.bin` | LPDDR5 初始化 blob v1.09，由 SPL 使用。它**不是** `rkdeveloptool db` 要的文件：那个命令要的是 RKLD 格式的 loader（前四个字节是 `LDR `），本仓库里没有。 |
 | `idblock_mainline.bin` | U-Boot SPL（idbloader），用 U-Boot e3405917a180 的 `rock-4d-rk3576_defconfig` 加上 `CONFIG_SPI_FLASH_XMC=y` 构建，DDR blob v1.09。如果有新构建的 `out/<BOARD>/idbloader.img`，`package.sh` 会优先用它，而不是这个文件。 |

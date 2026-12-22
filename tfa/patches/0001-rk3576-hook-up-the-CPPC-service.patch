@@ -1,0 +1,168 @@
+rk3576: hook up the CPPC service
+
+The sources are in tfa/files (rk3576_cppc.c has the description).  Nothing
+runs until the normal world calls RK_SIP_CPPC_ENABLE.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+--- a/plat/rockchip/common/include/rockchip_sip_svc.h
++++ b/plat/rockchip/common/include/rockchip_sip_svc.h
+@@ -13,6 +13,11 @@
+ #define SIP_SVC_VERSION			0x8200ff03
+ #define RK_SIP_SCMI_AGENT0		0x82000010
+ 
++/* CPU DVFS through CPPC for an ACPI OS (rk3576_cppc.h) */
++#define RK_SIP_CPPC_ENABLE		0x82000032
++#define RK_SIP_CPPC_STATUS		0x82000033
++#define RK_SIP_CPPC_POLL		0x82000034
++
+ /* rockchip SiP Service Calls version numbers */
+ #define RK_SIP_SVC_VERSION_MAJOR	0x0
+ #define RK_SIP_SVC_VERSION_MINOR	0x1
+--- a/plat/rockchip/rk3576/drivers/pmu/pmu.c
++++ b/plat/rockchip/rk3576/drivers/pmu/pmu.c
+@@ -21,6 +21,7 @@
+ #include <plat_pm_helpers.h>
+ #include <plat_private.h>
+ #include <pm_pd_regs.h>
++#include <rk3576_cppc.h>
+ #include <secure.h>
+ #include <soc.h>
+ 
+@@ -968,6 +969,9 @@
+ 
+ void __dead2 rockchip_soc_soft_reset(void)
+ {
++	/* The PMIC keeps the CPU rails over the reset: put them back. */
++	rk3576_cppc_prepare_reset();
++
+ 	rockchip_soc_soft_reset_check_rstout();
+ 
+ 	/* pll slow mode */
+--- a/plat/rockchip/rk3576/drivers/soc/soc.c
++++ b/plat/rockchip/rk3576/drivers/soc/soc.c
+@@ -25,7 +25,13 @@
+ const mmap_region_t plat_rk_mmap[] = {
+ 	MAP_REGION_FLAT(RK3576_DEV_RNG0_BASE, RK3576_DEV_RNG0_SIZE,
+ 			MT_DEVICE | MT_RW | MT_SECURE),
+-	MAP_REGION_FLAT(DDR_SHARE_MEM, DDR_SHARE_SIZE,
++	MAP_REGION_FLAT(DDR_SHARE_MEM, CPPC_PCC_PAGE_BASE - DDR_SHARE_MEM,
++			MT_DEVICE | MT_RW | MT_NS),
++	MAP_REGION_FLAT(CPPC_PCC_PAGE_BASE, CPPC_PCC_PAGE_SIZE,
++			MT_MEMORY | MT_RW | MT_NS),
++	MAP_REGION_FLAT(CPPC_PCC_PAGE_BASE + CPPC_PCC_PAGE_SIZE,
++			DDR_SHARE_MEM + DDR_SHARE_SIZE -
++			(CPPC_PCC_PAGE_BASE + CPPC_PCC_PAGE_SIZE),
+ 			MT_DEVICE | MT_RW | MT_NS),
+ 	{ 0 }
+ };
+--- a/plat/rockchip/rk3576/platform.mk
++++ b/plat/rockchip/rk3576/platform.mk
+@@ -35,7 +35,9 @@
+ 				-I${RK_PLAT_COMMON}/drivers/pmu/		\
+ 				-I${RK_PLAT_COMMON}/drivers/parameter/		\
+ 				-I${RK_PLAT_COMMON}/scmi/			\
++				-I${RK_PLAT_COMMON}/drivers/i2c/		\
+ 				-I${RK_PLAT_SOC}/				\
++				-I${RK_PLAT_SOC}/drivers/cppc/			\
+ 				-I${RK_PLAT_SOC}/drivers/dmc/			\
+ 				-I${RK_PLAT_SOC}/drivers/pmu/			\
+ 				-I${RK_PLAT_SOC}/drivers/secure/		\
+@@ -86,6 +88,8 @@
+ 				${RK_PLAT_COMMON}/scmi/scmi_rstd.c		\
+ 				${RK_PLAT_SOC}/scmi/rk3576_clk.c		\
+ 				${RK_PLAT_SOC}/plat_sip_calls.c         	\
++				${RK_PLAT_COMMON}/drivers/i2c/rk_i2c.c		\
++				${RK_PLAT_SOC}/drivers/cppc/rk3576_cppc.c	\
+ 				${RK_PLAT_SOC}/drivers/dmc/suspend.c		\
+ 				${RK_PLAT_SOC}/drivers/pmu/pmu.c		\
+ 				${RK_PLAT_SOC}/drivers/pmu/pm_pd_regs.c 	\
+--- a/plat/rockchip/rk3576/plat_sip_calls.c
++++ b/plat/rockchip/rk3576/plat_sip_calls.c
+@@ -8,6 +8,7 @@
+ #include <drivers/scmi-msg.h>
+ 
+ #include <plat_sip_calls.h>
++#include <rk3576_cppc.h>
+ #include <rockchip_sip_svc.h>
+ 
+ uintptr_t rockchip_plat_sip_handler(uint32_t smc_fid,
+@@ -19,11 +20,26 @@
+ 				    void *handle,
+ 				    u_register_t flags)
+ {
++	uint64_t r1 = 0U, r2 = 0U, r3 = 0U;
++	int ret;
++
+ 	switch (smc_fid) {
+ 	case RK_SIP_SCMI_AGENT0:
+ 		scmi_smt_fastcall_smc_entry(0);
+ 		SMC_RET1(handle, 0);
+ 
++	case RK_SIP_CPPC_ENABLE:
++		ret = rk3576_cppc_enable((uint32_t)x1, &r1, &r2, &r3);
++		SMC_RET4(handle, ret, r1, r2, r3);
++
++	case RK_SIP_CPPC_STATUS:
++		ret = rk3576_cppc_status(&r1, &r2, &r3);
++		SMC_RET4(handle, ret, r1, r2, r3);
++
++	case RK_SIP_CPPC_POLL:
++		ret = rk3576_cppc_poll((uint32_t)x1);
++		SMC_RET1(handle, ret);
++
+ 	default:
+ 		ERROR("%s: unhandled SMC (0x%x)\n", __func__, smc_fid);
+ 		SMC_RET1(handle, SMC_UNK);
+--- a/plat/rockchip/rk3576/rk3576_def.h
++++ b/plat/rockchip/rk3576/rk3576_def.h
+@@ -164,6 +164,16 @@
+ #define SMT_BUFFER_BASE		SCMI_SHARE_MEM_BASE
+ #define SMT_BUFFER0_BASE	SMT_BUFFER_BASE
+ 
++/*
++ * Page 14 of the share: the shared memory of the CPPC PCC subspace
++ * (drivers/cppc/rk3576_cppc.c).  Mapped as normal cacheable memory, not as a
++ * device like the rest: Windows' ACPI driver maps PCC shared memory cached.
++ * Page 13: its diagnostics.
++ */
++#define CPPC_DIAG_PAGE_BASE	(SHARE_MEM_BASE + SIZE_K(52))
++#define CPPC_PCC_PAGE_BASE	(SHARE_MEM_BASE + SIZE_K(56))
++#define CPPC_PCC_PAGE_SIZE	SIZE_K(4)
++
+ #define ROCKCHIP_PM_REG_REGION_MEM_SIZE		SIZE_K(8)
+ 
+ /******************************************************************************
+--- a/plat/rockchip/rk3576/scmi/rk3576_clk.c
++++ b/plat/rockchip/rk3576/scmi/rk3576_clk.c
+@@ -1182,6 +1182,11 @@
+ 	return NULL;
+ }
+ 
++bool rk3576_cpub_is_suspended(void)
++{
++	return cpub_suspended;
++}
++
+ void pvtplls_cpub_suspend(void)
+ {
+ 	clk_cpub_set_rate(408000000, PLL_SEL_NOR);
+--- a/plat/rockchip/rk3576/scmi/rk3576_clk.h
++++ b/plat/rockchip/rk3576/scmi/rk3576_clk.h
+@@ -6,6 +6,8 @@
+ #ifndef __CLOCK_H__
+ #define __CLOCK_H__
+ 
++#include <stdbool.h>
++
+ /* cru-clocks indices */
+ 
+ /* cru plls */
+@@ -1141,6 +1143,7 @@
+ #define SRST_NR_RSTS			(SRST_DB_GPIO0 + 1)
+ 
+ void pvtplls_cpub_suspend(void);
++bool rk3576_cpub_is_suspended(void);
+ void pvtplls_cpub_resume(void);
+ 
+ void pvtplls_suspend(void);
