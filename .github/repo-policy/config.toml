@@ -1,0 +1,76 @@
+# Settings of check.py for this repository.
+# In paths "*" also matches "/".
+
+# What LICENSE holds and the README has to name.
+licence = "BSD-2-Clause-Patent"
+no_dashes = true
+
+# The public author: any other address on a line with one of these names is
+# reported.
+owner_names = ["ga ?hing ?woo", "\\bwoo\\b"]
+emails = ["gahing@gahingwoo.com"]
+
+[[allow]]
+rule = "email"
+path = ".mailmap"
+reason = "maps an old address to the public one, which has to name it"
+
+[[allow]]
+rule = "address"
+path = "patches/0007-zh-Hans-strings-for-the-Device-Manager-forms.patch"
+reason = "EDK2's own examples in the network forms"
+
+[[allow]]
+rule = "binary"
+path = "binaries/bl31.elf"
+reason = "boot parts described in binaries/README.md"
+
+[[allow]]
+rule = "binary"
+path = "binaries/idblock_*.bin"
+reason = "boot parts described in binaries/README.md"
+
+[[allow]]
+rule = "binary"
+path = "binaries/rk3576_bl31_vendor.elf"
+reason = "boot parts described in binaries/README.md"
+
+[[allow]]
+rule = "binary"
+path = "binaries/rk3576_ddr.bin"
+reason = "boot parts described in binaries/README.md"
+
+[[allow]]
+rule = "binary"
+path = "binaries/rk3576_spi_nor_gpt.img"
+reason = "boot parts described in binaries/README.md"
+
+[[allow]]
+rule = "binary"
+path = "devicetree/vendor/rk3576-rock-4d.dtb"
+reason = "vendor device tree, see devicetree/vendor/README.md"
+
+[[allow]]
+rule = "binary"
+path = "scripts/lib/rk3576_spl.dtb"
+reason = "device tree of the SPL, used by scripts/package.sh"
+
+[[allow]]
+rule = "large"
+path = "docs/imgs/cm5io-desktop.png"
+reason = "photo in the gallery"
+
+[[allow]]
+rule = "large"
+path = "docs/imgs/rock4d-desktop.png"
+reason = "photo in the gallery"
+
+[[allow]]
+rule = "large"
+path = "docs/imgs/monitor-4d.png"
+reason = "photo in the gallery"
+
+[[allow]]
+rule = "email"
+path = "Silicon/Rockchip/*/drm_*"
+reason = "copied from Linux with its author lines"

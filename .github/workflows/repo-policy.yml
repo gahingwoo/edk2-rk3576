@@ -1,0 +1,42 @@
+name: repo-policy
+
+# .github/repo-policy/check.py: licence, SPDX lines, binary files, secrets,
+# personal data, links, dashes and AI trailers.  What is allowed is in
+# config.toml next to it.  Web links are looked at once a week and never block.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Repository rules
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check
+        env:
+          POLICY_BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          POLICY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REPO_POLICY_PRIVATE: ${{ secrets.REPO_POLICY_PRIVATE }}
+        run: python3 .github/repo-policy/check.py --commits ci
+
+  web-links:
+    name: Web links (never blocks)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/repo-policy/check.py --web

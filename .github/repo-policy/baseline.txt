@@ -1,0 +1,29 @@
+# Source files from before the check that have no licence line.
+# Made by check.py --write-baseline; only let it get shorter.
+Platform/ArmSoM/CM5IO/CM5IO.Modules.fdf.inc
+Silicon/Rockchip/Include/Library/errno.h
+Silicon/Rockchip/Include/Library/uboot-env.h
+Silicon/Rockchip/Library/SpiLib/RK806.c
+scripts/build-spl.sh
+scripts/build.sh
+scripts/check-emmc-fit.py
+scripts/features.py
+scripts/kd-bugcheck.py
+scripts/kd-listen.py
+scripts/kd-resilient.sh
+scripts/lib/common.sh
+scripts/lib/extractbl31.py
+scripts/lib/gen_fit_its.py
+scripts/lib/tools_def_patch.py
+scripts/package.sh
+scripts/serial-log-resilient.sh
+scripts/serial-log-stamped.sh
+scripts/serial-log.sh
+scripts/setup-host.sh
+scripts/test_emmc_fit.py
+scripts/test_features.py
+scripts/test_kd_bugcheck.py
+scripts/tests/bcd-host/Makefile
+scripts/tests/bootprogress-host/Makefile
+scripts/tests/osk-toggle-host/Makefile
+scripts/tests/usbpd-host/Makefile
