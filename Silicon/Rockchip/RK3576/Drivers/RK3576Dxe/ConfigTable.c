@@ -11,7 +11,7 @@
  *
  *  Copyright (c) 2020, Jeremy Linton
  *  Copyright (c) 2023-2025, Mario Bălănică <mariobalanica02@gmail.com>
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *

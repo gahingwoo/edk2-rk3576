@@ -14,7 +14,7 @@
  *  a configuration nobody intended. Mainline builds the value in a local and
  *  writes it once (rockchip_drm_vop2.c, vop2_crtc_atomic_enable); so does this.
  *
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *

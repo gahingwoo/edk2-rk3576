@@ -17,7 +17,7 @@
  *  Reference: linux/drivers/net/phy/motorcomm.c
  *    yt8531_config_init() -> ytphy_rgmii_clk_delay_config() + yt8531_set_ds()
  *
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *

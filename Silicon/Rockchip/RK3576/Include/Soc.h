@@ -6,7 +6,7 @@
  *    linux/arch/arm64/boot/dts/rockchip/rk3576.dtsi (mainline)
  *    u-boot/dts/upstream/src/arm64/rockchip/rk3576.dtsi
  *
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  **/
 

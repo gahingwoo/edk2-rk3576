@@ -2,7 +2,7 @@
  *
  *  RK3576 CPU cluster clock setup, over SCMI.
  *
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *

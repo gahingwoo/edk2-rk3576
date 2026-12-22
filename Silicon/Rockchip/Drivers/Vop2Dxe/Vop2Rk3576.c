@@ -7,7 +7,7 @@
  *  rockchip_vop2_reg.c. Mainline is the only reference used here; the vendor
  *  U-Boot VOP2 code disagrees with it in places and is not consulted.
  *
- *  Copyright (c) 2026, gahingwoo <huhuvmb88@outlook.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *
