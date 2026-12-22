@@ -4,7 +4,7 @@
 
 `third_party/edk2/` 是上游 [tianocore/edk2](https://github.com/tianocore/edk2)
 的 submodule，由 `scripts/setup-host.sh` 固定在 edk2-stable202602。在里面直接改的东西，
-checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 24 个：
+checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 25 个：
 几个修复（没有它们固件照样能编译，但运行不正常）；菜单依赖的简体中文字符串，以及首页、弹窗和鼠标方面的改动；
 还有两个 UART 跟踪补丁，只在需要时才打。
 
@@ -230,6 +230,13 @@ eMMC 直到断电重启前都用不了。2026-11-13 在泰山派 3M 上，一次
 CMD23 + CMD18/CMD25，重发之前先用 CMD13（必要时加 CMD12）把卡带回 transfer 状态，做法和 Linux 的
 `mmc_blk_mq_rw_recovery()` 一样。SD 卡不受影响。它不解决第一次 CRC 错误的原因（当时的原因是 148.5 MHz 的卡时钟，
 已在 `DwcSdhciPlatformLib` 里修好）。
+
+### `0025-NonDiscoverablePciDeviceDxe-order-the-bounce-buffer-copies.patch`
+
+USB 和 eMMC 控制器的 DMA 缓冲由这个驱动提供。没有按缓存行对齐、或者设备访问不到的缓冲，要经过一块
+write-combining 内存里的中转缓冲。AArch64 不保证这些访问和启动设备、读取完成状态的访问之间的顺序，
+而这个驱动访问寄存器时不像 `MmioWrite32()` 那样带屏障。补丁在拷入之后和拷出之前各加一个 `MemoryFence()`。
+这是读代码发现的，没有对应的故障记录。
 
 ## 可选的补丁（`--with-debug`）
 

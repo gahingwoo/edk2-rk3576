@@ -516,6 +516,10 @@ OhciHouseKeeper (
         if ((Ed != NULL) && (DataTd != NULL)) {
           Ed->Word2.TdHeadPointer = (UINT32)((UINTN)HeadTd>>4);
           OhciSetEDField (Ed, ED_HALTED | ED_DTTOGGLE, 0);
+          //
+          // The periodic list is running: the TDs first, then the ED.
+          //
+          MemoryFence ();
           Ed->Word0.Skip = 0;
         }
       } else {
