@@ -165,6 +165,32 @@ SetupConfigTableVariables (
   }
 
   //
+  // AcpiCpuDvfs: CPU frequency scaling, RK3576AcpiPlatformDxe Cppc.c.
+  //
+  Var8   = FixedPcdGetBool (PcdAcpiCpuDvfsSupported) ? 1 : 0;
+  Status = gRT->SetVariable (
+                  L"AcpiCpuDvfsSupported",
+                  &gRK3576DxeFormSetGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                  sizeof (Var8),
+                  &Var8
+                  );
+  ASSERT_EFI_ERROR (Status);
+
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"AcpiCpuDvfs",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status) || (Var8 > ACPI_CPU_DVFS_MAX)) {
+    Status = PcdSet8S (PcdAcpiCpuDvfs, FixedPcdGet8 (PcdAcpiCpuDvfsDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  //
   // AcpiNpu: whether the NPU is powered and its SSDT installed.  The option
   // is only shown on a board that can set the NPU rail (AcpiNpuSupported:
   // the board names its RK806's I2C bus, see Npu.c).

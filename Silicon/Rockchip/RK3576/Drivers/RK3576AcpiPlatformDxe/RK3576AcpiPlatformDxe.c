@@ -32,6 +32,7 @@
 #include <AcpiTables.h>
 #include <VarStoreData.h>
 
+#include "Cppc.h"
 #include "Watchdog.h"
 
 STATIC CONST EFI_GUID  mAcpiTableFile = {
@@ -579,6 +580,10 @@ AcpiTableCheck (
   BOOLEAN     Uart;
   UINT8       FanMode;
 
+  if (CppcHoldsBack (AcpiHeader)) {
+    return FALSE;
+  }
+
   if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
       (AcpiHeader->OemTableId == CPU_IDLE_SSDT_OEM_TABLE_ID))
   {
@@ -751,6 +756,20 @@ AcpiTableCheck (
   }
 
   return TRUE;
+}
+
+//
+// The second pass over the tables, at ReadyToBoot, for the ones that wait for
+// BL31's answer about CPU frequency scaling (Cppc.c).
+//
+STATIC
+BOOLEAN
+EFIAPI
+AcpiLateTableCheck (
+  IN EFI_ACPI_DESCRIPTION_HEADER  *AcpiHeader
+  )
+{
+  return CppcIsLateTable (AcpiHeader) && AcpiTableCheck (AcpiHeader);
 }
 
 //
@@ -1149,6 +1168,15 @@ AcpiPlatformExitBootServicesOsHandler (
   //
   if (OsType == ExitBootServicesOsWindows) {
     AcpiUpdateSdtNameInteger (mDsdtTable, "EHID", 0);
+
+    //
+    // With CPU frequency scaling on, BL31 sets the CPU voltages from here on
+    // and I2C1, the PMIC's bus, is its own: Windows must not start a driver
+    // on the controller.
+    //
+    if (CppcStart ()) {
+      AcpiUpdateSdtNameInteger (mDsdtTable, "I1ST", 0);
+    }
   }
 
   //
@@ -1286,7 +1314,16 @@ NotifyReadyToBoot (
   IN VOID       *Context
   )
 {
+  EFI_STATUS  Status;
+
   gBS->CloseEvent (Event);
+
+  if (CppcReadyToBoot ()) {
+    Status = LocateAndInstallAcpiFromFvConditional (&mAcpiTableFile, AcpiLateTableCheck);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "AcpiPlatform: Failed to install the CPU frequency scaling tables. Status=%r\n", Status));
+    }
+  }
 
   AcpiPublishEdid ();
   AcpiPublishBacklight ();

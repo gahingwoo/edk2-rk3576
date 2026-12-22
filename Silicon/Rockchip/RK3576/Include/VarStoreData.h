@@ -108,6 +108,15 @@ typedef struct {
 #define ACPI_FAN_MODE_OFF          4
 #define ACPI_FAN_MODE_MAX          ACPI_FAN_MODE_OFF
 
+//
+// "CPU Frequency Scaling" (AcpiCpuDvfs, PcdAcpiCpuDvfs, UINT8).  The last
+// adds AcpiTables/CppcDiag.asl.
+//
+#define ACPI_CPU_DVFS_OFF      0
+#define ACPI_CPU_DVFS_ON       1
+#define ACPI_CPU_DVFS_ON_DIAG  2
+#define ACPI_CPU_DVFS_MAX      ACPI_CPU_DVFS_ON_DIAG
+
 #define COOLING_FAN_STATE_DISABLED  0
 #define COOLING_FAN_STATE_ENABLED   1
 typedef struct {

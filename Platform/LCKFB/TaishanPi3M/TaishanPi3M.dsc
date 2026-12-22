@@ -215,6 +215,8 @@
   # fan (PcdPwmFanSpeedDefault 100 below) is the only cooling Windows has.
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported|TRUE
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault|0
+  # "CPU Frequency Scaling" on the same two rails, off by default.
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsSupported|TRUE
 
   # Log vdd_gpu_s0 (BUCK5 under the same pmic@23, dcdc-reg5 in
   # rk3576-lckfb-tspi-3m.dts) and the GPU OTP bytes at boot, and hand them

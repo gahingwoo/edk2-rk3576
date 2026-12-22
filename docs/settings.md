@@ -35,6 +35,7 @@ several.
 | RK3576 Platform Configuration > ACPI / Device Tree | Config Table Mode | `ConfigTableMode` | ACPI, Device Tree, Both | Both | Both | Both |
 | RK3576 Platform Configuration > ACPI / Device Tree | PCIe ECAM Compatibility Mode | `AcpiPcieEcamCompatMode` | Auto, Single Device, NXPMX6, AMAZON GRAVITON | Auto | Auto | Auto |
 | RK3576 Platform Configuration > ACPI / Device Tree | Fan Mode | `AcpiFanControl` | Always on, Performance, Balanced, Quiet, Off | Always on | Always on | Always on |
+| RK3576 Platform Configuration > ACPI / Device Tree | CPU Frequency Scaling | `AcpiCpuDvfs` | Disabled, Enabled, Enabled, with diagnostics | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | CPU Idle States | `AcpiCpuIdleStates` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | NPU (experimental) | `AcpiNpu` | Disabled, Enabled | Enabled | Enabled | Enabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Video Decoder (experimental) | `AcpiVdec` | Disabled, Enabled | Enabled | Enabled | Enabled |
@@ -94,6 +95,7 @@ several.
 | `AcpiPcieEcamCompatMode` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 4 |
 | `AcpiFanControl` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiCpuIdleStates` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `AcpiCpuDvfs` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiNpu` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiVdec` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `UsbcDp` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |

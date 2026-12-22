@@ -183,6 +183,16 @@ formset
 
     efivarstore UINT8,
       attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+      name  = AcpiCpuDvfs,
+      guid  = RK3576DXE_FORMSET_GUID;
+
+    efivarstore UINT8,
+      attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS,
+      name  = AcpiCpuDvfsSupported,
+      guid  = RK3576DXE_FORMSET_GUID;
+
+    efivarstore UINT8,
+      attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
       name  = AcpiNpu,
       guid  = RK3576DXE_FORMSET_GUID;
 
@@ -518,6 +528,18 @@ formset
               option text = STRING_TOKEN(STR_ACPI_FAN_MODE_BALANCED),    value = ACPI_FAN_MODE_BALANCED,    flags = 0;
               option text = STRING_TOKEN(STR_ACPI_FAN_MODE_QUIET),       value = ACPI_FAN_MODE_QUIET,       flags = 0;
               option text = STRING_TOKEN(STR_ACPI_FAN_MODE_OFF),         value = ACPI_FAN_MODE_OFF,         flags = 0;
+            endoneof;
+          endif;
+
+          suppressif ideqval AcpiCpuDvfsSupported == 0;
+            oneof varid = AcpiCpuDvfs,
+              prompt      = STRING_TOKEN(STR_ACPI_CPU_DVFS_PROMPT),
+              help        = STRING_TOKEN(STR_ACPI_CPU_DVFS_HELP),
+              flags       = NUMERIC_SIZE_1 | INTERACTIVE | RESET_REQUIRED,
+              default     = FixedPcdGet8 (PcdAcpiCpuDvfsDefault),
+              option text = STRING_TOKEN(STR_DISABLED),           value = ACPI_CPU_DVFS_OFF,     flags = 0;
+              option text = STRING_TOKEN(STR_ENABLED),            value = ACPI_CPU_DVFS_ON,      flags = 0;
+              option text = STRING_TOKEN(STR_ACPI_CPU_DVFS_DIAG), value = ACPI_CPU_DVFS_ON_DIAG, flags = 0;
             endoneof;
           endif;
 

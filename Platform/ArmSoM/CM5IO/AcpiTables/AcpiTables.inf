@@ -53,6 +53,12 @@
   $(RK_COMMON_ACPI_DIR)/Pptt.aslc
   $(RK_COMMON_ACPI_DIR)/CpuIdle.asl
   $(RK_COMMON_ACPI_DIR)/CpuIdleWfi.asl
+  # CPU frequency scaling, installed only when enabled in setup
+  # (PcdAcpiCpuDvfs) and BL31 answers.
+  $(RK_COMMON_ACPI_DIR)/Cppc1608.asl
+  $(RK_COMMON_ACPI_DIR)/CppcMax.asl
+  $(RK_COMMON_ACPI_DIR)/CppcDiag.asl
+  $(RK_COMMON_ACPI_DIR)/Pcct.aslc
   # NPU SSDT, installed only when enabled in setup (PcdAcpiNpu) on a board
   # that can set the NPU rail (PcdRk806I2cBase).
   $(RK_COMMON_ACPI_DIR)/Npu.asl

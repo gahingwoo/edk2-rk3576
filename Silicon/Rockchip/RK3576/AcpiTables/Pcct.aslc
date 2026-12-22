@@ -1,0 +1,67 @@
+/** @file
+ *
+ *  Platform Communications Channel Table (PCCT): the one subspace that
+ *  carries the CPPC registers of CppcBody.asl.  Served by BL31
+ *  (tfa/files, rk3576_cppc.c); installed only together with them.
+ *
+ *  Type 1 (HW-reduced), no platform interrupt: the OS polls Command
+ *  Complete.  BL31 looks for a command every 0.5 to 2 ms, and one that moves
+ *  both rails takes about 1 ms more.
+ *
+ *  Copyright (c) 2026, Ga Hing Woo <gahing@gahingwoo.com>
+ *
+ *  SPDX-License-Identifier: BSD-2-Clause-Patent
+ *
+ **/
+
+#include <IndustryStandard/Acpi65.h>
+#include <Library/AcpiLib.h>
+
+#include "AcpiTables.h"
+#include "RK3576Cppc.h"
+
+#pragma pack(push, 1)
+
+typedef struct {
+  EFI_ACPI_6_5_PLATFORM_COMMUNICATION_CHANNEL_TABLE_HEADER    Header;
+  EFI_ACPI_6_5_PCCT_SUBSPACE_1_HW_REDUCED_COMMUNICATIONS      Subspace0;
+} RK3576_PCCT;
+
+STATIC RK3576_PCCT  Pcct = {
+  {
+    ACPI_HEADER (
+      EFI_ACPI_6_5_PLATFORM_COMMUNICATIONS_CHANNEL_TABLE_SIGNATURE,
+      RK3576_PCCT,
+      EFI_ACPI_6_5_PLATFORM_COMMUNICATION_CHANNEL_TABLE_REVISION
+      ),
+    0,                                  // Flags: no SCI doorbell interrupt
+    0                                   // Reserved
+  },
+  {
+    EFI_ACPI_6_5_PCCT_SUBSPACE_TYPE_1_HW_REDUCED_COMMUNICATIONS,
+    sizeof (EFI_ACPI_6_5_PCCT_SUBSPACE_1_HW_REDUCED_COMMUNICATIONS),
+    0,                                  // Platform Interrupt: none
+    0,                                  // Platform Interrupt Flags
+    0,                                  // Reserved
+    RK3576_CPPC_PCC_BASE,               // Base Address
+    RK3576_CPPC_PCC_SIZE,               // Memory Range Length
+    {                                   // Doorbell Register
+      EFI_ACPI_6_5_SYSTEM_MEMORY,
+      32,
+      0,
+      EFI_ACPI_6_5_DWORD,
+      RK3576_CPPC_DOORBELL
+    },
+    0,                                  // Doorbell Preserve
+    1,                                  // Doorbell Write
+    1000,                               // Nominal Latency (us)
+    0,                                  // Maximum Periodic Access Rate: no limit
+    0                                   // Minimum Request Turnaround Time
+  }
+};
+
+#pragma pack(pop)
+
+// Reference the table being generated to prevent the optimizer from removing
+// the data structure from the executable
+VOID *CONST  ReferenceAcpiTable = &Pcct;

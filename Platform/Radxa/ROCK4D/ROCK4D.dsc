@@ -228,6 +228,8 @@
   # RK806 (above).  Default 1608 MHz: Max has not been run on this board.
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported|TRUE
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault|0
+  # "CPU Frequency Scaling" on the same two rails, off by default.
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsSupported|TRUE
 
   # Log vdd_gpu_s0 (BUCK5) and the GPU OTP bytes at boot, and hand them to
   # the Windows GPU driver as the GpuRail variable (RK3576Dxe GpuRail.c).

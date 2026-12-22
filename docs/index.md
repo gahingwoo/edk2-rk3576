@@ -43,7 +43,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 - [Gallery](gallery.md)
 - For developers: [building](dev/building.md), [architecture](dev/architecture.md),
   [image layout](dev/image-layout.md), [hardware](dev/hardware.md),
-  [ACPI](dev/acpi.md), [testing](dev/testing.md), [releasing](dev/releasing.md)
+  [ACPI](dev/acpi.md), [CPU frequency scaling](dev/cpu-scaling.md), [testing](dev/testing.md), [releasing](dev/releasing.md)
 
 ## Related projects
 

@@ -134,6 +134,7 @@ the next boot. Which board has which option, and the defaults:
 | Config Table Mode | ACPI + device tree, ACPI only, or device tree only |
 | CPU Maximum Frequency | 1608 MHz on both clusters, or Max (2208 / 2016 MHz). On the first boot with a screen the firmware asks once (10 s timeout, kept in variable `CpuMaxFreqAsked`) and restarts if the answer changes it |
 | GPU voltage | 775 mV (702 MHz) raises the GPU supply (RK806 BUCK5) from 750 to 775 mV before the OS starts, so the Windows GPU driver runs 702 MHz instead of 594 MHz. Only on a plain RK3576 with thermal shutdown armed. 750 mV (594 MHz) puts a raised rail back to 750 mV. Keep a fan running |
+| CPU Frequency Scaling | off: one fixed clock. On, Windows changes the clock with the load and above 85 C ([details](dev/cpu-scaling.md)). Not run on a board yet |
 | CPU Idle States | off: WFI only. On adds core power-down (PSCI CPU_SUSPEND), and Windows 11 23H2 then stops at boot with bugcheck 0x5C (HAL_INITIALIZATION_FAILED, 0x113): keep it off for Windows |
 | Fan Mode | Always on: full speed from power-on, never off. Performance / Balanced / Quiet: Windows switches the fan with the big-core temperature, on at 50 / 60 / 70 C, off 10 C lower. Off: the fan stays at 0%, only for a board with enough passive cooling (the 115 C _CRT and the 120 C TSHUT still apply) |
 | NPU (experimental) | powers the NPU and declares it in ACPI for [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) |

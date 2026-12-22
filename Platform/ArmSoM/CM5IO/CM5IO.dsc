@@ -347,6 +347,8 @@ gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault|{ 0x00, 0x00, 0x00, 0x80 }
   # RUN on this board.
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported|TRUE
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault|0
+  # "CPU Frequency Scaling" on the same two rails, off by default.
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsSupported|TRUE
 
   # Log vdd_gpu_s0 (BUCK5, dcdc-reg5 under the same pmic@23) and the GPU OTP
   # bytes at boot, and hand them to the Windows GPU driver as the GpuRail

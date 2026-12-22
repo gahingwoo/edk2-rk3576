@@ -81,7 +81,10 @@
         Package (2) { "#size-cells", 0 },
       }
     })
-    Method (_STA) { Return (0xf) }
+    // The RK806's bus.  RK3576AcpiPlatformDxe clears I1ST for Windows when
+    // BL31 owns it (CPU frequency scaling, Cppc.c).
+    Name (I1ST, 0xf)
+    Method (_STA) { Return (I1ST) }
   }
 
   Device (I2C2) {

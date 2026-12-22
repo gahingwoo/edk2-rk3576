@@ -81,6 +81,14 @@
   #
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStatesDefault|0|UINT8|0x00010900
   #
+  # "CPU Frequency Scaling" (RK3576AcpiPlatformDxe Cppc.c, AcpiTables/
+  # CppcBody.asl): Windows picks the clocks through ACPI CPPC and BL31
+  # sets clocks and voltages.  Supported makes the setup option visible; it
+  # needs the RK806 of PcdCpuMaxFreqSupported and the BL31 of tfa/.
+  #
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsSupported|FALSE|BOOLEAN|0x00010907
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsDefault|0|UINT8|0x00010908
+  #
   # "CPU Maximum Frequency" (RK3576Dxe CpuMaxFreq.c).  Supported makes the
   # setup option visible; set it only on a board whose CPU rails the firmware
   # has been shown to reach: an RK806 on I2C bus PcdRk806I2cBus at
@@ -322,6 +330,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStates|0|UINT8|0x00000900
   gRK3576TokenSpaceGuid.PcdCpuMaxFreq|0|UINT8|0x00000901
   gRK3576TokenSpaceGuid.PcdGpuRail775|0|UINT8|0x00000902
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfs|0|UINT8|0x00000903
   gRK3576TokenSpaceGuid.PcdAcpiNpu|0|UINT8|0x00000305
   gRK3576TokenSpaceGuid.PcdAcpiVdec|0|UINT8|0x00000304
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi|0|UINT8|0x00000306

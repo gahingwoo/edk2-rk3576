@@ -22,10 +22,41 @@ jobs:
         run: make -C scripts/tests/bootprogress-host run
       - name: On-screen keyboard toggle in the corner (ToggleLayout.h)
         run: make -C scripts/tests/osk-toggle-host run
+      - name: CPU operating points and the voltage/clock order (rk3576_cppc_core.h)
+        # The code BL31 runs, against mainline's operating points.
+        run: |
+          curl -sSfL -o /tmp/rk3576.dtsi https://raw.githubusercontent.com/torvalds/linux/v7.0/arch/arm64/boot/dts/rockchip/rk3576.dtsi
+          make -C scripts/tests/cppc-host run DTSI=/tmp/rk3576.dtsi
       - name: Settings read from the setup forms (features.py)
         run: python3 scripts/test_features.py
       - name: eMMC partition tables fit each board's smallest eMMC (check-emmc-fit.py)
         run: python3 scripts/test_emmc_fit.py
+
+  # BL31 from source: binaries/bl31.elf has to be what tfa/ builds.  The
+  # compiler is the one the file was built with (Ubuntu 24.04's GCC 13.3).
+  bl31:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential python3-pyelftools
+      - name: Upstream alone, against the BL31 of release 0.6.2
+        # Shows that commit, options and compiler are the ones of the BL31
+        # the images had before tfa/ existed.  Only prints.
+        run: |
+          scripts/build-bl31.sh --base
+          git fetch -q --depth 1 origin 8de93a288ec3237e03fc8ca7b0450e616fb28d41 2>/dev/null || true
+          git show FETCH_HEAD:binaries/bl31.elf > /tmp/old.elf 2>/dev/null \
+            && python3 scripts/lib/cmp_bl31.py out/bl31/bl31-base.elf /tmp/old.elf || true
+      - name: Build BL31 and compare it with binaries/bl31.elf
+        run: scripts/build-bl31.sh --check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bl31
+          path: out/bl31/
 
   firmware:
     # aarch64: scripts/build.sh uses the native toolchain there, so there is no
@@ -95,6 +126,10 @@ jobs:
 
       - name: Build ${{ matrix.board }}
         run: scripts/build.sh ${{ matrix.board }}
+
+      - name: CPU frequency scaling tables of ${{ matrix.board }} in ACPICA
+        timeout-minutes: 5
+        run: python3 scripts/check-cppc-tables.py "Build/$(. boards/${{ matrix.board }}.conf && echo "$PLATFORM_NAME")"
 
       - name: Build the SPL for ${{ matrix.board }}
         # Only boards with SPL_DEFCONFIG in boards/<board>.conf; the others

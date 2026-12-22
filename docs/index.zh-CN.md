@@ -28,7 +28,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 - [板子功能对照](BOARD-FEATURES.zh-CN.md)：每块板子的构建里有什么（根据构建生成）
 - [设置项参考](settings.zh-CN.md)：每个设置项、它的 UEFI 变量和各板子的默认值（自动生成）
 - [图片](gallery.zh-CN.md)
-- 开发文档：[编译](dev/building.zh-CN.md)、[架构](dev/architecture.zh-CN.md)、[映像布局](dev/image-layout.zh-CN.md)、[硬件](dev/hardware.zh-CN.md)、[ACPI](dev/acpi.zh-CN.md)、[测试](dev/testing.zh-CN.md)、[发布](dev/releasing.zh-CN.md)
+- 开发文档：[编译](dev/building.zh-CN.md)、[架构](dev/architecture.zh-CN.md)、[映像布局](dev/image-layout.zh-CN.md)、[硬件](dev/hardware.zh-CN.md)、[ACPI](dev/acpi.zh-CN.md)、[CPU 频率调节](dev/cpu-scaling.zh-CN.md)、[测试](dev/testing.zh-CN.md)、[发布](dev/releasing.zh-CN.md)
 
 ## 相关项目
 

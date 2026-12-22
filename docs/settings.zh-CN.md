@@ -31,6 +31,7 @@
 | RK3576 Platform Configuration > ACPI / Device Tree | 系统配置表模式 | `ConfigTableMode` | ACPI, 设备树, 两者都提供 | 两者都提供 | 两者都提供 | 两者都提供 |
 | RK3576 Platform Configuration > ACPI / Device Tree | PCIe ECAM 兼容模式 | `AcpiPcieEcamCompatMode` | 自动, 单设备, NXPMX6, AMAZON GRAVITON | 自动 | 自动 | 自动 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 风扇模式 | `AcpiFanControl` | 常开, 性能, 均衡, 静音, 关闭 | 常开 | 常开 | 常开 |
+| RK3576 Platform Configuration > ACPI / Device Tree | CPU 频率调节 | `AcpiCpuDvfs` | 禁用, 启用, 启用，带测试数据 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | CPU 空闲状态 | `AcpiCpuIdleStates` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | NPU（实验性） | `AcpiNpu` | 禁用, 启用 | 启用 | 启用 | 启用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 视频解码器（实验性） | `AcpiVdec` | 禁用, 启用 | 启用 | 启用 | 启用 |
@@ -90,6 +91,7 @@
 | `AcpiPcieEcamCompatMode` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 4 |
 | `AcpiFanControl` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiCpuIdleStates` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `AcpiCpuDvfs` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiNpu` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiVdec` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `UsbcDp` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |

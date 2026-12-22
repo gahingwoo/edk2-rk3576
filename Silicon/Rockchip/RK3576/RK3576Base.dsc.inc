@@ -479,6 +479,11 @@
   #
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStatesDefault|0
   #
+  # CPU frequency scaling (setup option, backs PcdAcpiCpuDvfs below): off
+  # until it has board time.
+  #
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsDefault|0
+  #
   # CPU maximum frequency (setup option, backs PcdCpuMaxFreq below): hidden
   # unless a board sets PcdCpuMaxFreqSupported, and the default rates when
   # shown.  Under Windows the firmware's choice is the rate for the whole
@@ -627,6 +632,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiPcieEcamCompatMode|L"AcpiPcieEcamCompatMode"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiPcieEcamCompatModeDefault
   gRK3576TokenSpaceGuid.PcdAcpiFanControl|L"AcpiFanControl"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiFanControlDefault
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStates|L"AcpiCpuIdleStates"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStatesDefault
+  gRK3576TokenSpaceGuid.PcdAcpiCpuDvfs|L"AcpiCpuDvfs"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiCpuDvfsDefault
 
   #
   # CPU
