@@ -319,6 +319,9 @@
   # next to a USB-C port, shown in the menu; empty when there is none.
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|0|UINT8|0x00010712
   gRK3576TokenSpaceGuid.PcdUsbDevicePortMarking|L""|VOID*|0x00010713
+  # The board's ID in edk2-extras docs/USB-DISK-AUTO.md, for an installer on
+  # the PC that asks for the mode.  0: it cannot.
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0|UINT32|0x00010714
 
 [PcdsFixedAtBuild, PcdsPatchableInModule, PcdsDynamic, PcdsDynamicEx]
   # Runtime dynamic PCDs (set by RK3576Dxe at DXE phase from *Default FixedAtBuild values)

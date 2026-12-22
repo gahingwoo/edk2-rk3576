@@ -305,6 +305,14 @@ else
   rkdeveloptool rd"
 fi
 
+# The card that tells an installer on a PC that this firmware can show the
+# storage as a USB disk on request (edk2-extras docs/USB-DISK-AUTO.md).
+for IMG in "$OUT_IMG" ${EMMC_IMG:+"$EMMC_IMG"}; do
+    python3 "$(extras_dir)/scripts/usb-disk-auto.py" stamp --board "$BOARD" "$IMG" >/dev/null \
+        || die "could not put the USB disk card into $IMG"
+done
+ok "USB disk card at sector 60"
+
 echo
 ok "$OUT_IMG  ($(du -h "$OUT_IMG" | cut -f1))"
 echo

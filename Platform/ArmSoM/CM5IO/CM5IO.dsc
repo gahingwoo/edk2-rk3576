@@ -139,6 +139,7 @@
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
   # USB disk mode on the USB-C port (docs/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0x35760002
 
   #
   # Everything the SoC decides (memory map, UART, GIC, CRU, SD/eMMC/FSPI

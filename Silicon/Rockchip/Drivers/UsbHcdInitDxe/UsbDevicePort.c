@@ -41,7 +41,9 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/NonDiscoverableDevice.h>
 #include <Protocol/PciIo.h>
+#include <Protocol/NorFlashProtocol.h>
 #include <Protocol/UsbDevicePort.h>
+#include <Protocol/UsbDiskAuto.h>
 
 #include <Soc.h>
 #include "UsbHcd.h"
@@ -226,11 +228,65 @@ STATIC EXTRAS_USB_DEVICE_PORT_PROTOCOL  mPort = {
   PortDisconnect
 };
 
+//
+// For an installer: edk2-extras docs/USB-DISK-AUTO.md.
+//
+STATIC CONST EXTRAS_USB_DISK_REGION  mRegions[] = {
+  { 34 * 512,     0x3FFF * 512  },       // the place, idblock; then the Armbian request
+  { 0x4000 * 512, 0x10000 * 512 }        // FIT with the variable store; then the Armbian slot
+};
+STATIC EXTRAS_USB_DISK_PLATFORM_PROTOCOL  mPlatform = {
+  EXTRAS_USB_DISK_PLATFORM_REVISION,
+  0,                                     // PcdUsbDiskBoardId
+  NULL,
+  ARRAY_SIZE (mRegions),
+  mRegions,
+  &gRockchipResetTypeMaskromGuid,
+  NULL
+};
+
+/**
+  Firmware on the SPI NOR flash (ROCK 4D): the request is there too.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+SpiPlaceAccess (
+  IN     EXTRAS_USB_DISK_PLATFORM_PROTOCOL  *This,
+  IN     BOOLEAN                            Write,
+  IN OUT VOID                               *Buffer
+  )
+{
+  EFI_STATUS              Status;
+  UNI_NOR_FLASH_PROTOCOL  *Flash;
+
+  Status = gBS->LocateProtocol (&gUniNorFlashProtocolGuid, NULL, (VOID **)&Flash);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (Flash->GetSize (Flash) == 0) {
+    return EFI_NOT_FOUND;
+  }
+
+  if (!Write) {
+    return Flash->Read (Flash, EXTRAS_USB_DISK_PLACE_OFFSET, Buffer, EXTRAS_USB_DISK_PLACE_SIZE);
+  }
+
+  Status = Flash->Erase (Flash, EXTRAS_USB_DISK_PLACE_OFFSET, EXTRAS_USB_DISK_PLACE_SIZE);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Flash->Write (Flash, EXTRAS_USB_DISK_PLACE_OFFSET, Buffer, EXTRAS_USB_DISK_PLACE_SIZE);
+}
+
 EFI_STATUS
 UsbDevicePortInstall (
   VOID
   )
 {
+  EFI_STATUS    Status;
   EFI_HANDLE    Handle;
   UINT8         Id[16];
   UINT64        Hash;
@@ -266,10 +322,40 @@ UsbDevicePortInstall (
   AsciiSPrint (mSerial, sizeof (mSerial), "%016lX", Hash);
 
   Handle = NULL;
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &Handle,
+                  &gExtrasUsbDevicePortProtocolGuid,
+                  &mPort,
+                  NULL
+                  );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  mPlatform.BoardId = FixedPcdGet32 (PcdUsbDiskBoardId);
+  switch (mPlatform.BoardId) {
+    case 0x35760001:
+      mPlatform.BoardName = "TaishanPi 3M";
+      break;
+    case 0x35760002:
+      mPlatform.BoardName = "ArmSoM CM5-IO";
+      break;
+    case 0x35760003:
+      mPlatform.BoardName = "Radxa ROCK 4D";
+      break;
+    default:
+      return EFI_SUCCESS;                // no ID, nothing for an installer
+  }
+
+  if (FixedPcdGetBool (PcdNvStoragePreferSpiFlash)) {
+    mPlatform.PlaceAccess = SpiPlaceAccess;
+    mPlatform.RegionCount = 0;           // the flash is never shown as a disk
+  }
+
   return gBS->InstallMultipleProtocolInterfaces (
                 &Handle,
-                &gExtrasUsbDevicePortProtocolGuid,
-                &mPort,
+                &gExtrasUsbDiskPlatformProtocolGuid,
+                &mPlatform,
                 NULL
                 );
 }

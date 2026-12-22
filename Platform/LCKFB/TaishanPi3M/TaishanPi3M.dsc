@@ -270,6 +270,7 @@
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
   # USB disk mode on the USB-C port (docs/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0x35760001
   gRK3576TokenSpaceGuid.PcdUsbDevicePortMarking|L"OTG+DP"
   # The 40-pin header: Tspi3mPin40.c describes it, AcpiTables has its UART
   # and RhProxy SSDTs.  Both setup options stay off by default.

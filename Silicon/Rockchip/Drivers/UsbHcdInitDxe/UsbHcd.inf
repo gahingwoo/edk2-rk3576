@@ -54,6 +54,8 @@
   gRK3576TokenSpaceGuid.PcdUsbCDeviceWaitMs
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector
   gRK3576TokenSpaceGuid.PcdUsbDevicePortMarking
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId
+  gRockchipTokenSpaceGuid.PcdNvStoragePreferSpiFlash
 
 [Pcd]
   gRK3576TokenSpaceGuid.PcdComboPhy1Mode
@@ -65,11 +67,14 @@
   gEdkiiNonDiscoverableDeviceProtocolGuid  ## CONSUMES
   gEfiPciIoProtocolGuid             ## CONSUMES
   gExtrasUsbDevicePortProtocolGuid  ## PRODUCES
+  gExtrasUsbDiskPlatformProtocolGuid  ## PRODUCES
+  gUniNorFlashProtocolGuid          ## SOMETIMES_CONSUMES
 
 [Guids]
   gEfiEndOfDxeEventGroupGuid
   gEfiEventReadyToBootGuid
   gEfiEventExitBootServicesGuid
+  gRockchipResetTypeMaskromGuid
 
 [Depex]
   TRUE

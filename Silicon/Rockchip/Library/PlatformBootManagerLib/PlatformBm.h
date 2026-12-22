@@ -239,4 +239,13 @@ PlatformHasTouchKeys (
   VOID
   );
 
+/**
+  Start the USB disk mode when an installer has left a request for it
+  (UsbDiskAuto.c).  Does not return then; otherwise nothing has changed.
+**/
+VOID
+PlatformUsbDiskAuto (
+  VOID
+  );
+
 #endif // PLATFORM_BM_H_
