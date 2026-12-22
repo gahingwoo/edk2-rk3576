@@ -14,7 +14,9 @@
  *                           descriptors, first in _CRS, so that their
  *                           indices (0, 1, ...) are fixed
  *    RHPX_BOARD_GPIOS       RHPX_GPIO (Controller, Pin) for each header
- *                           pin that is a GPIO whatever the setup says
+ *                           pin that is a GPIO whatever "40-pin UART" says
+ *    RHPX_BOARD_GPIOS_NOPWM the same list without the board's PWM pins, for
+ *                           "40-pin PWM" on
  *    RHPX_BOARD_UART_GPIOS  RHPX_GPIO for the header UARTs' pins, which
  *                           are GPIOs only while "40-pin UART" is off
  *    RHPX_BOARD_DSD         the bus-SPI-*, bus-I2C-* and per-bus
@@ -25,6 +27,10 @@
  *  cannot work here, because the header's pins sit on four GPIO
  *  controllers that each number their pins 0 to 31.  The UART pins come
  *  last, so turning the UARTs on or off does not renumber the other pins.
+ *  The PWM pins are at their old places in the list, so with "40-pin PWM"
+ *  on the pins after them move up; with it off the numbers are the same as
+ *  before that option existed.  Which list is used is PWON, patched as UAON
+ *  is.
  *
  *  Whether the UART pins are in _CRS is UAON, which RK3576AcpiPlatformDxe
  *  sets to 1 when it installs the UART SSDT as well ("40-pin UART" on).
@@ -68,6 +74,10 @@ Device (RHPX) {
     RHPX_BOARD_BUSES
     RHPX_BOARD_GPIOS
   })
+  Name (NBUF, ResourceTemplate () {
+    RHPX_BOARD_BUSES
+    RHPX_BOARD_GPIOS_NOPWM
+  })
   Name (UBUF, ResourceTemplate () {
     RHPX_BOARD_UART_GPIOS
   })
@@ -79,11 +89,19 @@ Device (RHPX) {
   //
   Name (UAON, 0)
 
+  // 1: the PWM SSDT is installed and owns its pins.  Patched the same way.
+  Name (PWON, 0)
+
   Method (_CRS, 0x0, NotSerialized) {
-    If (UAON) {
-      Return (RBUF)
+    If (PWON) {
+      Local0 = NBUF
+    } Else {
+      Local0 = RBUF
     }
-    Return (ConcatenateResTemplate (RBUF, UBUF))
+    If (UAON) {
+      Return (Local0)
+    }
+    Return (ConcatenateResTemplate (Local0, UBUF))
   }
 
   Name (_DSD, Package () {

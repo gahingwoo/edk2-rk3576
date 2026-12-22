@@ -597,10 +597,10 @@ RK3576EntryPoint (
   }
 
   /*
-   * The 40-pin header's UARTs and its GPIO/I2C/SPI for Windows
+   * The 40-pin header's UARTs, GPIO/I2C/SPI and PWM pins for Windows
    * applications: pins and clocks, only for the setup options that ask for
    * them, in ACPI mode, on a board that describes its header.  Off by
-   * default, and with both off nothing here touches a pin.  See Pin40.c.
+   * default, and with all off nothing here touches a pin.  See Pin40.c.
    */
   RK3576Pin40Init ();
 

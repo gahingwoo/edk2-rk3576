@@ -2,12 +2,13 @@
  *
  *  Pin40.c: the 40-pin header for an operating system with no pin or clock
  *  driver of its own (Windows with the woa-rk3576 rk3xuart, rk3xgpio,
- *  rk3xi2c and rk3xspi drivers).  Runs only when a setup option asks for it
- *  ("40-pin UART", PcdPin40Uart; "40-pin GPIO/I2C/SPI for apps",
- *  PcdPin40RhProxy), the OS gets ACPI, and the board describes its header
+ *  rk3xi2c, rk3xspi and rkpwm drivers).  Runs only when a setup option asks
+ *  for it ("40-pin UART", PcdPin40Uart; "40-pin GPIO/I2C/SPI for apps",
+ *  PcdPin40RhProxy; "40-pin PWM", PcdPin40Pwm), the OS gets ACPI, and the board describes its header
  *  (PcdPin40Supported, PlatformGetPin40Config).  RK3576AcpiPlatformDxe
- *  installs the matching SSDTs (OEM table IDs "RKUART40" and "RKRHPX")
- *  under the same options.  With both options off nothing here runs.
+ *  installs the matching SSDTs (OEM table IDs "RKUART40", "RKRHPX" and
+ *  "RKPWM40") under the same options.  With all options off nothing here
+ *  runs.
  *
  *  Clocks, all in CRU (0x27200000), from mainline clk-rk3576.c and
  *  rst-rk3576.c (Linux 7.3), for controller n:
@@ -25,6 +26,12 @@
  *               n-3; clk_spiN GATE_CON16 bit 2+n; mux CLKSEL_CON70 [14:13]
  *               for 0, CLKSEL_CON71 [2(n-1)+1:2(n-1)] for 1..4, 0 = gpll/6.
  *               rk3xspi assumes 200 MHz.
+ *    PWM1       pclk_pwm1 GATE_CON16 bit 10, clk_pwm1 bit 11; mux
+ *               CLKSEL_CON71 [9:8], 2 = xin24m.
+ *    PWM2       pclk_pwm2 GATE_CON20 bit 4, clk_pwm2 bit 5; mux
+ *               CLKSEL_CON74 [7:6], 2 = xin24m.  The board's fan runs from
+ *               PWM2: these are the values Rk3576PwmLib sets, and nothing
+ *               here pulses a reset.
  *
  *  Gates are written open (0), resets released (0), with the upper 16 bits
  *  of each CRU register as the write mask.  The muxes are set to the values
@@ -49,6 +56,7 @@
 #include "Pin40.h"
 
 #define CRU_UART_SCLK_XIN24M  3
+#define CRU_PWM_CLK_XIN24M    2
 
 /* {gate/reset register index, bit} pairs for UART0..UART11; UART1 is PMU. */
 typedef struct {
@@ -153,6 +161,59 @@ Pin40SpiClock (
 
 STATIC
 VOID
+Pin40PwmClock (
+  IN UINT8  Pwm
+  )
+{
+  UINT32  Sel;
+  UINT32  Shift;
+  UINT8   Con;
+  UINT8   Bit;
+
+  if (Pwm == 1) {
+    Sel   = 71;
+    Shift = 8;
+    Con   = 16;
+    Bit   = 10;
+  } else if (Pwm == 2) {
+    Sel   = 74;
+    Shift = 6;
+    Con   = 20;
+    Bit   = 4;
+  } else {
+    /* PWM0 sits in the PMU1 CRU and is not handled */
+    DEBUG ((DEBUG_ERROR, "Pin40: PWM%u not handled, skipped\n", Pwm));
+    return;
+  }
+
+  MmioWrite32 (CRU_CLKSEL_CON (Sel), (0x3U << (16 + Shift)) | (CRU_PWM_CLK_XIN24M << Shift));
+  CruBitClear (CRU_CLKGATE_CON (Con), Bit);
+  CruBitClear (CRU_CLKGATE_CON (Con), (UINT8)(Bit + 1));
+  CruBitClear (CRU_SOFTRST_CON (Con), Bit);
+  CruBitClear (CRU_SOFTRST_CON (Con), (UINT8)(Bit + 1));
+}
+
+STATIC
+BOOLEAN
+Pin40IsListed (
+  IN CONST GPIO_IOMUX_CONFIG  *Pins,
+  IN UINT32                   Count,
+  IN CONST GPIO_IOMUX_CONFIG  *Pin
+  )
+{
+  UINT32  Index;
+
+  for (Index = 0; Index < Count; Index++) {
+    if ((Pins[Index].Group == Pin->Group) && (Pins[Index].Pin == Pin->Pin)) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+STATIC
+VOID
 Pin40ApplyPins (
   IN CONST GPIO_IOMUX_CONFIG  *Pins,
   IN UINT32                   Count,
@@ -177,6 +238,7 @@ RK3576Pin40Init (
   CONST PIN40_CONFIG  *Cfg;
   BOOLEAN             Uart;
   BOOLEAN             RhProxy;
+  BOOLEAN             Pwm;
   UINT32              Index;
 
   if (!FixedPcdGetBool (PcdPin40Supported) ||
@@ -187,7 +249,8 @@ RK3576Pin40Init (
 
   Uart    = PcdGet8 (PcdPin40Uart) != 0;
   RhProxy = PcdGet8 (PcdPin40RhProxy) != 0;
-  if (!Uart && !RhProxy) {
+  Pwm     = PcdGet8 (PcdPin40Pwm) != 0;
+  if (!Uart && !RhProxy && !Pwm) {
     return;
   }
 
@@ -206,6 +269,14 @@ RK3576Pin40Init (
             Cfg->UartCount, Cfg->UartPinCount));
   }
 
+  if (Pwm) {
+    for (Index = 0; Index < Cfg->PwmCount; Index++) {
+      Pin40PwmClock (Cfg->Pwm[Index]);
+    }
+    Pin40ApplyPins (Cfg->PwmPins, Cfg->PwmPinCount, FALSE);
+    DEBUG ((DEBUG_ERROR, "Pin40: %u PWM pin(s) on the header, clock 24 MHz\n", Cfg->PwmPinCount));
+  }
+
   if (RhProxy) {
     for (Index = 0; Index < Cfg->I2cCount; Index++) {
       Pin40I2cClock (Cfg->I2c[Index]);
@@ -218,24 +289,18 @@ RK3576Pin40Init (
      * The GPIO pins get their GPIO function only.  Direction, level and pull
      * stay as they are: only the user knows what is wired to a pin
      * (Microsoft's RhProxy rules ask firmware not to change a pin's state).
-     * With the UART option on, the UART pins are not GPIOs, and the RhProxy
-     * SSDT leaves them out as well.
+     * With the UART or PWM option on, those pins are not GPIOs, and the
+     * RhProxy SSDT leaves them out as well.
      */
     for (Index = 0; Index < Cfg->GpioPinCount; Index++) {
       CONST GPIO_IOMUX_CONFIG  *P = &Cfg->GpioPins[Index];
-      UINT32                   U;
-      BOOLEAN                  IsUartPin = FALSE;
 
-      if (Uart) {
-        for (U = 0; U < Cfg->UartPinCount; U++) {
-          if ((Cfg->UartPins[U].Group == P->Group) && (Cfg->UartPins[U].Pin == P->Pin)) {
-            IsUartPin = TRUE;
-          }
-        }
+      if ((Uart && Pin40IsListed (Cfg->UartPins, Cfg->UartPinCount, P)) ||
+          (Pwm && Pin40IsListed (Cfg->PwmPins, Cfg->PwmPinCount, P)))
+      {
+        continue;
       }
-      if (!IsUartPin) {
-        GpioPinSetFunction (P->Group, P->Pin, 0);
-      }
+      GpioPinSetFunction (P->Group, P->Pin, 0);
     }
     DEBUG ((DEBUG_ERROR, "Pin40: RhProxy on: %u I2C, %u SPI, %u bus pins, %u GPIO pins\n",
             Cfg->I2cCount, Cfg->SpiCount, Cfg->BusPinCount, Cfg->GpioPinCount));

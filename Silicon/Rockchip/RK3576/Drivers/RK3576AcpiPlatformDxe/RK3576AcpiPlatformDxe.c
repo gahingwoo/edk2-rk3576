@@ -498,12 +498,14 @@ FanModeOnPoint (
 // The board's 40-pin header SSDTs: the UARTs (OEM table ID "RKUART40",
 // RKCP3006 devices for woa-rk3576 rk3xuart) and the RhProxy device (OEM
 // table ID "RKRHPX", \_SB.RHPX) that hands its GPIO, I2C and SPI to
-// Windows applications.  Each is installed only with its setup option on,
+// Windows applications, and the PWM pins (OEM table ID "RKPWM40", RKCP3007
+// devices for woa-rockchip rkpwm).  Each is installed only with its setup option on,
 // on a board that describes its header (PcdPin40Supported); RK3576Dxe sets
 // the pins and clocks under the same conditions (Pin40.c).
 //
 #define PIN40_UART_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'U', 'A', 'R', 'T', '4', '0')
 #define PIN40_RHPX_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'R', 'H', 'P', 'X', ' ', ' ')
+#define PIN40_PWM_SSDT_OEM_TABLE_ID   SIGNATURE_64 ('R', 'K', 'P', 'W', 'M', '4', '0', ' ')
 
 //
 // The RK806 power key SSDT (AcpiTables/PwrKey.asl, OEM table ID "RKPWRKEY",
@@ -674,6 +676,17 @@ AcpiTableCheck (
   }
 
   if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == PIN40_PWM_SSDT_OEM_TABLE_ID))
+  {
+    if (!FixedPcdGetBool (PcdPin40Supported) || (PcdGet8 (PcdPin40Pwm) == 0)) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: 40-pin PWM off in setup, its SSDT not installed\n"));
+      return FALSE;
+    }
+
+    DEBUG ((DEBUG_ERROR, "AcpiPlatform: 40-pin PWM on, installing its SSDT (RKCP3007)\n"));
+  }
+
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
       (AcpiHeader->OemTableId == PIN40_RHPX_SSDT_OEM_TABLE_ID))
   {
     if (!FixedPcdGetBool (PcdPin40Supported) || (PcdGet8 (PcdPin40RhProxy) == 0)) {
@@ -690,6 +703,15 @@ AcpiTableCheck (
     Status = AcpiUpdateSdtNameInteger (AcpiHeader, "UAON", Uart ? 1 : 0);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "AcpiPlatform: RhProxy SSDT has no UAON to patch (%r), not installed\n", Status));
+      return FALSE;
+    }
+
+    //
+    // PWON: the same for the PWM pins.
+    //
+    Status = AcpiUpdateSdtNameInteger (AcpiHeader, "PWON", (PcdGet8 (PcdPin40Pwm) != 0) ? 1 : 0);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "AcpiPlatform: RhProxy SSDT has no PWON to patch (%r), not installed\n", Status));
       return FALSE;
     }
 

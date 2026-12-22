@@ -55,6 +55,7 @@ unless noted.
 | NPU (`Npu.asl`) | `RKCP3576` | R T | option "NPU (experimental)"; needs `PcdRk806I2cBase` |
 | 40-pin UARTs (SSDT `RKUART40`) | `RKCP3006`, `_CID` `PRP0001` | R T | option "40-pin UART (experimental)" with `PcdPin40Supported`; `SerCx-FriendlyName` gives COM ports for rk3xuart |
 | RhProxy (SSDT `RKRHPX`, `\_SB.RHPX`) | `MSFT8000` | R T | option "40-pin GPIO/I2C/SPI for apps", same boards |
+| 40-pin PWM (SSDT `RKPWM40`) | `RKCP3007` | C R T | option "40-pin PWM (experimental)", same boards; one device per channel, for rkpwm. PWM2 channels of the fan and backlight are never declared |
 | Hardware watchdog (WDAT) | | C R T | option "Hardware watchdog (experimental)", see below |
 | Power button (SSDT `RKPWRKEY`, `\_SB.I2C1.PWRK`) | `RKCP806B` | R | option "Power button (experimental)"; needs `PcdAcpiPwrKeySupported` (ROCK 4D SW1, CM5-IO SW4) and `PcdRk806I2cBase`; only the ROCK 4D sets both on `main`. For rk806pwrkey |
 | LEDs (SSDT `RKLED`, `\_SB.LEDS`) | `RKCP1ED0` | R T | option "Board LEDs (experimental)" with `PcdAcpiLedsSupported`; for rkled |

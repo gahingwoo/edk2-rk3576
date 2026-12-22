@@ -139,4 +139,5 @@ the next boot. Which board has which option, and the defaults:
 | NPU (experimental) | powers the NPU and declares it in ACPI for [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) |
 | 40-pin UART (experimental) | header UART pins as COM ports for the woa-rockchip rk3xuart driver (never the debug UART) |
 | 40-pin GPIO/I2C/SPI for apps | header GPIO, I2C and SPI for Windows.Devices.Gpio, .I2c, .Spi (ACPI RhProxy) |
+| 40-pin PWM (experimental) | header PWM pins for Windows.Devices.Pwm and the woa-rockchip rkpwm driver. Pins: [pin40.md](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/pin40.md) |
 | Save OS Variable Changes to eMMC | see [above](#boot-entries-written-by-an-os) |

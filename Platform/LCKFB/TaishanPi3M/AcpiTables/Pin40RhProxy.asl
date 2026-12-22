@@ -85,6 +85,21 @@ DefinitionBlock ("Pin40RhProxy.aml", "SSDT", 2, "RKCP  ", "RKRHPX  ", 1)
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD7) \
     RHPX_GPIO ("\\_SB.GPI3", GPIO_PIN_PA2)
 
+/* The same without header pins 12, 29, 35, for "40-pin PWM" on */
+#define RHPX_BOARD_GPIOS_NOPWM \
+    RHPX_GPIO ("\\_SB.GPI4", GPIO_PIN_PA6) \
+    RHPX_GPIO ("\\_SB.GPI4", GPIO_PIN_PA4) \
+    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PC6) \
+    RHPX_GPIO ("\\_SB.GPI0", GPIO_PIN_PC7) \
+    RHPX_GPIO ("\\_SB.GPI0", GPIO_PIN_PC6) \
+    RHPX_GPIO ("\\_SB.GPI3", GPIO_PIN_PA3) \
+    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD6) \
+    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PB0) \
+    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PC7) \
+    RHPX_GPIO ("\\_SB.GPI4", GPIO_PIN_PA7) \
+    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD7) \
+    RHPX_GPIO ("\\_SB.GPI3", GPIO_PIN_PA2)
+
 #define RHPX_BOARD_UART_GPIOS \
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD0) \
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD1) \

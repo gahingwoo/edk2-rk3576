@@ -34,6 +34,7 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | SDIO Wi-Fi (experimental) (`PcdAcpiSdioWifiSupported`) | Disabled | hidden | Disabled |
 | 40-pin UART (experimental) (`PcdPin40Supported`) | Disabled | Disabled | Disabled |
 | 40-pin GPIO/I2C/SPI for apps (`PcdPin40Supported`) | Disabled | Disabled | Disabled |
+| 40-pin PWM (experimental) (`PcdPin40Supported`) | Disabled | Disabled | Disabled |
 | Power button (experimental) (`PcdAcpiPwrKeySupported`) | Disabled | Disabled | hidden |
 | Board LEDs (experimental) (`PcdAcpiLedsSupported`) | Disabled | Disabled | Disabled |
 | ADC keys (experimental) (`PcdAcpiSaradcSupported`) | hidden | hidden | Enabled |

@@ -50,6 +50,7 @@ C = CM5-IO，R = ROCK 4D，T = TaishanPi 3M。"设置项"指固件设置里的�
 | NPU（`Npu.asl`） | `RKCP3576` | R T | 设置项 "NPU (experimental)"；需要 `PcdRk806I2cBase` |
 | 40-pin UART（SSDT `RKUART40`） | `RKCP3006`，`_CID` `PRP0001` | R T | 设置项 "40-pin UART (experimental)"，需要 `PcdPin40Supported`；`SerCx-FriendlyName` 让 rk3xuart 生成 COM 口 |
 | RhProxy（SSDT `RKRHPX`，`\_SB.RHPX`） | `MSFT8000` | R T | 设置项 "40-pin GPIO/I2C/SPI for apps"，板子同上 |
+| 40-pin PWM（SSDT `RKPWM40`） | `RKCP3007` | C R T | 设置项 "40-pin PWM (experimental)"，板子同上；每个通道一个设备，供 rkpwm 使用。风扇和背光用的 PWM2 通道不会声明 |
 | 硬件看门狗（WDAT） | | C R T | 设置项 "Hardware watchdog (experimental)"，见下文 |
 | 电源键（SSDT `RKPWRKEY`，`\_SB.I2C1.PWRK`） | `RKCP806B` | R | 设置项 "Power button (experimental)"；需要 `PcdAcpiPwrKeySupported`（ROCK 4D SW1、CM5-IO SW4）和 `PcdRk806I2cBase`；`main` 上只有 ROCK 4D 两者都设。供 rk806pwrkey 使用 |
 | LED（SSDT `RKLED`，`\_SB.LEDS`） | `RKCP1ED0` | R T | 设置项 "Board LEDs (experimental)"，需要 `PcdAcpiLedsSupported`；供 rkled 使用 |

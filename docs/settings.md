@@ -42,6 +42,7 @@ several.
 | RK3576 Platform Configuration > ACPI / Device Tree | SDIO Wi-Fi (experimental) | `AcpiSdioWifi` | Disabled, Enabled | Disabled | hidden | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40-pin UART (experimental) | `Pin40Uart` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40-pin GPIO/I2C/SPI for apps | `Pin40RhProxy` | Disabled, Enabled | Disabled | Disabled | Disabled |
+| RK3576 Platform Configuration > ACPI / Device Tree | 40-pin PWM (experimental) | `Pin40Pwm` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Hardware watchdog (experimental) | `HwWatchdog` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Power button (experimental) | `AcpiPwrKey` | Disabled, Enabled | Disabled | Disabled | hidden |
 | RK3576 Platform Configuration > ACPI / Device Tree | Board LEDs (experimental) | `AcpiLeds` | Disabled, Enabled | Disabled | Disabled | Disabled |
@@ -100,6 +101,7 @@ several.
 | `AcpiSdioWifi` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `Pin40Uart` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `Pin40RhProxy` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `Pin40Pwm` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `HwWatchdog` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiPwrKey` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiLeds` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |

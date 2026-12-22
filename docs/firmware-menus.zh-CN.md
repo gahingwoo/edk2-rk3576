@@ -103,4 +103,5 @@ Armbian (U-Boot) 作为默认系统时，只在列出这个启动项时有效。
 | NPU (experimental) | 给 NPU 上电并在 ACPI 里声明，供 [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) 使用 |
 | 40-pin UART (experimental) | 把排针上的 UART 作为 COM 口，给 woa-rockchip 的 rk3xuart 驱动用（不包括调试串口） |
 | 40-pin GPIO/I2C/SPI for apps | 排针上的 GPIO、I2C、SPI 给 Windows.Devices.Gpio、.I2c、.Spi 用（ACPI RhProxy） |
+| 40-pin PWM (experimental) | 排针上的 PWM 引脚给 Windows.Devices.Pwm 用，需要 woa-rockchip 的 rkpwm 驱动。引脚见 [pin40.zh-CN.md](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/pin40.zh-CN.md) |
 | Save OS Variable Changes to eMMC | 见[上文](#操作系统写入的启动项) |

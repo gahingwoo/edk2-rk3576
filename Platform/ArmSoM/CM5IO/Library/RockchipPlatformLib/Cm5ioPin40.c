@@ -71,6 +71,15 @@ STATIC CONST GPIO_IOMUX_CONFIG  mCm5ioPin40GpioPins[] = {
   { "pin 5",  4, GPIO_PIN_PB5, 0, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
 };
 
+/*
+ * "40-pin PWM": rk3576-pinctrl.dtsi pin groups, no pull.  With that option
+ * off they are the GPIOs of the list above.
+ */
+STATIC CONST GPIO_IOMUX_CONFIG  mCm5ioPin40PwmPins[] = {
+  { "pwm2_ch1_m2 (pin 16)", 2, GPIO_PIN_PD1, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+  { "pwm2_ch0_m2 (pin 18)", 2, GPIO_PIN_PD0, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+};
+
 STATIC CONST PIN40_CONFIG  mCm5ioPin40 = {
   1, { 2 },
   1, { 4 },
@@ -78,6 +87,8 @@ STATIC CONST PIN40_CONFIG  mCm5ioPin40 = {
   mCm5ioPin40UartPins, ARRAY_SIZE (mCm5ioPin40UartPins),
   mCm5ioPin40BusPins,  ARRAY_SIZE (mCm5ioPin40BusPins),
   mCm5ioPin40GpioPins, ARRAY_SIZE (mCm5ioPin40GpioPins),
+  1, { 2 },
+  mCm5ioPin40PwmPins,  ARRAY_SIZE (mCm5ioPin40PwmPins),
 };
 
 CONST PIN40_CONFIG *

@@ -92,6 +92,17 @@ STATIC CONST GPIO_IOMUX_CONFIG  mRock4dPin40GpioPins[] = {
   { "pin 18", 2, GPIO_PIN_PB7, 0, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
 };
 
+/*
+ * "40-pin PWM": rk3576-pinctrl.dtsi pin groups, no pull.  With that option
+ * off they are the GPIOs of the list above.
+ */
+STATIC CONST GPIO_IOMUX_CONFIG  mRock4dPin40PwmPins[] = {
+  { "pwm1_ch0_m2 (pin 13)", 2, GPIO_PIN_PC0, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+  { "pwm1_ch2_m1 (pin 33)", 1, GPIO_PIN_PC2, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+  { "pwm1_ch3_m1 (pin 35)", 1, GPIO_PIN_PD2, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+  { "pwm1_ch4_m1 (pin 38)", 1, GPIO_PIN_PD3, 13, GPIO_PIN_PULL_NONE, GPIO_PIN_DRIVE_DEFAULT },
+};
+
 STATIC CONST PIN40_CONFIG  mRock4dPin40 = {
   2, { 4, 7 },
   2, { 8, 6 },
@@ -99,6 +110,8 @@ STATIC CONST PIN40_CONFIG  mRock4dPin40 = {
   mRock4dPin40UartPins, ARRAY_SIZE (mRock4dPin40UartPins),
   mRock4dPin40BusPins,  ARRAY_SIZE (mRock4dPin40BusPins),
   mRock4dPin40GpioPins, ARRAY_SIZE (mRock4dPin40GpioPins),
+  1, { 1 },
+  mRock4dPin40PwmPins,  ARRAY_SIZE (mRock4dPin40PwmPins),
 };
 
 CONST PIN40_CONFIG *

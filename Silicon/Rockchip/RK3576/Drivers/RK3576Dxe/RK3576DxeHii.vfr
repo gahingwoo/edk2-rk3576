@@ -227,6 +227,11 @@ formset
       guid  = RK3576DXE_FORMSET_GUID;
 
     efivarstore UINT8,
+      attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+      name  = Pin40Pwm,
+      guid  = RK3576DXE_FORMSET_GUID;
+
+    efivarstore UINT8,
       attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS,
       name  = Pin40Supported,
       guid  = RK3576DXE_FORMSET_GUID;
@@ -583,6 +588,14 @@ formset
               help        = STRING_TOKEN(STR_PIN40_RHPROXY_HELP),
               flags       = NUMERIC_SIZE_1 | INTERACTIVE | RESET_REQUIRED,
               default     = FixedPcdGet8 (PcdPin40RhProxyDefault),
+              option text = STRING_TOKEN(STR_DISABLED), value = 0, flags = 0;
+              option text = STRING_TOKEN(STR_ENABLED),  value = 1, flags = 0;
+            endoneof;
+            oneof varid = Pin40Pwm,
+              prompt      = STRING_TOKEN(STR_PIN40_PWM_PROMPT),
+              help        = STRING_TOKEN(STR_PIN40_PWM_HELP),
+              flags       = NUMERIC_SIZE_1 | INTERACTIVE | RESET_REQUIRED,
+              default     = FixedPcdGet8 (PcdPin40PwmDefault),
               option text = STRING_TOKEN(STR_DISABLED), value = 0, flags = 0;
               option text = STRING_TOKEN(STR_ENABLED),  value = 1, flags = 0;
             endoneof;
