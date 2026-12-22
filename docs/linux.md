@@ -15,6 +15,24 @@ USB stick to NVMe. On the CM5-IO GNOME runs on the Mali-G52 through Panfrost.
 2. Boot the Fedora installer stick from the boot manager.
 3. Install to the NVMe disk.
 
+## Ubuntu
+
+Ubuntu needs a kernel with RK3576 support: mainline 6.13 for the SoC, 6.15
+for the ROCK 4D. Use Ubuntu 25.10 or later (26.04 LTS). The 24.04 GA kernel
+(6.8) has no RK3576 support; a 24.04 HWE kernel must be 6.15 or newer.
+
+Since 25.10 Ubuntu starts the kernel through stubble, which replaces the
+firmware's device tree with Ubuntu's DTB for the board. Firmware up to 0.6.2
+does not fix that tree up, and Ubuntu stops at the splash screen. Until your
+board runs a firmware with the fix, keep the firmware's tree:
+
+1. In GRUB, press `e` on the entry.
+2. On the `linux` line, add `stubble.dtb_override=false` before `---`.
+3. Press Ctrl-X.
+
+After installing, add the same option to `GRUB_CMDLINE_LINUX_DEFAULT` in
+`/etc/default/grub` and run `sudo update-grub`.
+
 ## JLCLab (LCKFB) TaishanPi 3M
 
 Run with Armbian edge (Linux 7.3.4, GNOME) in a 6 GB eMMC partition next to

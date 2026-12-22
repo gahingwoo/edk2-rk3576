@@ -19,6 +19,7 @@
 
 [Sources]
   FdtPlatformDxe.c
+  FdtPlatformFixups.h
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
