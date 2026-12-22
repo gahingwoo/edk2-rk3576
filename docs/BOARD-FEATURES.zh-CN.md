@@ -31,6 +31,7 @@
 | SDIO Wi-Fi（实验性） (`PcdAcpiSdioWifiSupported`) | 禁用 | 隐藏 | 禁用 |
 | 40针 UART（实验性） (`PcdPin40Supported`) | 禁用 | 禁用 | 禁用 |
 | 40针 GPIO/I2C/SPI 供应用使用 (`PcdPin40Supported`) | 禁用 | 禁用 | 禁用 |
+| 40针 PWM（实验性） (`PcdPin40Supported`) | 禁用 | 禁用 | 禁用 |
 | 电源键（实验性） (`PcdAcpiPwrKeySupported`) | 禁用 | 禁用 | 隐藏 |
 | 板载指示灯（实验性） (`PcdAcpiLedsSupported`) | 禁用 | 禁用 | 禁用 |
 | ADC 按键（实验性） (`PcdAcpiSaradcSupported`) | 隐藏 | 隐藏 | 启用 |
