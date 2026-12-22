@@ -43,8 +43,8 @@ LTO_CC_RE = re.compile(r'\s+-flto\b')
 STACK_PROTECTOR_RE = re.compile(r'-fstack-protector(?!-off|-ra)')
 STACK_GUARD_RE = re.compile(r'-mstack-protector-guard=\S+')
 
-RELEASE_CC_FLAGS_RE = re.compile(r'^RELEASE_GCC[0-9A-Z]*_AARCH64_CC_FLAGS\s*=')
-DLINK_FLAGS_RE = re.compile(r'^(RELEASE|DEBUG)_GCC[0-9A-Z]*_AARCH64_DLINK_FLAGS\s*=')
+CC_FLAGS_RE = re.compile(r'^\s*(RELEASE|DEBUG)_GCC[0-9A-Z]*_AARCH64_CC_FLAGS\s*=')
+DLINK_FLAGS_RE = re.compile(r'^\s*(RELEASE|DEBUG)_GCC[0-9A-Z]*_AARCH64_DLINK_FLAGS\s*=')
 
 
 def is_aarch64_cc_flags(line):
@@ -58,7 +58,7 @@ def patch(lines):
     for line in lines:
         s = line.rstrip('\r\n')
 
-        if RELEASE_CC_FLAGS_RE.match(s):
+        if CC_FLAGS_RE.match(s):
             if GCC_WARNING_SUPPRESSIONS.split()[0] not in s:
                 s += GCC_WARNING_SUPPRESSIONS
                 warnings += 1
