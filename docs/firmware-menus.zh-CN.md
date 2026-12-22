@@ -31,6 +31,10 @@ Device Manager > Debug Report，或按 Ctrl+Alt+F11。它把 `\uefi-debug\YYYYMM
 ACPI 表、设备树，从 Device Manager 进入时还有每个设置页的截图（运行期间不要碰任何东西）。
 把这个文件夹附到 [issue](https://github.com/gahingwoo/edk2-rk3576/issues) 里。
 
+## USB 磁盘模式
+
+Device Manager > USB 磁盘模式：把 eMMC、NVMe 硬盘或 SD 卡当作 USB 磁盘显示给电脑，用来写入或备份系统镜像，见 [usb-disk-mode.zh-CN.md](usb-disk-mode.zh-CN.md)。
+
 ## 恢复全部设置
 
 在首页选 "Reset All Settings"，或在启动倒计时按 F9。它清空整个 UEFI 变量存储（设置项、语言、启动项和顺序、

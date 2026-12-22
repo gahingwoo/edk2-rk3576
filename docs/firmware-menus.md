@@ -38,6 +38,12 @@ Manager, a screenshot of every setup page (do not touch anything while it
 runs). Attach the folder to an
 [issue](https://github.com/gahingwoo/edk2-rk3576/issues).
 
+## USB disk mode
+
+Device Manager > USB Disk Mode shows the eMMC, an NVMe drive or an SD card to
+a PC as a USB disk, for writing or copying an OS image:
+[usb-disk-mode.md](usb-disk-mode.md).
+
 ## Reset All Settings
 
 On the front page, or F9 during the boot countdown. It erases the whole UEFI
