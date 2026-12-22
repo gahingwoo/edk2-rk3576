@@ -226,6 +226,12 @@
   INF MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
   INF FatPkg/EnhancedFatDxe/Fat.inf
 !include Features/Ext4Pkg/Ext4.fdf.inc
+  #
+  # UDF: the file system of Windows install ISOs and of UDF DVDs.  PartitionDxe
+  # already finds UDF volumes (next to El Torito); without this driver nothing
+  # mounts them, so on a Ventoy disk only Ventoy's own udf_aa64.efi could.
+  #
+  INF MdeModulePkg/Universal/Disk/UdfDxe/UdfDxe.inf
   INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
 
   #

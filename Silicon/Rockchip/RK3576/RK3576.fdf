@@ -146,6 +146,13 @@ READ_LOCK_STATUS   = TRUE
   INF Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/RK3576Dxe.inf
 
   #
+  # Address 0 reads as zeros at boot time.  Nothing answers at physical
+  # address 0 on RK3576, and Ventoy's ISO file system drivers read through
+  # a NULL pointer when they mount a volume; see NullPageDxe.c.
+  #
+  INF Silicon/Rockchip/RK3576/Drivers/NullPageDxe/NullPageDxe.inf
+
+  #
   # Simple Framebuffer GOP: NOT BUILT.
   #
   # RK3576SimpleFbDxe adopts whatever framebuffer the SPL left configured and
