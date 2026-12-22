@@ -2,7 +2,7 @@
 
 English | [简体中文](known-issues.zh-CN.md)
 
-As of release 0.5.0 (2026-11-27).
+As of release 0.6.2 (2026-12-02).
 
 | Area | Issue |
 |---|---|
@@ -14,4 +14,3 @@ As of release 0.5.0 (2026-11-27).
 | Boot entries | On eMMC, entries written by an OS survive a reset only with "Save OS Variable Changes to eMMC" on. |
 | Clock, TaishanPi 3M | The HYM8563 RTC loses its time at every power-off and reset; the clock and screenshot names are wrong until NTP or the OS sets it. |
 | Linux, TaishanPi 3M | GPU disabled in the device tree (panfrost SError on a job timeout); desktop sound silent ([Linux](linux.md#limits)). |
-| Device tree | The ComboPHY and PCIe fix-ups look for `/pcie@...` at the root instead of under `/soc/`, so they do nothing. NVMe works without them. |

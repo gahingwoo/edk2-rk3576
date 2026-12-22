@@ -21,7 +21,7 @@ column was seen with firmware 0.2.0 and woa-rockchip 0.1.0.
 | USB-C | USB 2.0 | USB 2.0 | works |
 | Ethernet | works | works | works |
 | GPU | powered for the OS | works (wddm-mali) | works (Panfrost) |
-| HDMI audio | declared in ACPI | not tried | not recorded |
+| HDMI audio | declared in ACPI | works, with wddm-mali | not recorded |
 | WiFi, Bluetooth | not used | Wi-Fi works on 2.4 GHz; Bluetooth radio starts, pairing not tried (woa-rockchip 0.6.1 and later) | not recorded |
 
 ## Before you start
@@ -49,8 +49,9 @@ Then [Windows](../windows.md) or [Linux](../linux.md).
 
 Everything the TaishanPi 3M firmware has, checked against this board's
 hardware (mainline device tree, ArmSoM's vendor tree, the CM5 and CM5-IO
-V1.1 schematics). In release 0.5.0. Only "Armbian (U-Boot)" has run on the
-board so far (2026-11-27).
+V1.1 schematics). In release 0.5.0. Run on the board
+since: "Armbian (U-Boot)", and under Windows Wi-Fi, the Bluetooth radio, the
+NPU, HDMI audio and the video decoder.
 
 | Feature | On this board | Notes |
 |---|---|---|

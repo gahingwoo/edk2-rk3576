@@ -4,8 +4,8 @@ English | [简体中文](windows.zh-CN.md)
 
 Windows 11 23H2 (build 22631) runs from the eMMC of the ArmSoM CM5-IO and the
 JLCLab (LCKFB) TaishanPi 3M, and from NVMe on the Radxa ROCK 4D. Windows 11 24H2 and
-later need ARMv8.1 and cannot run on RK3576 (ARMv8.0). Windows 10 22H2 should
-run and has not been tried.
+later need ARMv8.1 and cannot run on RK3576 (ARMv8.0). Windows 10 22H2 also
+runs (CM5-IO, TaishanPi 3M).
 
 ## How to install
 
@@ -40,7 +40,7 @@ boot with bugcheck 0x5C ([firmware menus](firmware-menus.md#options-for-operatin
 ## More drivers
 
 - GPU and display: [wddm-mali](https://github.com/gahingwoo/wddm-mali)
-  (rotation, brightness, HDMI hot-plug and audio), in the [woa-rockchip 0.6.3](https://github.com/gahingwoo/woa-rockchip/releases/tag/0.6.3)
+  (rotation, brightness, HDMI hot-plug and audio), in the [latest woa-rockchip](https://github.com/gahingwoo/woa-rockchip/releases/latest)
   driver package. Without it the CPU draws the desktop into the firmware's
   framebuffer at one fixed mode.
 - NPU: [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu), with

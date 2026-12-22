@@ -33,7 +33,7 @@ message names that image.
 | Board | Last run | Notes |
 |---|---|---|
 | TaishanPi 3M | `main` through 2026-11-24 | Windows 11 23H2 and Armbian from the eMMC |
-| CM5-IO | firmware 0.4.x | has booted an OS with 0.4.x |
+| CM5-IO | firmware 0.5.0 or later | Windows 10 and 11, feature by feature in [woa-rockchip](https://github.com/gahingwoo/woa-rockchip#rk3576-boards)'s table |
 | ROCK 4D | `main` on 2026-11-26 | Windows 11 23H2 from NVMe (installed by Maskrom Studio), 12 GB board. Fedora last run after 0.2.1; 0.2.1's SPL run by a user on a v1.12 board (XMC flash) |
 
 ## Run on the TaishanPi 3M only
@@ -43,5 +43,4 @@ message names that image.
 - saving OS variable changes to the eMMC at ResetSystem (`efibootmgr -n`
   and `-o`);
 - USB-C VBUS on for a sink attached at boot, off for a charger;
-- GPU rail at 775 mV with the Windows driver at 702 MHz;
-- Bluetooth under Windows.
+- GPU rail at 775 mV with the Windows driver at 702 MHz.

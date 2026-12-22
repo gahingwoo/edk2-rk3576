@@ -23,7 +23,7 @@
 | 板子 | 最近一次 | 说明 |
 |---|---|---|
 | TaishanPi 3M | 到 2026-11-24 为止的 `main` | 从 eMMC 启动 Windows 11 23H2 和 Armbian |
-| CM5-IO | 固件 0.4.x | 用 0.4.x 启动过操作系统 |
+| CM5-IO | 固件 0.5.0 或更新 | Windows 10 和 11，各项功能见 [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/blob/main/README.zh-CN.md) 的状态表 |
 | ROCK 4D | 2026-11-26 的 `main` | 从 NVMe 启动 Windows 11 23H2（用 Maskrom Studio 安装），12 GB 板。Fedora 最后一次是在 0.2.1 之后跑的；0.2.1 的 SPL 由一位用户在 v1.12 板子（XMC 闪存）上跑过 |
 
 ## 只在 TaishanPi 3M 上跑过
@@ -31,5 +31,4 @@
 - 网络校时、RTC 读取、CPU 空闲状态、CPU 频率选项、120 C 过温关机；
 - 在 ResetSystem 时把操作系统对变量的修改写到 eMMC（`efibootmgr -n` 和 `-o`）；
 - 启动时接着受电设备时打开 USB-C VBUS，接充电器时关闭；
-- GPU 供电 775 mV，Windows 驱动跑在 702 MHz；
-- Windows 下的蓝牙。
+- GPU 供电 775 mV，Windows 驱动跑在 702 MHz。

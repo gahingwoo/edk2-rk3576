@@ -21,7 +21,7 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 | Ethernet | works | works | works |
 | Headphone jack | not used | playback and microphone | playback through ALSA; desktop sound not set up |
 | Bluetooth | not used | pairing, file transfer; no voice | not tried |
-| WiFi | not used | not working | not tried |
+| WiFi | not used | works, 2.4 and 5 GHz; one router on channel 36 fails (woa-rockchip) | not tried |
 | GPU | powered for the OS | wddm-mali, up to 702 MHz | disabled in the firmware's device tree |
 | NPU | powered when the setup option is on | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | disabled in the firmware's device tree |
 | Fan | 100% | 100%, or by temperature with the setup option | 100% |

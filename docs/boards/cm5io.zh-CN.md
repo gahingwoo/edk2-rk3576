@@ -19,7 +19,7 @@ ArmSoM CM5 核心板（RK3576）配 CM5-IO 底板。从 NVMe 启动 Fedora，从
 | USB-C | USB 2.0 | USB 2.0 | 可用 |
 | 以太网 | 可用 | 可用 | 可用 |
 | GPU | 为系统上电 | 可用（wddm-mali） | 可用（Panfrost） |
-| HDMI 音频 | 已在 ACPI 里声明 | 未试过 | 无记录 |
+| HDMI 音频 | 已在 ACPI 里声明 | 可用，配合 wddm-mali | 无记录 |
 | WiFi、蓝牙 | 不用 | Wi-Fi 在 2.4 GHz 可用；蓝牙射频能启动，没试过配对（woa-rockchip 0.6.1 起） | 无记录 |
 
 ## 开始之前
@@ -41,7 +41,7 @@ CM5 的 eMMC 有 32、64、128 GB 三种。`CM5IO-emmc` 映像的分区表按 29
 ## 与 TaishanPi 3M 对齐
 
 TaishanPi 3M 固件里的每一项功能，都对照了这块板的硬件（主线设备树、ArmSoM 的厂商设备树、CM5 和
-CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。目前只有 "Armbian (U-Boot)" 在板子上跑过（2026-11-27）。
+CM5-IO V1.1 原理图）。已在 0.5.0 正式版里。之后在板子上跑过的有 "Armbian (U-Boot)"，以及 Windows 下的 Wi-Fi、蓝牙射频、NPU、HDMI 音频和视频解码器。
 
 | 功能 | 这块板 | 说明 |
 |---|---|---|

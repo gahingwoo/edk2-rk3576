@@ -57,7 +57,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 | 仓库 | 内容 |
 |---|---|
 | [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) | Windows 驱动和 WinPE 安装映像 |
-| [wddm-mali](https://github.com/gahingwoo/wddm-mali) | Mali-G52 的 Windows GPU 和显示驱动 |
+| [wddm-mali](https://github.com/gahingwoo/wddm-mali) | Mali GPU 的 Windows GPU 和显示驱动 |
 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | Windows NPU 驱动和 charsiu 大模型运行时 |
 | [maskrom-studio](https://github.com/gahingwoo/maskrom-studio) | 桌面程序：写固件、不用 U 盘装 Windows、恢复 Armbian 或出厂系统 |
 | [edk2-webflash](https://github.com/gahingwoo/edk2-webflash) | flash.gahingwoo.com 网页刷机工具 |

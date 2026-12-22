@@ -20,7 +20,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 | 以太网 | 可用 | 可用 | 可用 |
 | 耳机孔 | 不用 | 播放和麦克风 | ALSA 可以播放；桌面声音还没调通 |
 | 蓝牙 | 不用 | 配对、传文件；不能通话 | 未试过 |
-| WiFi | 不用 | 不能用 | 未试过 |
+| WiFi | 不用 | 可用，2.4 和 5 GHz；有一台用 36 信道的路由器连不上（woa-rockchip） | 未试过 |
 | GPU | 为系统上电 | wddm-mali，最高 702 MHz | 固件设备树里关掉了 |
 | NPU | 打开设置项时上电 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | 固件设备树里关掉了 |
 | 风扇 | 100% | 100%，或打开设置项后按温度调速 | 100% |
