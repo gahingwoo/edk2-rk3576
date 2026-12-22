@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 `third_party/edk2/` is the upstream [tianocore/edk2](https://github.com/tianocore/edk2)
 submodule, pinned by `scripts/setup-host.sh` to edk2-stable202602. Edits made
 inside it are lost when the checkout is reset, so every change to it is kept
-here as a patch file. There are 24: fixes without which the firmware still
+here as a patch file. There are 25: fixes without which the firmware still
 builds but misbehaves, the Simplified Chinese strings and the front-page,
 popup and mouse changes the menus rely on, and two UART tracing patches that
 are applied only on request.
@@ -317,6 +317,16 @@ putting the card back in the transfer state with CMD13 and, when needed,
 CMD12. That is the shape of `mmc_blk_mq_rw_recovery()` in Linux. SD cards
 are not affected. It does not fix whatever causes the first CRC error (the
 148.5 MHz card clock, fixed in `DwcSdhciPlatformLib`, was the cause then).
+
+### `0025-NonDiscoverablePciDeviceDxe-order-the-bounce-buffer-copies.patch`
+
+The USB and eMMC controllers get their DMA buffers from this driver. A buffer
+that is not aligned to a cache line, or out of the device's reach, goes
+through a bounce buffer in write-combining memory. AArch64 does not order
+those accesses against the ones that start the device or say it is done, and
+this driver's register accesses, unlike `MmioWrite32()`, have no barrier. The
+patch adds a `MemoryFence()` after the copy in and one before the copy out.
+Found by reading the code, not from a failure.
 
 ## Optional (`--with-debug`)
 

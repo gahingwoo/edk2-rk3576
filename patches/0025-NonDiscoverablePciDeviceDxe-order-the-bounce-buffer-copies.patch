@@ -1,0 +1,47 @@
+diff --git a/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf b/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
+--- a/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
++++ b/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceDxe.inf
+@@ -26,6 +26,7 @@
+   MdeModulePkg/MdeModulePkg.dec
+ 
+ [LibraryClasses]
++  BaseLib
+   BaseMemoryLib
+   DebugLib
+   DxeServicesTableLib
+diff --git a/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceIo.c b/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceIo.c
+--- a/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceIo.c
++++ b/MdeModulePkg/Bus/Pci/NonDiscoverablePciDeviceDxe/NonDiscoverablePciDeviceIo.c
+@@ -9,6 +9,7 @@
+ 
+ #include "NonDiscoverablePciDeviceIo.h"
+ 
++#include <Library/BaseLib.h>
+ #include <Library/DxeServicesTableLib.h>
+ 
+ #include <IndustryStandard/Acpi.h>
+@@ -1363,6 +1364,13 @@
+     MapInfo->AllocAddress = (EFI_PHYSICAL_ADDRESS)(UINTN)AllocAddress;
+     if (Operation == EfiPciIoOperationBusMasterRead) {
+       gBS->CopyMem (AllocAddress, HostAddress, *NumberOfBytes);
++
++      //
++      // The bounce buffer is write-combining memory: no cache to clean, but
++      // also no order between these stores and the ones that hand the buffer
++      // to the device.
++      //
++      MemoryFence ();
+     }
+ 
+     *DeviceAddress = MapInfo->AllocAddress;
+@@ -1427,6 +1435,10 @@
+     // and free the buffer.
+     //
+     if (MapInfo->Operation == EfiPciIoOperationBusMasterWrite) {
++      //
++      // Do not read the buffer before the load that said it is complete.
++      //
++      MemoryFence ();
+       gBS->CopyMem (
+              MapInfo->HostAddress,
+              (VOID *)(UINTN)MapInfo->AllocAddress,

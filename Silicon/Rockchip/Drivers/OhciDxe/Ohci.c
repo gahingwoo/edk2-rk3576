@@ -1189,6 +1189,12 @@ OhciInterruptTransfer (
     OhciAddInterruptContextEntry (Ohc, Entry);
   }
 
+  //
+  // The periodic list may be running, and no register write follows: the
+  // controller must not see the ED before its TDs, all in non-cacheable
+  // memory.
+  //
+  MemoryFence ();
   OhciSetEDField (Ed, ED_SKIP, 0);
 
   if (OhciGetHcControl (Ohc, PERIODIC_ENABLE) == 0) {
