@@ -56,6 +56,7 @@ def make_atf_node(idx: int, paddr: int, filename: str, entry: int | None) -> str
         0x3fe70000: "PMUSRAM",
         0x40040000: "main code + entry",
         0x4005d000: "coherent data",
+        0x4005e000: "coherent data",
         0x40060000: "main code + entry (vendor BL31)",
         0x400f0000: "coherent data (vendor BL31)",
     }
