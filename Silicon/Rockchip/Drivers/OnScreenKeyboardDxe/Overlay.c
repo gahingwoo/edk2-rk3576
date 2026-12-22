@@ -546,6 +546,17 @@ OskFindGop (
       continue;
     }
 
+    //
+    // This runs from a timer, so it can land inside the driver's SetMode,
+    // when the mode is set but its frame buffer is not there yet (or the old
+    // one was just freed).  Look again on a later tick.
+    //
+    if ((Gop->Mode->Info->PixelFormat != PixelBltOnly) &&
+        ((Gop->Mode->FrameBufferBase == 0) || (Gop->Mode->FrameBufferSize == 0)))
+    {
+      continue;
+    }
+
     Found = Gop;
     break;
   }
