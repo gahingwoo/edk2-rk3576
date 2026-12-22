@@ -29,6 +29,7 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | CPU Maximum Frequency (`PcdCpuMaxFreqSupported`) | 1608 MHz | 1608 MHz | 1608 MHz |
 | GPU voltage (`PcdGpuRail775Supported`) | 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) |
 | Fan Mode (`PcdAcpiFanControlSupported`) | Always on | Always on | Always on |
+| CPU Frequency Scaling (`PcdAcpiCpuDvfsSupported`) | Disabled | Disabled | Disabled |
 | NPU (experimental) (`AcpiNpuSupported`) | Enabled * | Enabled * | Enabled * |
 | USB-C DisplayPort (experimental) (`PcdUsbcDpSupported`) | Disabled | hidden | Disabled |
 | SDIO Wi-Fi (experimental) (`PcdAcpiSdioWifiSupported`) | Disabled | hidden | Disabled |

@@ -26,6 +26,7 @@
 | CPU 最高频率 (`PcdCpuMaxFreqSupported`) | 1608 MHz | 1608 MHz | 1608 MHz |
 | GPU 电压 (`PcdGpuRail775Supported`) | 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） |
 | 风扇模式 (`PcdAcpiFanControlSupported`) | 常开 | 常开 | 常开 |
+| CPU 频率调节 (`PcdAcpiCpuDvfsSupported`) | 禁用 | 禁用 | 禁用 |
 | NPU（实验性） (`AcpiNpuSupported`) | 启用 * | 启用 * | 启用 * |
 | USB-C DisplayPort（实验性） (`PcdUsbcDpSupported`) | 禁用 | 隐藏 | 禁用 |
 | SDIO Wi-Fi（实验性） (`PcdAcpiSdioWifiSupported`) | 禁用 | 隐藏 | 禁用 |
