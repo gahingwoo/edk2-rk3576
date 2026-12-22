@@ -80,8 +80,8 @@ which also moves the end of the table to the end of the eMMC.
 | `atf-1` | `0x3fe70000` | 8 KB | BL31 segment: PMUSRAM |
 | `atf-2` | `0x40040000` | 116 KB | BL31 segment: main code + entry |
 | `atf-3` | `0x4005d000` | 7 KB | BL31 segment: coherent data |
-| `fdt` | none | 182 KB | the DTB the SPL uses |
-| `edk2` | `0x40800000` | 13312 KB | EDK2 as BL33; must match TF-A's `BL33_BASE` |
+| `fdt` | none | 248 KB | the DTB the SPL uses |
+| `edk2` | `0x40800000` | 13248 KB | EDK2 as BL33; must match TF-A's `BL33_BASE` |
 | `nvdata` | `0x415c0000` | 192 KB | UEFI variable store (SD and eMMC images only) |
 
 <!-- /generated -->

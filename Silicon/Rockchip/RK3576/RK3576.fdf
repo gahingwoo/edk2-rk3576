@@ -50,7 +50,9 @@ NumBlocks     = 0x1000
 # RegionType <FV, DATA, or FILE>
 #
 ################################################################################
-0x00200000|0x00D00000
+# 64 KB less than the 13 MB this was, for BL31 to grow into: "nvdata" follows
+# the FV in the FIT and must stay at sector 43648 (scripts/lib/pad_spl_dtb.py).
+0x00200000|0x00CF0000
 gArmTokenSpaceGuid.PcdFvBaseAddress|gArmTokenSpaceGuid.PcdFvSize
 FV = BL33_AP_UEFI
 
@@ -60,8 +62,8 @@ FV = BL33_AP_UEFI
 # here once the OS owns the medium, and commits it on the next boot.  It has
 # to be DRAM the boot chain leaves alone across a reset: the SPL loads the FV
 # to 0x40800000, appends its DTB (about 190 KB) right after the FV, and loads
-# "nvdata" at 0x415C0000.  The FV region ends at 0x41500000, so this leaves
-# 512 KB for the DTB.  Rk3576Mem.c keeps the range out of the allocator.
+# "nvdata" at 0x415C0000.  The FV region ends at 0x414F0000, so this leaves
+# 576 KB for the DTB.  Rk3576Mem.c keeps the range out of the allocator.
 0x00F80000|0x00040000
 gRockchipTokenSpaceGuid.PcdRkFvbRuntimeStoreBase|gRockchipTokenSpaceGuid.PcdRkFvbRuntimeStoreSize
 

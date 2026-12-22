@@ -66,8 +66,8 @@
 | `atf-1` | `0x3fe70000` | 8 KB | BL31 段：PMUSRAM |
 | `atf-2` | `0x40040000` | 116 KB | BL31 段：main code + entry |
 | `atf-3` | `0x4005d000` | 7 KB | BL31 段：coherent data |
-| `fdt` | 无 | 182 KB | SPL 用的 DTB |
-| `edk2` | `0x40800000` | 13312 KB | EDK2，作为 BL33；必须和 TF-A 的 `BL33_BASE` 一致 |
+| `fdt` | 无 | 248 KB | SPL 用的 DTB |
+| `edk2` | `0x40800000` | 13248 KB | EDK2，作为 BL33；必须和 TF-A 的 `BL33_BASE` 一致 |
 | `nvdata` | `0x415c0000` | 192 KB | UEFI 变量存储（只在 SD 和 eMMC 映像里） |
 
 <!-- /generated -->

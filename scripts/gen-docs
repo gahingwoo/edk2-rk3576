@@ -174,6 +174,7 @@ def fit_layout():
         dtb = open(os.path.join(ROOT, "scripts/lib/rk3576_spl.dtb"), "rb").read()
         dtb += b"\0" * ((512 - len(dtb) % 512) % 512)
         open(os.path.join(w, "d.dtb"), "wb").write(dtb)
+        run(sys.executable, os.path.join(ROOT, "scripts/lib/pad_spl_dtb.py"), w, os.path.join(w, "d.dtb"))
         open(os.path.join(w, "nvdata.bin"), "wb").write(b"\xff" * nv_size)
         from elftools.elf.elffile import ELFFile
         entry = ELFFile(open(os.path.join(ROOT, bl31), "rb")).header.e_entry

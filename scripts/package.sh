@@ -66,6 +66,12 @@ if pad:
     open(p, 'ab').write(b'\0' * pad)
 PY
 
+# On SD and eMMC, pad it further so that the UEFI settings stay where every
+# earlier image has them (pad_spl_dtb.py).
+if [ "$BOOT_MEDIUM" = "sdcard" ]; then
+    info "$(python3 "$ROOT/scripts/lib/pad_spl_dtb.py" "$WORK" "$WORK/$DEVICE_TREE_NAME.dtb")"
+fi
+
 BL31_ENTRY="$(python3 -c "
 from elftools.elf.elffile import ELFFile
 print(hex(ELFFile(open('$BL31','rb')).header.e_entry))")"
@@ -207,6 +213,7 @@ print(0x800000 + start, size)
 PY
     )"
     read -r NVS_OFF NVS_SIZE <<<"$NVS_OFF"
+    [ "$NVS_OFF" -eq $((43648 * 512)) ] || die "the NV store moved to sector $((NVS_OFF / 512)); updates would lose the settings"
     LEFT="$(dd if="$OUT_IMG" bs=64K iflag=skip_bytes,count_bytes \
                skip="$NVS_OFF" count="$NVS_SIZE" status=none | tr -d '\377' | wc -c)"
     [ "$LEFT" -eq 0 ] || die "NV store on the image is not erased ($LEFT bytes are not 0xFF)"
