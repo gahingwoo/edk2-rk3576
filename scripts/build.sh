@@ -10,12 +10,16 @@
 # Usage:
 #   scripts/build.sh <board>          # boards/<board>.conf
 #   scripts/build.sh <board> clean    # wipe Build/ and Conf/ first
+#   BUILD_TARGET=DEBUG scripts/build.sh <board>
+#                                     # EDK2's DEBUG target; the default,
+#                                     # RELEASE, logs and asserts here too
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
 
+BUILD_TARGET="${BUILD_TARGET:-RELEASE}"
 BOARD="${1:-}"
 [ -n "$BOARD" ] || die "usage: $0 <board> [clean]   (boards/: $(cd "$ROOT/boards" && ls *.conf | sed 's/\.conf//' | tr '\n' ' '))"
 CONF="$ROOT/boards/$BOARD.conf"
@@ -94,11 +98,14 @@ FW_REV="$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo dev)"
 if ! git -C "$ROOT" diff --quiet --ignore-submodules=all HEAD -- 2>/dev/null; then
   FW_REV="${FW_REV}-dirty"
 fi
+if [ "$BUILD_TARGET" != RELEASE ]; then
+  FW_REV="${FW_REV}-${BUILD_TARGET,,}"
+fi
 
 set +e
 build -s -n "$(nproc)" -a AARCH64 -t GCC \
       -p "$DSC_FILE" \
-      -b RELEASE \
+      -b "$BUILD_TARGET" \
       -D FIRMWARE_VER="rk3576-${PLATFORM_NAME}-${FW_REV}" \
       2>&1 | tee "$LOG"
 rc="${PIPESTATUS[0]}"
@@ -113,7 +120,7 @@ if [ "$rc" -ne 0 ] || grep -qE '^build\.py\.\.\..*error|error [0-9A-F]{4}:' "$LO
     die "build failed (exit $rc), full log: $LOG"
 fi
 
-FV="$ROOT/Build/$PLATFORM_NAME/RELEASE_GCC/FV/BL33_AP_UEFI.Fv"
+FV="$ROOT/Build/$PLATFORM_NAME/${BUILD_TARGET}_GCC/FV/BL33_AP_UEFI.Fv"
 [ -f "$FV" ] || die "build reported success but $FV is missing"
 
 ok "$PLATFORM_NAME built: $(basename "$FV") ($(( $(stat -c%s "$FV") / 1024 )) KB)"

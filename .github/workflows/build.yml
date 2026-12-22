@@ -38,6 +38,12 @@ jobs:
       # that is no longer in this tree.
       matrix:
         board: [cm5io, rock4d, tspi3m]
+        # A run started by hand also builds EDK2's DEBUG target.  Those
+        # images are an artifact of their own (<board>-debug); every job
+        # below works on the RELEASE ones.
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["RELEASE", "DEBUG"]' || '["RELEASE"]') }}
+    env:
+      BUILD_TARGET: ${{ matrix.target }}
 
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +119,7 @@ jobs:
         run: python3 scripts/check-emmc-fit.py built ${{ matrix.board }}
 
       - name: What the ${{ matrix.board }} build supports
+        if: matrix.target == 'RELEASE'
         # out/<PLATFORM>/features.json, from the build output (FV contents,
         # PCD values, compiled setup forms, spl.config).  Fails when the
         # build lacks a feature FEATURES_EXPECTED in boards/<board>.conf
@@ -122,7 +129,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.board }}-firmware
+          name: ${{ matrix.board }}-${{ matrix.target == 'DEBUG' && 'debug' || 'firmware' }}
           # <Board>-<medium>.img only.  out/<PLATFORM>/idbloader.img, the SPL
           # build-spl.sh leaves for package.sh, is inside those images; as
           # an artifact of its own it reached the ci release as one
@@ -147,6 +154,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: '*-firmware'
       - name: FEATURES.json, SHA256SUMS.txt and the notes table
         run: |
           set -eu
@@ -181,6 +189,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: '*-firmware'
       - name: Files, FEATURES.json and checksums
         # scripts/features.py release: images renamed to
         # <Board>-<medium>-edk2-ci-<sha>.img, the .sfdisk tables,
@@ -219,6 +228,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: '*-firmware'
       - name: Host tools for the FIT layout
         run: |
           sudo apt-get update -qq
