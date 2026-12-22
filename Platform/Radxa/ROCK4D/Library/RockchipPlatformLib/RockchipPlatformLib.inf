@@ -35,7 +35,6 @@
   DebugLib
   IoLib
   GpioLib
-  RK806
   PcdLib
   Rk3576PwmLib
   TimerLib

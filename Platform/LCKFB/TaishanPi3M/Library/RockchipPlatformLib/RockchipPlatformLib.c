@@ -33,7 +33,6 @@
 #include <Library/IoLib.h>
 #include <Library/GpioLib.h>
 #include <Library/PcdLib.h>
-#include <Library/RK806.h>
 #include <Library/Rk3576Fusb302Lib.h>
 #include <Library/Rk3576PwmLib.h>
 #include <Library/TimerLib.h>
@@ -47,26 +46,20 @@ AttachTspi3mDsiPanel (
   );
 
 /*
- * RK806 PMIC voltage init for the TaishanPi 3M.
+ * The RK806 PMIC is on I2C1 at 0x23 on this board, not on SPI, and the
+ * firmware does not program its rails: they are what the PMIC's OTP and the
+ * SPL left.  What does reach the RK806, over I2C1, is Rk806I2cPowerOffDxe
+ * (power-off), RK3576Dxe (CpuMaxFreq.c raises the two CPU rails when "CPU
+ * Maximum Frequency" asks for it, Npu.c sets the NPU rail) and the ACPI
+ * tables (PcdRk806I2c*).
  *
- * Only the two CPU rails are written.  RK3576Dxe raises both clusters to
- * 1608 MHz over SCMI, and mainline's OPP tables in rk3576.dtsi want 750 mV
- * (A53) and 737.5 mV (A72) for that rate; 800 mV leaves 50 mV of margin and
- * is inside the 550-950 mV range the board's device tree allows on both.
- *
- * Every other rail stays at what the PMIC and the SPL left.  The CM5-IO table
- * this file started from also writes the logic, analogue and DDR-side rails.
- * Those values have not been checked against this board's schematic, and a
- * wrong one on a DDR rail is not something to find out by flashing.  Add
- * rails here one at a time, each with its device tree line.
- *
- *   DCDC1 -> vdd_cpu_big_s0  (A72, 550-950 mV)
- *   DCDC3 -> vdd_cpu_lit_s0  (A53, 550-950 mV)
+ * Rk806Configure() and SetCPULittleVoltage() below are RockchipPlatformLib
+ * entry points that RK3588 boards use to drive an RK806 over SPI.  Nothing
+ * on RK3576 calls them, and the SPI RK806 library has no controller address
+ * here (SpiRK806BaseAddr is 0), so a caller added later would write SPI
+ * registers at address 0.  They are empty and say so instead of carrying a
+ * regulator table that never ran.
  */
-static struct regulator_init_data rk806_init_data[] = {
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK1, 800000),   /* vdd_cpu_big_s0 (A72) */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK3, 800000),   /* vdd_cpu_lit_s0 (A53) */
-};
 
 /*
  * SdmmcIoMux: SD card iomux (sdmmc: mmc@2a310000)
@@ -186,16 +179,7 @@ Rk806Configure (
   VOID
   )
 {
-  UINTN  RegCfgIndex;
-
-  RK806Init ();
-
-  /* dvs1 -> null, as rk806_dvs1_null in the device tree */
-  RK806PinSetFunction (MASTER, 1, 0);  /* gpio_pwrctrl1 = pin_fun0 (null) */
-
-  for (RegCfgIndex = 0; RegCfgIndex < ARRAY_SIZE (rk806_init_data); RegCfgIndex++) {
-    RK806RegulatorInit (rk806_init_data[RegCfgIndex]);
-  }
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, RK806 rails left as they are\n", __func__));
 }
 
 VOID
@@ -204,10 +188,7 @@ SetCPULittleVoltage (
   IN UINT32  Microvolts
   )
 {
-  /* A53 cluster = MASTER_BUCK3 (vdd_cpu_lit_s0) */
-  struct regulator_init_data Rk806CpuLittleSupply =
-    RK8XX_VOLTAGE_INIT (MASTER_BUCK3, Microvolts);
-  RK806RegulatorInit (Rk806CpuLittleSupply);
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, %u uV not set\n", __func__, Microvolts));
 }
 
 /*
@@ -835,13 +816,13 @@ HdmiTxIomux (
       MmioWrite32 (CRU_CLKGATE_CON(64), 0x03800000 | 0x0000);
 
       /* PMU1CRU: PCLK_HDPTX_APB + CLK_HDMITXHDP + PCLK_PMUPHY_ROOT */
-      MmioWrite32 (PMU1CRU_BASE + 0x800,       (BIT (1) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0x800 + 4,   (BIT (13) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0x800 + 20,  (BIT (0) << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800,       (BIT1 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800 + 4,   (BIT13 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800 + 20,  (BIT0 << 16) | 0U);
 
       /* Enable HDPTX PHY analog bias + BGR */
       MmioWrite32 (0x26032000U,
-        ((BIT (6) | BIT (5)) << 16) | (BIT (6) | BIT (5)));
+        ((BIT6 | BIT5) << 16) | (BIT6 | BIT5));
       MicroSecondDelay (100);
 
       /*
@@ -862,9 +843,9 @@ HdmiTxIomux (
        * ungated above; the reset was never released, which is a candidate
        * for ROCK 4D reading HPD low while DDC (a separate block) works.
        */
-      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT (9) << 16) | 0U);
-      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT (1) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT (13) << 16) | 0U);
+      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT9 << 16) | 0U);
+      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT1 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT13 << 16) | 0U);
 
       MicroSecondDelay (5 * 1000);
       DEBUG ((DEBUG_INFO,

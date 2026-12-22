@@ -134,7 +134,7 @@ OnScmiClockAvailable (
   //
   // The rates these default to are bounded by the voltage on vdd_cpu_lit_s0
   // / vdd_cpu_big_s0, NOT by what the silicon can do.  Nothing raises those
-  // rails at boot (the boards' RK806 init tables have no caller), so they are
+  // rails at boot (the boards' Rk806Configure() is empty), so they are
   // at the PMIC's power-on defaults.  mainline's cluster OPP tables in
   // rk3576.dtsi pair each rate with a minimum:
   //

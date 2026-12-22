@@ -35,7 +35,6 @@
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/GpioLib.h>
-#include <Library/RK806.h>
 #include <Library/PcdLib.h>
 #include <Library/Rk3576Fusb302Lib.h>
 #include <Library/PWMLib.h>
@@ -45,76 +44,20 @@
 #include <VarStoreData.h>
 
 /*
- * RK806 PMIC voltage init for ArmSoM CM5-IO (RK3576)
+ * The RK806 PMIC is on I2C1 at 0x23 on this board, not on SPI, and the
+ * firmware does not program its rails: they are what the PMIC's OTP and the
+ * SPL left.  What does reach the RK806, over I2C1, is Rk806I2cPowerOffDxe
+ * (power-off), RK3576Dxe (CpuMaxFreq.c raises the two CPU rails when "CPU
+ * Maximum Frequency" asks for it, Npu.c sets the NPU rail) and the ACPI
+ * tables (PcdRk806I2c*).
  *
- * Rail mapping from rk3576-rk806.dtsi regulators section
- * (same silicon as ROCK 4D; CM5 module uses the same RK806 schematic):
- *   DCDC1  → vdd_cpu_big_s0  (A72 cluster, 0.55V-0.95V)
- *   DCDC2  → vdd_npu_s0      (NPU, 0.55V-0.95V)
- *   DCDC3  → vdd_cpu_lit_s0  (A53 cluster, 0.55V-0.95V)
- *   DCDC4  → vcc_3v3_s3      (3.3V always-on)
- *   DCDC5  → vdd_gpu_s0      (GPU, 0.55V-0.90V)
- *   DCDC6  → vddq_ddr_s0     (DDR I/O)
- *   DCDC7  → vdd_logic_s0    (Logic, 0.55V-0.80V)
- *   DCDC8  → vcc_1v8_s3      (1.8V always-on)
- *   DCDC9  → vdd2_ddr_s3     (DDR Vdd2)
- *   DCDC10 → vdd_ddr_s0      (DDR main, 0.55V-1.2V)
- *   PLDO1  → vcca_1v8_s0     (1.8V analog)
- *   PLDO2  → vcca1v8_pldo2_s0 (1.8V)
- *   PLDO3  → vdda_1v2_s0     (1.2V)
- *   PLDO4  → vcca_3v3_s0     (3.3V analog)
- *   PLDO5  → vccio_sd_s0     (SD I/O, 1.8V/3.3V switchable)
- *   PLDO6  → vcca1v8_pldo6_s3 (1.8V always-on)
- *   NLDO1  → vdd_0v75_s3     (0.75V always-on)
- *   NLDO2  → vdda_ddr_pll_s0 (0.85V)
- *   NLDO3  → vdda0v75_hdmi_s0 (0.8375V)
- *   NLDO4  → vdda_0v85_s0    (0.85V)
- *   NLDO5  → vdda_0v75_s0    (0.75V)
+ * Rk806Configure() and SetCPULittleVoltage() below are RockchipPlatformLib
+ * entry points that RK3588 boards use to drive an RK806 over SPI.  Nothing
+ * on RK3576 calls them, and the SPI RK806 library has no controller address
+ * here (SpiRK806BaseAddr is 0), so a caller added later would write SPI
+ * registers at address 0.  They are empty and say so instead of carrying a
+ * regulator table that never ran.
  */
-static struct regulator_init_data rk806_init_data[] = {
-  /* DCDC rails */
-  /*
-   * The CPU rails carry the cluster clocks RK3576Dxe sets over SCMI, so they
-   * are what bounds those.  mainline's OPP tables in rk3576.dtsi give the
-   * minimum for each rate:
-   *
-   *           A53                       A72
-   *   1416 MHz  725.0 mV        1416 MHz  712.5 mV
-   *   1608 MHz  750.0 mV        1608 MHz  737.5 mV
-   *   1800 MHz  825.0 mV        1800 MHz  800.0 mV
-   *   2016 MHz  900.0 mV        2016 MHz  862.5 mV
-   *                             2208 MHz  925.0 mV
-   *
-   * 800 mV clears the configured 1608 MHz on both clusters with 50 mV of
-   * margin on the A53, which is the tighter of the two.  These were 750 mV,
-   * which meets the A53's 1608 MHz figure exactly and leaves nothing for PMIC
-   * tolerance or IR drop.  Rail range is 550-950 mV, and the same rail runs at
-   * 800 mV for the A72's 1800 MHz operating point, so this is ordinary use.
-   *
-   * Raising PcdCPU[LB]ClusterClockHz past 1608 MHz means raising these in the
-   * same change.
-   */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK1,   800000),   /* vdd_cpu_big_s0 (A72) */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK3,   800000),   /* vdd_cpu_lit_s0 (A53) */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK4,  3300000),   /* vcc_3v3_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK7,   750000),   /* vdd_logic_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK8,  1800000),   /* vcc_1v8_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_BUCK10, 1800000),   /* vcc_1v8_s0 (from pldo path) */
-
-  /* PLDO rails */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO1,  1800000),   /* vcca_1v8_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO2,  1800000),   /* vcca1v8_pldo2_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO3,  1200000),   /* vdda_1v2_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO4,  3300000),   /* vcca_3v3_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_PLDO6,  1800000),   /* vcca1v8_pldo6_s3 */
-
-  /* NLDO rails */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO1,   750000),   /* vdd_0v75_s3 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO2,   850000),   /* vdda_ddr_pll_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO3,   837500),   /* vdda0v75_hdmi_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO4,   850000),   /* vdda_0v85_s0 */
-  RK8XX_VOLTAGE_INIT (MASTER_NLDO5,   750000),   /* vdda_0v75_s0 */
-};
 
 /*
  * SdmmcIoMux: SD card iomux (sdmmc: mmc@2a310000)
@@ -241,16 +184,7 @@ Rk806Configure (
   VOID
   )
 {
-  UINTN  RegCfgIndex;
-
-  RK806Init ();
-
-  /* dvs1 → null (no DVS on CM5-IO) */
-  RK806PinSetFunction (MASTER, 1, 0);  /* gpio_pwrctrl1 = pin_fun0 (null) */
-
-  for (RegCfgIndex = 0; RegCfgIndex < ARRAY_SIZE (rk806_init_data); RegCfgIndex++) {
-    RK806RegulatorInit (rk806_init_data[RegCfgIndex]);
-  }
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, RK806 rails left as they are\n", __func__));
 }
 
 VOID
@@ -259,10 +193,7 @@ SetCPULittleVoltage (
   IN UINT32  Microvolts
   )
 {
-  /* A53 cluster = MASTER_BUCK3 (vdd_cpu_lit_s0) */
-  struct regulator_init_data Rk806CpuLittleSupply =
-    RK8XX_VOLTAGE_INIT (MASTER_BUCK3, Microvolts);
-  RK806RegulatorInit (Rk806CpuLittleSupply);
+  DEBUG ((DEBUG_WARN, "%a: not used on RK3576, %u uV not set\n", __func__, Microvolts));
 }
 
 /*
@@ -785,13 +716,13 @@ HdmiTxIomux (
       MmioWrite32 (CRU_CLKGATE_CON(64), 0x03800000 | 0x0000);
 
       /* PMU1CRU: PCLK_HDPTX_APB + CLK_HDMITXHDP + PCLK_PMUPHY_ROOT */
-      MmioWrite32 (PMU1CRU_BASE + 0x800,       (BIT (1) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0x800 + 4,   (BIT (13) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0x800 + 20,  (BIT (0) << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800,       (BIT1 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800 + 4,   (BIT13 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0x800 + 20,  (BIT0 << 16) | 0U);
 
       /* Enable HDPTX PHY analog bias + BGR */
       MmioWrite32 (0x26032000U,
-        ((BIT (6) | BIT (5)) << 16) | (BIT (6) | BIT (5)));
+        ((BIT6 | BIT5) << 16) | (BIT6 | BIT5));
       MicroSecondDelay (100);
 
       /*
@@ -812,9 +743,9 @@ HdmiTxIomux (
        * ungated above; the reset was never released, which is a candidate
        * for ROCK 4D reading HPD low while DDC (a separate block) works.
        */
-      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT (9) << 16) | 0U);
-      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT (1) << 16) | 0U);
-      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT (13) << 16) | 0U);
+      MmioWrite32 (CRU_SOFTRST_CON (64), (BIT9 << 16) | 0U);
+      MmioWrite32 (CRU_SOFTRST_CON (75), (BIT1 << 16) | 0U);
+      MmioWrite32 (PMU1CRU_BASE + 0xA04, (BIT13 << 16) | 0U);
 
       MicroSecondDelay (5 * 1000);
       DEBUG ((DEBUG_INFO,
