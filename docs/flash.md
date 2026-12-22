@@ -45,9 +45,13 @@ change that is not released yet, and keep the release image to go back to.
 - A board running this firmware also enters MaskROM with F4 during the boot
   countdown.
 
-The computer then sees USB device `2207:350e`. On Windows, first install the
-WinUSB driver for it with [Zadig](https://zadig.akeo.ie/); Linux and macOS
-need no driver.
+The computer then sees USB device `2207:350e`. Use Linux or macOS, which need
+no driver.
+
+**Windows:** writing through MaskROM with the tools below is not supported for
+now. If you replaced the board's driver, go back to Rockchip's: in Device
+Manager, uninstall the board (USB ID 2207) with the box that deletes the driver
+ticked, unplug it, then install Rockchip's DriverAssistant.
 
 ## Three ways to write it
 

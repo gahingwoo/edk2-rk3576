@@ -7,7 +7,7 @@ and attach it to an [issue](https://github.com/gahingwoo/edk2-rk3576/issues).
 
 | Problem | Fix |
 |---|---|
-| No MaskROM device (`2207:350e`) | JLCLab (LCKFB) TaishanPi 3M: short the `MSK` pads before power-on, use the USB-C port marked `OTG+DP`. ROCK 4D: USB-A to USB-A cable on the upper USB 3.0 port (USB-C has no data lines). CM5-IO: the USB-C port, nothing else plugged in. On Windows, install WinUSB with [Zadig](https://zadig.akeo.ie/). |
+| No MaskROM device (`2207:350e`) | JLCLab (LCKFB) TaishanPi 3M: short the `MSK` pads before power-on, use the USB-C port marked `OTG+DP`. ROCK 4D: USB-A to USB-A cable on the upper USB 3.0 port (USB-C has no data lines). CM5-IO: the USB-C port, nothing else plugged in. Use Linux or macOS; writing through MaskROM is [not supported on Windows](flash.md) for now. |
 | `Opening loader failed` | `db` was given `binaries/rk3576_ddr.bin`. Use an RKLD loader (starts with `LDR `), such as rkbin's `rk3576_spl_loader_*.bin`. |
 | `Write LBA failed` right after `db` | Wait a few seconds and write again. |
 | Old firmware still boots after a write | The write did not reach 100%. Write again before `rd`. |

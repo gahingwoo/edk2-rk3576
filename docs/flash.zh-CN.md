@@ -38,8 +38,10 @@
   （照片见正式版附件 `TaishanPi3M-msk-pads.png`），把标着 `OTG+DP` 的 USB-C 口接到电脑，上电。
 - 已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
 
-之后电脑上会出现 USB 设备 `2207:350e`。在 Windows 上，先用 [Zadig](https://zadig.akeo.ie/)
-给它装 WinUSB 驱动；Linux 和 macOS 不需要驱动。
+之后电脑上会出现 USB 设备 `2207:350e`。请用 Linux 或 macOS，不需要驱动。
+
+**Windows：** 暂不支持用下面的工具通过 MaskROM 写入。如果换过这块开发板的驱动，请换回瑞芯微官方驱动：
+在设备管理器里卸载该设备（USB ID 2207），勾选删除驱动程序，拔下开发板，再安装瑞芯微的 DriverAssistant。
 
 ## 三种写入方法
 
