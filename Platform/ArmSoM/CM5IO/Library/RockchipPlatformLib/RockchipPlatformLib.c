@@ -542,6 +542,43 @@ Cm5ioTypeCVbusSet (
 }
 
 /*
+ * The USB-C port as a USB device (USB disk mode).  The VBUS
+ * switch, on since Usb2PhyResume, goes off first: the PC supplies VBUS from
+ * then on, and the FUSB302, on the same net, says when it does.
+ */
+EFI_STATUS
+EFIAPI
+UsbDevicePortPrepare (
+  IN UINT32  Port
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  Cm5ioTypeCVbusSet (FALSE);
+  GpioPinSetFunction (0, GPIO_PIN_PC1, 9);
+  GpioPinSetFunction (0, GPIO_PIN_PC2, 9);
+  MmioWrite32 (PMU1CRU_GATE_CON5, (BIT1 | BIT2) << 16);   // ungate pclk/clk_i2c0
+  return Rk3576Fusb302SinkEnter (&mCm5ioFusb302Bus) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
+EFI_STATUS
+EFIAPI
+UsbDevicePortAttached (
+  IN  UINT32                 Port,
+  OUT BOOLEAN                *Attached,
+  OUT USB_TYPEC_ORIENTATION  *Orientation
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  return Rk3576Fusb302SinkState (&mCm5ioFusb302Bus, Attached, Orientation) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
+/*
  * UsbTypeCDpAltModeEnter -- DisplayPort Alt Mode on the USB-C port.
  *
  * TYPEC_AUXP/N reach the receptacle's SBU1/SBU2 (carrier schematic V1.1);

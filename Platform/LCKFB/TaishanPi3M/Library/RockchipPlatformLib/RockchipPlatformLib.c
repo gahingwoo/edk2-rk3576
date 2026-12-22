@@ -587,6 +587,41 @@ UsbTypeCGetOrientation (
   return Tspi3mTypeCProbeAndPower ("ExitBootServices");
 }
 
+/*
+ * The USB-C port as a USB device (USB disk mode).  The VBUS
+ * switch off first: the PC supplies VBUS from then on, and the FUSB302, on
+ * the same net, says when it does.
+ */
+EFI_STATUS
+EFIAPI
+UsbDevicePortPrepare (
+  IN UINT32  Port
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  Tspi3mTypeCVbusSet (FALSE);
+  I2cIomux (2);
+  return Rk3576Fusb302SinkEnter (&mTspiFusb302Bus) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
+EFI_STATUS
+EFIAPI
+UsbDevicePortAttached (
+  IN  UINT32                 Port,
+  OUT BOOLEAN                *Attached,
+  OUT USB_TYPEC_ORIENTATION  *Orientation
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  return Rk3576Fusb302SinkState (&mTspiFusb302Bus, Attached, Orientation) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
 STATIC
 VOID
 EFIAPI

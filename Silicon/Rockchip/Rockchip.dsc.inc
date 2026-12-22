@@ -715,6 +715,19 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
+  # USB disk mode (third_party/edk2-extras, docs/usb-disk-mode.md): shows
+  # nothing unless UsbHcd installs a port, PcdUsbDevicePortConnector.
+  ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeDxe.inf {
+    <LibraryClasses>
+      # Serial only, as the USB drivers above: the memory log would be lost
+      # with the restart the mode ends with.
+      DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
+    <PcdsFixedAtBuild>
+      # DRD0's DMA below 4 GiB, as DwcEqosSnpDxe's.
+      gEmbeddedTokenSpaceGuid.PcdDmaDeviceOffset|0x00000000
+      gEmbeddedTokenSpaceGuid.PcdDmaDeviceLimit|0xffffffff
+  }
+
   MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf
   MdeModulePkg/Bus/Usb/UsbKbDxe/UsbKbDxe.inf
   MdeModulePkg/Bus/Usb/UsbMouseDxe/UsbMouseDxe.inf

@@ -497,6 +497,44 @@ UsbTypeCGetOrientation (
 }
 
 /*
+ * The upper USB-A port as a USB device (USB disk mode), with a USB-A to
+ * USB-A cable: its 5 V (vcc5v0_otg, GPIO2 PD2) goes off, because the PC at
+ * the other end supplies its own.  Nothing on the board tells whether a
+ * cable is plugged in.
+ */
+EFI_STATUS
+EFIAPI
+UsbDevicePortPrepare (
+  IN UINT32  Port
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  GpioPinWrite (2, GPIO_PIN_PD2, FALSE);
+  GpioPinSetDirection (2, GPIO_PIN_PD2, GPIO_PIN_OUTPUT);
+  return EFI_SUCCESS;
+}
+
+EFI_STATUS
+EFIAPI
+UsbDevicePortAttached (
+  IN  UINT32                 Port,
+  OUT BOOLEAN                *Attached,
+  OUT USB_TYPEC_ORIENTATION  *Orientation
+  )
+{
+  if (Port != 0) {
+    return EFI_UNSUPPORTED;
+  }
+
+  *Attached    = TRUE;
+  *Orientation = UsbTypeCOrientationUnknown;
+  return EFI_SUCCESS;
+}
+
+/*
  * The ROCK 4D's USB-C port is power only: no DisplayPort.
  */
 EFI_STATUS

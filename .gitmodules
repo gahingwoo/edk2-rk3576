@@ -1,3 +1,6 @@
 [submodule "third_party/edk2"]
 	path = third_party/edk2
 	url = https://github.com/tianocore/edk2
+[submodule "third_party/edk2-extras"]
+	path = third_party/edk2-extras
+	url = https://github.com/gahingwoo/edk2-extras

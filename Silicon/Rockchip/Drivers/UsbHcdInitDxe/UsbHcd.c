@@ -23,6 +23,7 @@
 #include <Protocol/OhciDeviceProtocol.h>
 #include <Protocol/Usb2HostController.h>
 
+#include <Soc.h>
 #include <VarStoreData.h>
 #include "UsbHcd.h"
 
@@ -183,6 +184,62 @@ Dwc3CoreInit (
   return EFI_SUCCESS;
 }
 
+/**
+  The PHY interface settings and quirks both roles want, once the port
+  capability direction is set.
+**/
+STATIC
+VOID
+Dwc3CommonSetup (
+  IN  UINTN    UsbReg,
+  IN  BOOLEAN  SuperSpeedEnabled
+  )
+{
+  DWC3  *Dwc3Reg;
+
+  Dwc3Reg = (VOID *)(UsbReg + DWC3_REG_OFFSET);
+
+  Dwc3SetFladj (Dwc3Reg, GFLADJ_30MHZ_DEFAULT);
+
+  /* UTMI+ mode */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_USBTRDTIM_MASK, DWC3_GUSB2PHYCFG_USBTRDTIM (5));
+  MmioOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], DWC3_GUSB2PHYCFG_PHYIF);
+
+  /* snps,dis_enblslpm_quirk */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_ENBLSLPM, 0);
+  /* snps,dis-u2-freeclk-exists-quirk */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_U2_FREECLK_EXISTS, 0);
+  /* snps,dis_u2_susphy_quirk */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_SUSPHY, 0);
+  /* snps,dis-del-phy-power-chg-quirk */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], ~DWC3_GUSB3PIPECTL_DEPOCHANGE, 0);
+  /* snps,dis_rxdet_inp3_quirk (GUSB3PIPECTL bit 28):
+   * Prevent SS Rx.Detect when the pipe PHY is in P3 (low-power / SS.Inactive)
+   * state. Without this bit the DWC3 may repeatedly assert Rx.Detect on a
+   * pipe that is transitioning through P3, causing false CCS events.
+   * Present in the vendor DTS for usb_drd1; applied here to all controllers.
+   * This does NOT disable initial SS link training from Polling state. */
+  MmioOr32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], DWC3_GUSB3PIPECTL_DISRXDETINP3);
+  /* snps,dis-tx-ipgap-linecheck-quirk */
+  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_TX_IPGAP_LINECHECK_DIS);
+  /* snps,parkmode-disable-ss-quirk */
+  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_PARKMODE_DISABLE_SS);
+  /* snps,parkmode-disable-hs-quirk */
+  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_PARKMODE_DISABLE_HS);
+
+  /* Set max speed.
+   * DCFG[2:0] (DEVSPD) is reserved/unused in HOST mode per DWC3 spec, but
+   * setting it to the controller's actual capability makes the intent clear. */
+  MmioAndThenOr32 ((UINTN)&Dwc3Reg->DCfg, ~DCFG_SPEED_MASK,
+                   SuperSpeedEnabled ? DCFG_SPEED_SS : DCFG_SPEED_HS);
+
+  /* snps,dis-u1-entry-quirk and snps,dis-u2-entry-quirk:
+   * Disable SS link U1/U2 entry via GUCTL3 (offset 0xC60C from UsbReg).
+   * GUCTL3 is not in the DWC3 struct; use direct MMIO. */
+  MmioOr32 (UsbReg + DWC3_GUCTL3_OFFSET,
+             DWC3_GUCTL3_DIS_U1_ENTRY | DWC3_GUCTL3_DIS_U2_ENTRY);
+}
+
 STATIC
 EFI_STATUS
 XhciCoreInit (
@@ -278,45 +335,7 @@ XhciCoreInit (
     MicroSecondDelay (20 * 1000);
   }
 
-  Dwc3SetFladj (Dwc3Reg, GFLADJ_30MHZ_DEFAULT);
-
-  /* UTMI+ mode */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_USBTRDTIM_MASK, DWC3_GUSB2PHYCFG_USBTRDTIM (5));
-  MmioOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], DWC3_GUSB2PHYCFG_PHYIF);
-
-  /* snps,dis_enblslpm_quirk */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_ENBLSLPM, 0);
-  /* snps,dis-u2-freeclk-exists-quirk */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_U2_FREECLK_EXISTS, 0);
-  /* snps,dis_u2_susphy_quirk */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb2PhyCfg[0], ~DWC3_GUSB2PHYCFG_SUSPHY, 0);
-  /* snps,dis-del-phy-power-chg-quirk */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], ~DWC3_GUSB3PIPECTL_DEPOCHANGE, 0);
-  /* snps,dis_rxdet_inp3_quirk (GUSB3PIPECTL bit 28):
-   * Prevent SS Rx.Detect when the pipe PHY is in P3 (low-power / SS.Inactive)
-   * state. Without this bit the DWC3 may repeatedly assert Rx.Detect on a
-   * pipe that is transitioning through P3, causing false CCS events.
-   * Present in the vendor DTS for usb_drd1; applied here to all controllers.
-   * This does NOT disable initial SS link training from Polling state. */
-  MmioOr32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], DWC3_GUSB3PIPECTL_DISRXDETINP3);
-  /* snps,dis-tx-ipgap-linecheck-quirk */
-  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_TX_IPGAP_LINECHECK_DIS);
-  /* snps,parkmode-disable-ss-quirk */
-  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_PARKMODE_DISABLE_SS);
-  /* snps,parkmode-disable-hs-quirk */
-  MmioOr32 ((UINTN)&Dwc3Reg->GUctl1, DWC3_GUCTL1_PARKMODE_DISABLE_HS);
-
-  /* Set max speed.
-   * DCFG[2:0] (DEVSPD) is reserved/unused in HOST mode per DWC3 spec, but
-   * setting it to the controller's actual capability makes the intent clear. */
-  MmioAndThenOr32 ((UINTN)&Dwc3Reg->DCfg, ~DCFG_SPEED_MASK,
-                   SuperSpeedEnabled ? DCFG_SPEED_SS : DCFG_SPEED_HS);
-
-  /* snps,dis-u1-entry-quirk and snps,dis-u2-entry-quirk:
-   * Disable SS link U1/U2 entry via GUCTL3 (offset 0xC60C from UsbReg).
-   * GUCTL3 is not in the DWC3 struct; use direct MMIO. */
-  MmioOr32 (UsbReg + DWC3_GUCTL3_OFFSET,
-             DWC3_GUCTL3_DIS_U1_ENTRY | DWC3_GUCTL3_DIS_U2_ENTRY);
+  Dwc3CommonSetup (UsbReg, SuperSpeedEnabled);
 
   return Status;
 }
@@ -948,6 +967,7 @@ UsbReadyToBootCallback (
  */
 #define RK3576_USB_GRF_USB3OTG0_CON1  0x2601E030UL
 #define RK3576_USB3OTG0_U3_PORT_EN    0x1100U
+#define RK3576_USB3OTG0_U3_PORT_DIS   0x0188U
 
 /*
  * The USB3 half of the RK3576 USB/DP combo PHY (the PHY behind DRD0's U3
@@ -1510,6 +1530,57 @@ UsbExitBootServicesCallback (
   }
 }
 
+EFI_STATUS
+UsbHcdDeviceModeInit (
+  IN     USB_TYPEC_ORIENTATION  Orientation,
+  IN OUT BOOLEAN                *SuperSpeed
+  )
+{
+  EFI_STATUS  Status;
+  DWC3        *Dwc3Reg;
+
+  Dwc3Reg = (VOID *)(USB_DRD0_BASE + DWC3_REG_OFFSET);
+
+  //
+  // PHY first, then the core, as Linux does it.  The U3 port only with its
+  // PHY running, as at ExitBootServices above.
+  //
+  if (*SuperSpeed) {
+    *SuperSpeed = Rk3576UsbDpPhyUsb3Init (Orientation, FALSE);
+  }
+
+  MmioWrite32 (
+    RK3576_USB_GRF_USB3OTG0_CON1,
+    (0xFFFFU << 16) | (*SuperSpeed ? RK3576_USB3OTG0_U3_PORT_EN : RK3576_USB3OTG0_U3_PORT_DIS)
+    );
+
+  Status = Dwc3CoreInit (Dwc3Reg);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (*SuperSpeed) {
+    MmioAnd32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], ~(UINT32)DWC3_GUSB3PIPECTL_SUSPHY);
+  } else {
+    MmioOr32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], DWC3_GUSB3PIPECTL_SUSPHY);
+  }
+
+  Dwc3SetMode (Dwc3Reg, DWC3_GCTL_PRTCAP_DEVICE);
+  Dwc3CommonSetup (USB_DRD0_BASE, *SuperSpeed);
+  // Not on DRD0, see UsbExitBootServicesCallback.
+  MmioAnd32 ((UINTN)&Dwc3Reg->GUsb3PipeCtl[0], ~(UINT32)DWC3_GUSB3PIPECTL_DISRXDETINP3);
+  XhciSetBeatBurstLength (USB_DRD0_BASE);
+  return EFI_SUCCESS;
+}
+
+VOID
+UsbHcdDeviceModeOff (
+  VOID
+  )
+{
+  MmioWrite32 (RK3576_USB_GRF_USB3OTG0_CON1, (0xFFFFU << 16) | RK3576_USB3OTG0_U3_PORT_DIS);
+}
+
 /**
   The Entry Point of module. It follows the standard UEFI driver model.
 
@@ -1598,6 +1669,10 @@ InitializeUsbHcd (
                     Usb2HcEvent,
                     &gUsb2HcRegistration
                     );
+  }
+
+  if (!EFI_ERROR (Status)) {
+    UsbDevicePortInstall ();
   }
 
   return Status;

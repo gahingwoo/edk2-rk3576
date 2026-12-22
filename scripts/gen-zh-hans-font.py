@@ -13,7 +13,9 @@
 #
 #   - every .uni file in this repository (git ls-files), and
 #   - the added lines of every patches/*.patch that touches a .uni file
-#     (the TianoCore menus are translated through those patches).
+#     (the TianoCore menus are translated through those patches), and
+#   - UsbDiskModeStrings.uni of the edk2-extras submodule, the one module
+#     this tree builds from there.  Skipped when it is not checked out.
 #
 # Usage:
 #   gen-zh-hans-font.py check [--edk2 DIR]
@@ -192,8 +194,11 @@ def width_errors(text):
 def repo_uni_files():
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "*.uni"],
                          check=True, capture_output=True, text=True).stdout
-    return [os.path.join(ROOT, p) for p in out.split()
-            if not p.startswith("third_party/")]
+    files = [os.path.join(ROOT, p) for p in out.split()
+             if not p.startswith("third_party/")]
+    extra = os.path.join(ROOT, "third_party", "edk2-extras", "ExtrasPkg",
+                         "Drivers", "UsbDiskModeDxe", "UsbDiskModeStrings.uni")
+    return files + ([extra] if os.path.isfile(extra) else [])
 
 
 def patch_uni_hunks():

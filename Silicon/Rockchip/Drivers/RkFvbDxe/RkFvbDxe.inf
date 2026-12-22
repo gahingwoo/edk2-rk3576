@@ -32,6 +32,7 @@
   MdePkg/MdePkg.dec
   Silicon/Rockchip/RockchipPkg.dec
   Silicon/Rockchip/RK3576/RK3576.dec
+  ExtrasPkg/ExtrasPkg.dec
 
 [LibraryClasses]
   BaseLib
@@ -75,6 +76,7 @@
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiResetNotificationProtocolGuid
   gRockchipFirmwareBootDeviceProtocolGuid
+  gExtrasDiskHandoverProtocolGuid
   gEfiVariableWriteArchProtocolGuid
 
 [FixedPcd]

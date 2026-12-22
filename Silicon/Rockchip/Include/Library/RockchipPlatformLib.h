@@ -110,6 +110,33 @@ UsbTypeCGetOrientation (
   );
 
 //
+// The port as a USB device (USB disk mode, UsbHcdInitDxe/UsbDevicePort.c).
+// Only for a board that sets PcdUsbDevicePortConnector.
+//
+
+/**
+  Stop supplying VBUS to the port and, on USB-C, present Rd on both CC
+  lines, which a PC answers by turning its own VBUS on.  Until the reset.
+**/
+EFI_STATUS
+EFIAPI
+UsbDevicePortPrepare (
+  IN UINT32  Port
+  );
+
+/**
+  Whether a PC, or a cable to one, is plugged in, and which way round.  A
+  port that cannot tell answers TRUE and Unknown.
+**/
+EFI_STATUS
+EFIAPI
+UsbDevicePortAttached (
+  IN  UINT32                 Port,
+  OUT BOOLEAN                *Attached,
+  OUT USB_TYPEC_ORIENTATION  *Orientation
+  );
+
+//
 // DisplayPort Alt Mode on a USB-C port, entered by the board when the
 // "USB-C DisplayPort" setup option is on (docs/usbc-dp.md).  Called by
 // UsbHcd's ExitBootServices handler right after UsbTypeCGetOrientation,
