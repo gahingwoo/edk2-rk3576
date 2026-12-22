@@ -265,8 +265,8 @@ SetupConfigTableVariables (
   }
 
   //
-  // Pin40Uart / Pin40RhProxy: the 40-pin header's UARTs, and its GPIO, I2C
-  // and SPI for applications.  Shown only on a board whose library and
+  // Pin40Uart / Pin40RhProxy / Pin40Pwm: the 40-pin header's UARTs, its GPIO,
+  // I2C and SPI for applications, and its PWM pins.  Shown only on a board whose library and
   // AcpiTables describe its header (Pin40Supported).
   //
   Var8   = FixedPcdGetBool (PcdPin40Supported) ? 1 : 0;
@@ -302,6 +302,19 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdPin40RhProxy, FixedPcdGet8 (PcdPin40RhProxyDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"Pin40Pwm",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status)) {
+    Status = PcdSet8S (PcdPin40Pwm, FixedPcdGet8 (PcdPin40PwmDefault));
     ASSERT_EFI_ERROR (Status);
   }
 

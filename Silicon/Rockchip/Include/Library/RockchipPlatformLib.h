@@ -212,17 +212,18 @@ PlatformSdioWifiInit (
   );
 
 /*
- * The board's 40-pin header, for the "40-pin UART" and "40-pin GPIO/I2C/SPI
- * for apps" setup options (PcdPin40Uart, PcdPin40RhProxy).  RK3576Dxe does
- * the work from this description: clocks of the listed controllers (UARTs
- * from xin24m, I2C and SPI from their 200 MHz default parent), then the
- * pin functions.  The board's AcpiTables describe the same controllers and
- * pins (its UART and RhProxy SSDTs); the two must agree.
+ * The board's 40-pin header, for the "40-pin UART", "40-pin GPIO/I2C/SPI
+ * for apps" and "40-pin PWM" setup options (PcdPin40Uart, PcdPin40RhProxy,
+ * PcdPin40Pwm).  RK3576Dxe does the work from this description: clocks of
+ * the listed controllers (UARTs and PWMs from xin24m, I2C and SPI from
+ * their 200 MHz default parent), then the pin functions.  The board's AcpiTables describe the same controllers and
+ * pins (its UART, RhProxy and PWM SSDTs); the two must agree.
  *
- * Uart/I2c/Spi are controller numbers (UARTn, I2Cn, SPIn).  UartPins are
+ * Uart/I2c/Spi/Pwm are controller numbers (UARTn, I2Cn, SPIn, PWMn).  UartPins are
  * applied with the UART option, BusPins (I2C and SPI) with the RhProxy
  * option, GpioPins (the pins RhProxy exposes as GPIOs, function 0, pull left
- * as it is) with the RhProxy option too.  The debug console UART (UART0)
+ * as it is) with the RhProxy option too, except those another option uses,
+ * PwmPins with the PWM option.  The debug console UART (UART0)
  * must never be listed.
  */
 #define PIN40_MAX_CONTROLLERS  4
@@ -240,6 +241,10 @@ typedef struct {
   UINT32                      BusPinCount;
   CONST GPIO_IOMUX_CONFIG     *GpioPins;
   UINT32                      GpioPinCount;
+  UINT8                       PwmCount;
+  UINT8                       Pwm[PIN40_MAX_CONTROLLERS];
+  CONST GPIO_IOMUX_CONFIG     *PwmPins;
+  UINT32                      PwmPinCount;
 } PIN40_CONFIG;
 
 /*

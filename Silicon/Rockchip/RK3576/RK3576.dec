@@ -147,10 +147,10 @@
   # never touches the SARADC resets; Saradc.asl says why.
   #
   gRK3576TokenSpaceGuid.PcdRk3576SaradcClockInit|FALSE|BOOLEAN|0x00010360
-  # The 40-pin header for Windows applications (both experimental, both off
-  # by default, both shown only where PcdPin40Supported is TRUE: a board
+  # The 40-pin header for Windows applications (all experimental, all off
+  # by default, all shown only where PcdPin40Supported is TRUE: a board
   # whose library returns a header description from PlatformGetPin40Config
-  # and whose AcpiTables carry the two SSDTs below).
+  # and whose AcpiTables carry the three SSDTs below).
   #
   #   PcdPin40Uart (default PcdPin40UartDefault): RK3576Dxe clocks the
   #   header's UARTs from xin24m and muxes their TX/RX pins, and
@@ -164,9 +164,16 @@
   #   ID "RKRHPX", \_SB.RHPX, MSFT8000) that hands them to
   #   Windows.Devices.Gpio, .I2c and .Spi.
   #
+  #   PcdPin40Pwm (default PcdPin40PwmDefault): RK3576Dxe clocks the
+  #   header's PWM controllers from xin24m and muxes their pins, and
+  #   RK3576AcpiPlatformDxe installs the PWM SSDT (OEM table ID "RKPWM40",
+  #   one _HID RKCP3007 per channel, woa-rockchip rkpwm).  The RhProxy table
+  #   then leaves those pins out of its GPIO list.
+  #
   gRK3576TokenSpaceGuid.PcdPin40Supported|FALSE|BOOLEAN|0x00010309
   gRK3576TokenSpaceGuid.PcdPin40UartDefault|0|UINT8|0x0001030A
   gRK3576TokenSpaceGuid.PcdPin40RhProxyDefault|0|UINT8|0x0001030B
+  gRK3576TokenSpaceGuid.PcdPin40PwmDefault|0|UINT8|0x0001030F
   #
   # Hardware watchdog for an ACPI OS (setup option PcdHwWatchdog, default
   # PcdHwWatchdogDefault, off): RK3576AcpiPlatformDxe prepares WDT_NS and
@@ -327,6 +334,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi|0|UINT8|0x00000306
   gRK3576TokenSpaceGuid.PcdPin40Uart|0|UINT8|0x00000307
   gRK3576TokenSpaceGuid.PcdPin40RhProxy|0|UINT8|0x00000308
+  gRK3576TokenSpaceGuid.PcdPin40Pwm|0|UINT8|0x0000030A
   gRK3576TokenSpaceGuid.PcdUsbcDp|0|UINT8|0x00000309
   gRK3576TokenSpaceGuid.PcdHwWatchdog|0|UINT8|0x00000A00
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|0|UINT8|0x00000A01
