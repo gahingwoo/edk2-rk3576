@@ -1395,14 +1395,16 @@ LcdGraphicsSetMode (
   }
 
   // Update the UEFI mode information
-  This->Mode->Mode = ModeNumber;
-
   LcdGraphicsSetModeInfo (This, This->Mode->Info, Mode, TRUE);
 
   Instance->Mode.SizeOfInfo = sizeof (EFI_GRAPHICS_OUTPUT_MODE_INFORMATION);
 
   This->Mode->FrameBufferBase = VramBaseAddress;
   This->Mode->FrameBufferSize = VramSize;
+
+  // Last: a timer callback that looks at the mode must not see the new
+  // number without its frame buffer.
+  This->Mode->Mode = ModeNumber;
 
   DEBUG ((DEBUG_INFO,
     "[RK3576-GOP] FB installed: %ux%u PPSL=%u stride=%u bytes "
