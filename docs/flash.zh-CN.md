@@ -43,8 +43,13 @@
 **Windows（x64）：** 下面的工具暂时都不能单独写固件。用
 [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) 0.4.1 或更新版本，可以把两种完整的系统写到
 TaishanPi 3M 的 eMMC：Windows 11，以及由本固件启动的 Armbian，两种都会同时写入固件。应用需要瑞芯微自己的驱动，
-用 DriverAssistant 安装（[方法](https://github.com/gahingwoo/maskrom-studio/blob/main/docs/zh-CN/install.md#windows)）。如果换过这块开发板的驱动，请换回瑞芯微官方驱动：
-在设备管理器里卸载该设备（USB ID 2207），勾选删除驱动程序，拔下开发板，再安装瑞芯微的 DriverAssistant。
+用 DriverAssistant 安装（[方法](https://github.com/gahingwoo/maskrom-studio/blob/main/docs/zh-CN/install.md#windows)）。
+
+如果开发板的驱动被换成了 WinUSB（例如用过 Zadig），应用不会写入。删除方法：
+
+1. 让开发板进入 MaskROM 并连上电脑，在设备管理器里找到它，多半在**通用串行总线设备**下（硬件 ID 是 `USB\VID_2207...`）。
+2. 右键点它，选**卸载设备**，勾选删除驱动程序的选项。
+3. 拔下开发板，运行 DriverAssistant 的 `DriverInstall.exe`，再重新进入 MaskROM 并接上。这时它叫 **Rockusb Device**；不是的话再做一遍。
 
 ## 三种写入方法
 

@@ -54,9 +54,16 @@ the tools below. Two complete systems can, onto the TaishanPi 3M's eMMC, with
 Windows 11, and Armbian behind this firmware. Both write the firmware too. The
 app needs Rockchip's own driver, installed with DriverAssistant
 ([how](https://github.com/gahingwoo/maskrom-studio/blob/main/docs/install.md#windows)).
-If you replaced the board's driver, go back to Rockchip's: in Device
-Manager, uninstall the board (USB ID 2207) with the box that deletes the driver
-ticked, unplug it, then install Rockchip's DriverAssistant.
+
+If the board's driver was replaced with WinUSB, by Zadig for example, the app
+does not write. Remove it:
+
+1. Connect the board in MaskROM. In Device Manager find it, often under
+   **Universal Serial Bus devices** (hardware ID `USB\VID_2207...`).
+2. Right-click, **Uninstall device**, tick the box that also deletes the
+   driver.
+3. Unplug the board, run DriverAssistant's `DriverInstall.exe`, enter MaskROM
+   again and connect it. It is now called **Rockusb Device**; if not, repeat.
 
 ## Three ways to write it
 
