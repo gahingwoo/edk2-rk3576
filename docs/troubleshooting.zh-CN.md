@@ -22,4 +22,5 @@
 
 ## 恢复
 
-MaskROM 在 BootROM 里，这里没有任何东西会改写它，所以板子总能重新进入 MaskROM 再写一次。
+MaskROM 在 BootROM 里，这里没有任何东西会改写它，所以板子总能重新进入 MaskROM 再写一次
+（[每块板子的方法](flash.zh-CN.md#让板子进入-maskrom)）。

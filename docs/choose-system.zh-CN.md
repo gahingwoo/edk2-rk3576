@@ -4,6 +4,7 @@
 
 适用于装了两个系统的板子：Windows 和 Armbian（比如用 Maskrom Studio 一起装的），或者两个 Windows
 （eMMC 上的 Windows 10 和 NVMe 上的 Windows 11）。选择列表需要 [0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) 或更新的固件；启动设置、列表里多出的两项和中文界面需要 [0.6.1](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.1)。
+插着 Windows 安装盘时也显示列表，需要 [0.6.3](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.3)；更早的固件要先拔出安装盘。
 
 ## 开机时
 

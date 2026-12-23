@@ -28,7 +28,8 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 ## 开始之前
 
 - 串口（可选）：1500000 8N1。
-- MaskROM：没有按键。把标着 `OTG+DP` 的 USB-C 口接到电脑，短接 `RK3576` 丝印正下方标着 `MSK`
+- MaskROM：把标着 `OTG+DP` 的 USB-C 口接到电脑。固件是 0.6.3 或更新时，按住 RECOVERY 键再上电，两秒后松开。
+  否则短接 `RK3576` 丝印正下方标着 `MSK`
   的两个焊盘再上电。已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
 - BootROM 只从 eMMC 启动，单独一张 SD 卡启动不了。
 
@@ -57,11 +58,11 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 | 按键 | 进入操作系统之前 | Windows 下（ACPI） | Linux 下（设备树） |
 |---|---|---|---|
-| RECOVERY | 无作用 | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
+| RECOVERY | 上电时按住一秒：进入 MaskROM（0.6.3 或更新） | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
 | RESET | 复位开发板 | 复位开发板 | 复位开发板 |
 
 RECOVERY 作为电源按钮，需要 woa-rockchip 的 rk3xsaradc 驱动和设置项 "ADC keys (experimental)"（这块板子默认打开）。
-开机时按住它没有作用：按键要先被看到松开才生效。如果 Windows 在 ADC 设备上出问题，关掉这个设置项，固件就不再碰 ADC。
+Windows 启动前就按着的键，要先松开再按才生效。如果 Windows 在 ADC 设备上出问题，关掉这个设置项，固件就不再碰 ADC。
 
 ## 硬件细节
 

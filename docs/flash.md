@@ -39,7 +39,10 @@ change that is not released yet, and keep the release image to go back to.
   while plugging in the power supply.
 - **ArmSoM CM5-IO:** hold the MaskROM button while powering on. The MaskROM
   port is the USB-C port; unplug anything else from it.
-- **JLCLab (LCKFB) TaishanPi 3M:** no button. Power off, short the two `MSK` pads
+- **JLCLab (LCKFB) TaishanPi 3M:** with firmware 0.6.3 or later on the eMMC,
+  connect the USB-C port marked `OTG+DP` to the computer, hold the RECOVERY key
+  and power on; let go after two seconds. This needs only the SPL on the eMMC,
+  no working UEFI. With older firmware, or when the key does nothing: power off, short the two `MSK` pads
   directly under the `RK3576` silkscreen (photo: `TaishanPi3M-msk-pads.png`
   in the release), connect the USB-C port marked `OTG+DP` and power on.
 - A board running this firmware also enters MaskROM with F4 during the boot
