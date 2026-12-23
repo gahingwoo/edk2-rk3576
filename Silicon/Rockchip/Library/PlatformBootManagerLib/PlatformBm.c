@@ -1088,7 +1088,7 @@ PlatformIsArmbianOnceOption (
   Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
   first instead, so the boot order starts it after the countdown, while
   BootNext and the boot menu still go first.  Not while an OS installation
-  runs (PlatformOsSetupPending), whose restarts must reach that OS.  The variables are only written
+  may run (PlatformOsSetupPending), whose restarts must reach that OS.  The variables are only written
   when something changes.
 **/
 STATIC
@@ -1896,6 +1896,69 @@ PlatformBmUpdateProgress (
 }
 
 /**
+  PlatformPickerNotice () in one line above the boot prompt.  Drawn once:
+  the progress bar clears only its own lines.
+**/
+STATIC
+VOID
+PlatformBmDrawNotice (
+  VOID
+  )
+{
+  STATIC BOOLEAN                       Done;
+  EFI_GRAPHICS_OUTPUT_PROTOCOL         *GraphicsOutput;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  Black;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  Yellow;
+  CHAR16                               *Text;
+  UINTN                                Index;
+  UINTN                                Width;
+  UINTN                                Cell;
+  UINT32                               SizeOfX;
+  UINT32                               SizeOfY;
+
+  if (Done) {
+    return;
+  }
+
+  Done = TRUE;
+  Text = PlatformPickerNotice ();
+  if (Text == NULL) {
+    return;
+  }
+
+  if (!EFI_ERROR (gBS->HandleProtocol (gST->ConsoleOutHandle, &gEfiGraphicsOutputProtocolGuid, (VOID **)&GraphicsOutput))) {
+    SizeOfX = GraphicsOutput->Mode->Info->HorizontalResolution;
+    SizeOfY = GraphicsOutput->Mode->Info->VerticalResolution;
+    Width   = 0;
+    Cell    = EFI_GLYPH_WIDTH;
+    for (Index = 0; Text[Index] != L'\0'; Index++) {
+      if (Text[Index] == WIDE_CHAR) {
+        Cell = 2 * EFI_GLYPH_WIDTH;
+      } else if (Text[Index] == NARROW_CHAR) {
+        Cell = EFI_GLYPH_WIDTH;
+      } else {
+        Width += Cell;
+      }
+    }
+
+    Black.Raw  = 0x00000000;
+    Yellow.Raw = 0x00FFFF00;
+    if (SizeOfY * 48 / 50 > 3 * EFI_GLYPH_HEIGHT) {
+      PrintXY (
+        (SizeOfX > Width) ? (SizeOfX - Width) / 2 : 0,
+        SizeOfY * 48 / 50 - 2 * EFI_GLYPH_HEIGHT - 6,
+        &Yellow.Pixel,
+        &Black.Pixel,
+        L"%s",
+        Text
+        );
+    }
+  }
+
+  FreePool (Text);
+}
+
+/**
   This function is called each second during the boot manager waits the
   timeout.
 
@@ -1928,6 +1991,8 @@ PlatformBootManagerWaitCallback (
   if (EFI_ERROR (Status)) {
     Print (L".");
   }
+
+  PlatformBmDrawNotice ();
 }
 
 /**

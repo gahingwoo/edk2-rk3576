@@ -203,8 +203,28 @@ PlatformIsArmbianOnceOption (
   );
 
 /**
-  TRUE while an OS installation runs: a FAT volume holds \sources\boot.wim
-  or \EFI\Rockchip\os-setup-pending (OsPicker.c).
+  The kind of disk DevicePath is on: "eMMC", "SD", "NVMe", "USB", ...
+  (WindowsBoot.c).
+**/
+CONST CHAR16 *
+PlatformDiskKind (
+  IN EFI_DEVICE_PATH_PROTOCOL  *DevicePath
+  );
+
+/**
+  Why the picker did not list the systems this time, in the language being
+  shown, when an OS installation is the only reason; else NULL.  The caller
+  frees it (OsPicker.c).
+**/
+CHAR16 *
+PlatformPickerNotice (
+  VOID
+  );
+
+/**
+  TRUE while an OS installation may be running, so that Armbian must not be
+  started as the default: a FAT volume holds \sources\boot.wim or
+  \EFI\Rockchip\os-setup-pending (OsPicker.c, WbpHoldArmbian).
 **/
 BOOLEAN
 PlatformOsSetupPending (
