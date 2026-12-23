@@ -14,13 +14,15 @@ them.
 
    ```sh
    gh run download <run-id> -R gahingwoo/edk2-rk3576 -D artifacts
+   mkdir -p rel && cp LICENSES.txt THIRD_PARTY.md rel/
    scripts/features.py release --tag 0.5.0 --out rel artifacts   # or: ... rel out
    ```
 
    `rel/` then has the images named `<Board>-<medium>-edk2-<tag>.img`, the
    `.sfdisk` tables, `FEATURES.json` and `SHA256SUMS.txt`; `features-notes.md`
-   next to it has the feature table. Add `OFL-1.1.txt` (the licence of the
-   built-in Chinese font) and run `sha256sum` again if you add files.
+   next to it has the feature table. `LICENSES.txt` and `THIRD_PARTY.md` have
+   to be in every release: the licences of the code in the images ask for
+   their notices next to a binary. Run `sha256sum` again if you add files.
 2. Write the notes: what changed, a file table, the feature table from
    `features-notes.md`, and "How it was tested" per board, saying which
    board ran which image.
