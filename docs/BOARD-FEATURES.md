@@ -17,6 +17,7 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | Feature | CM5-IO | ROCK 4D | TaishanPi 3M |
 |---|---|---|---|
 | Windows (ACPI tables) | yes | yes | yes |
+| Windows graphics driver switch | yes, on | yes, on | yes, on |
 | Armbian (U-Boot) once | yes | yes | yes |
 | HDMI output | yes | yes | yes |
 | MIPI DSI screen | no | no | yes |
