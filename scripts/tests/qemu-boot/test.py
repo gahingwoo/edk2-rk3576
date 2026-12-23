@@ -582,9 +582,9 @@ def sealed(data):
     return data + struct.pack("<I", zlib.crc32(data))
 
 
-def usb_request(timeout=30, version=1):
-    """NVMe, the PC can write, a plain restart at the timeout."""
-    return sealed(struct.pack("<8sIIII16s", b"USBDAUTO", version, 3, 1, timeout, bytes(range(16, 32))))
+def usb_request(timeout=30, version=1, flags=1):
+    """NVMe, the PC can write unless `flags` say otherwise, a plain restart at the timeout."""
+    return sealed(struct.pack("<8sIIII16s", b"USBDAUTO", version, 3, flags, timeout, bytes(range(16, 32))))
 
 
 USB_CARD = sealed(b"USBDINFO" + struct.pack("<III", 1, 0x35760001, 1))
@@ -629,6 +629,16 @@ def usb_disk_card(m):
     """2026-12-24, TaishanPi 3M: the card was written and no request."""
     m.start()
     m.expect(r"UsbDiskMode: not asked for: no request at sector 56 \(the card", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-person", disks=firmware_disk({56: usb_request(version=2, flags=8), 60: USB_CARD}), limit=150)
+def usb_disk_person(m):
+    """Somebody wants to copy files: read only, and again only once."""
+    m.start()
+    m.expect(TAKEN + " 3, flags 0x8, 30 s", refuse=PICKER)
+    m.expect("UsbDiskMode: NVMe, 131072 blocks of 512 bytes, read only")
+    m.expect(r"UsbDiskMode: over, reason \d+, flush Success", timeout=60)
     m.expect(PICKER, refuse=TAKEN)
 
 
