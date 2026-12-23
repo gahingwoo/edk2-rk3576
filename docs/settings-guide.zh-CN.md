@@ -76,8 +76,8 @@
 
 | 选项 | 作用 | 默认 | 什么时候改 |
 |---|---|---|---|
-| **显示模式**<br>Display Mode | 菜单的分辨率。**原生模式（显示器首选）**由显示器决定。 | 原生模式（显示器首选） | 菜单在显示器上模糊、显示不全或没有画面时，试试 **1920x1080 @ 60 Hz (1080p)**。目前这个选择不能保留：下次启动时固件会改回**原生模式（显示器首选）**。 |
-| **像素时钟 (kHz)**、**水平有效像素**、**水平前沿**、**水平同步宽度**、**水平后沿**、**水平同步极性**、**垂直有效行数**、**垂直前沿**、**垂直同步宽度**、**垂直后沿**、**垂直同步极性**<br>Pixel Clock (kHz), Horizontal Active, Horizontal Front Porch, Horizontal Sync Width, Horizontal Back Porch, Horizontal Sync Polarity, Vertical Active, Vertical Front Porch, Vertical Sync Width, Vertical Back Porch, Vertical Sync Polarity | **自定义模式**使用的时序，只在选了它时出现。 | 25175, 640, 16, 96, 48, -, 480, 10, 2, 33, - | 只有列表里的模式都不行、并且知道显示器的时序时。目前不起作用，原因同上。 |
+| **显示模式**<br>Display Mode | 菜单的分辨率。**原生模式（显示器首选）**由显示器决定。 | 原生模式（显示器首选） | 菜单在显示器上模糊、显示不全或没有画面时，试试 **1920x1080 @ 60 Hz (1080p)**。显示器不支持所选模式时，菜单用显示器自己的模式显示。 |
+| **像素时钟 (kHz)**、**水平有效像素**、**水平前沿**、**水平同步宽度**、**水平后沿**、**水平同步极性**、**垂直有效行数**、**垂直前沿**、**垂直同步宽度**、**垂直后沿**、**垂直同步极性**<br>Pixel Clock (kHz), Horizontal Active, Horizontal Front Porch, Horizontal Sync Width, Horizontal Back Porch, Horizontal Sync Polarity, Vertical Active, Vertical Front Porch, Vertical Sync Width, Vertical Back Porch, Vertical Sync Polarity | **自定义模式**使用的时序，只在选了它时出现。 | 25175, 640, 16, 96, 48, -, 480, 10, 2, 33, - | 只有列表里的模式都不行、并且知道显示器的时序时。 |
 | **输出优先级**<br>Output Priority | 固件查找屏幕的顺序，菜单显示在第一个找到的屏幕上。 | TaishanPi 3M: MIPI0, HDMI0<br>CM5-IO、ROCK 4D: HDMI0 | 接了两个屏幕，菜单却显示在另一个上时。 |
 | **强制输出**<br>Force Output | 没有检测到显示器时也输出画面。 | 启用 | 保持启用。不接屏幕的板子可以禁用，启动会快一点。 |
 | **复制输出**<br>Duplicate Output | 在所有接上的屏幕上显示菜单，都用第一个屏幕的模式。 | 禁用 | 想让两个相似的显示器都显示菜单时。DSI 屏幕和显示器同时接着时不要用：显示器不支持 DSI 屏幕的模式。 |

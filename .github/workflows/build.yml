@@ -26,6 +26,8 @@ jobs:
         run: make -C scripts/tests/osk-toggle-host run
       - name: Connector and mode for the picture (DisplayPolicy.h, HdmiHpd.h)
         run: make -C scripts/tests/display-policy-host run
+      - name: Display Mode kept, migrated once, and within the monitor's EDID
+        run: make -C scripts/tests/display-mode-host run
       - name: Recovery key in the SPL (dnl-key.h of the U-Boot patch)
         run: make -C scripts/tests/dnl-key-host run
       - name: Settings read from the setup forms (features.py)

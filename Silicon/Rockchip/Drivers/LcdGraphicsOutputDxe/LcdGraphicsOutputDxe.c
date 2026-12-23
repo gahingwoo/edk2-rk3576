@@ -26,6 +26,7 @@
 
 #include "LcdGraphicsOutputDxe.h"
 #include "DisplayPolicy.h"
+#include "EdidLimits.h"
 
 STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 
@@ -542,6 +543,105 @@ SetupAllDisplays (
 }
 
 STATIC
+UINT32
+ValidEdidSize (
+  IN CONST UINT8  *Edid
+  );
+
+/**
+  The porches and sync widths of a custom mode: the range the setup menu
+  offers.  A stored mode can be older than the menu, or written by a tool.
+**/
+STATIC
+BOOLEAN
+IsCustomBlankingSupported (
+  IN CONST DISPLAY_MODE  *Mode
+  )
+{
+  UINTN   Index;
+  UINT32  Horizontal[] = { Mode->HFrontPorch, Mode->HSync, Mode->HBackPorch };
+  UINT32  Vertical[]   = { Mode->VFrontPorch, Mode->VSync, Mode->VBackPorch };
+
+  for (Index = 0; Index < ARRAY_SIZE (Horizontal); Index++) {
+    if ((Horizontal[Index] < VOP_HORIZONTAL_BLANK_MIN) ||
+        (Horizontal[Index] > VOP_HORIZONTAL_BLANK_MAX) ||
+        (Vertical[Index] < VOP_VERTICAL_BLANK_MIN) ||
+        (Vertical[Index] > VOP_VERTICAL_BLANK_MAX))
+    {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
+}
+
+STATIC
+int
+VicLimits (
+  unsigned int  Vic,
+  EDID_LIMITS   *Limits
+  )
+{
+  CONST DISPLAY_MODE  *Mode;
+
+  //
+  // The list calls a mode without a code 0.
+  //
+  Mode = (Vic != 0) ? GetPredefinedDisplayModeByVic ((UINT8)Vic) : NULL;
+  if (Mode == NULL) {
+    return 0;
+  }
+
+  Limits->Width  = Mode->HActive;
+  Limits->Height = Mode->VActive;
+  Limits->Clock  = Mode->OscFreq;
+  return 1;
+}
+
+/**
+  Whether the mode chosen in setup can show on this HDMI monitor.  Without a
+  readable EDID only the link's own limits count: the choice may be there
+  because the monitor's EDID is broken.
+**/
+STATIC
+BOOLEAN
+CanShowChosenMode (
+  IN CONNECTOR_STATE     *ConnectorState,
+  IN CONST DISPLAY_MODE  *Mode
+  )
+{
+  EDID_LIMITS         Limits;
+  UINT32              Size;
+  CONST DISPLAY_MODE  *Preferred;
+
+  if (!IsDisplayModeSupported (ConnectorState, Mode)) {
+    return FALSE;
+  }
+
+  Size = ValidEdidSize (ConnectorState->Edid);
+  if (Size == 0) {
+    return TRUE;
+  }
+
+  EdlRead (&Limits, ConnectorState->Edid, Size, VicLimits);
+  Preferred = &ConnectorState->SinkInfo.PreferredMode;
+  EdlAdd (&Limits, Preferred->HActive, Preferred->VActive, Preferred->OscFreq);
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: %ux%u %u kHz, the monitor takes up to %ux%u %u kHz\n",
+    __func__,
+    Mode->HActive,
+    Mode->VActive,
+    Mode->OscFreq,
+    Limits.Width,
+    Limits.Height,
+    Limits.Clock
+    ));
+
+  return EdlFits (&Limits, Mode->HActive, Mode->VActive, Mode->OscFreq) ? TRUE : FALSE;
+}
+
+STATIC
 EFI_STATUS
 GetSupportedDisplayModes (
   IN LCD_INSTANCE   *Instance,
@@ -599,7 +699,8 @@ GetSupportedDisplayModes (
             (Mode->HActive < VOP_HORIZONTAL_RES_MIN) ||
             (Mode->HActive > VOP_HORIZONTAL_RES_MAX) ||
             (Mode->VActive < VOP_VERTICAL_RES_MIN) ||
-            (Mode->VActive > VOP_VERTICAL_RES_MAX))
+            (Mode->VActive > VOP_VERTICAL_RES_MAX) ||
+            !IsCustomBlankingSupported (Mode))
         {
           Mode = NULL;
           DEBUG ((DEBUG_ERROR, "%a: Custom mode unsupported!\n", __func__));
@@ -615,6 +716,17 @@ GetSupportedDisplayModes (
         __func__,
         ModePreset->Preset
         ));
+    }
+
+    //
+    // The setting stays as it is: it applies again when a monitor that can
+    // show it is connected.
+    //
+    if ((Mode != NULL) && (Mode != &SinkInfo->PreferredMode) && (Kind == DSP_HDMI) &&
+        !CanShowChosenMode (&DisplayState->ConnectorState, Mode))
+    {
+      DEBUG ((DEBUG_WARN, "%a: the monitor cannot show the chosen mode, using its own\n", __func__));
+      Mode = (SinkInfo->PreferredMode.OscFreq != 0) ? &SinkInfo->PreferredMode : NULL;
     }
   }
 
