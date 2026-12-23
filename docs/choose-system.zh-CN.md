@@ -4,6 +4,7 @@
 
 适用于装了两个系统的板子：Windows 和 Armbian（比如用 Maskrom Studio 一起装的），或者两个 Windows
 （eMMC 上的 Windows 10 和 NVMe 上的 Windows 11）。选择列表需要 [0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) 或更新的固件；启动设置、列表里多出的两项和中文界面需要 [0.6.1](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.1)。
+插着 Windows 安装盘时也显示列表，需要 [0.6.3](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.3)；更早的固件要先拔出安装盘。
 
 ## 开机时
 
@@ -43,7 +44,9 @@ Maskrom Studio 同时安装 Windows 和 Armbian 时会设置默认系统和等�
   找不到时按 Remembered 处理。
 - 一次只认一个 Armbian：SD 卡和 eMMC 上都有 Armbian 时，列表里仍然只有一项 Armbian (U-Boot)，用的是 SD 卡上的 U-Boot，它通常也会启动 SD 卡上的系统。要启动 eMMC 上的 Armbian，先拔掉 SD 卡。
 - 操作系统要求的重启（"重启到"、BootNext）直接启动目标，不显示列表。
-- 安装 Windows 期间不显示列表，也不把 Armbian 当默认系统启动，这样 Windows 安装才能完成。固件根据 FAT 卷上的
-  `\sources\boot.wim`（Windows 安装盘或 WinPE，也包括一直插着的 U 盘）或 `\EFI\Rockchip\os-setup-pending`
-  （Maskrom Studio 在 Windows 安装完成前放在 Windows 的 ESP 上）来判断。
+- 安装 Windows 期间不显示列表，启动提示上方会有一行说明。指的是板子正在启动 Windows 安装盘（带
+  `\sources\boot.wim` 的卡或 U 盘），或者 `\EFI\Rockchip\os-setup-pending` 还在
+  （Maskrom Studio 在 Windows 安装完成前放在 Windows 的 ESP 上）。
+- 只是插着没用的 Windows 安装盘，会在列表里多出一项 "Windows installer (SD)"。用完请拔出：它插着的时候，
+  Armbian 不会作为默认系统启动。
 - 给工具用的变量：见[设置项参考](settings.zh-CN.md)。

@@ -25,4 +25,5 @@ and attach it to an [issue](https://github.com/gahingwoo/edk2-rk3576/issues).
 ## Recovery
 
 MaskROM is in the BootROM and nothing here writes it, so a board can always
-be put back into MaskROM and written again.
+be put back into MaskROM and written again
+([how, for each board](flash.md#put-the-board-in-maskrom)).

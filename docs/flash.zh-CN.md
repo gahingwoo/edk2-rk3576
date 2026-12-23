@@ -34,7 +34,9 @@
 - **Radxa ROCK 4D：** 用 USB-A 对 USB-A 线把上方的 USB 3.0 口接到电脑（USB-C 口只供电），
   按住 MaskROM 键再插电源。
 - **ArmSoM CM5-IO：** 按住 MaskROM 键再上电。MaskROM 口就是 USB-C 口，先拔掉上面接的其他东西。
-- **JLCLab (LCKFB) TaishanPi 3M：** 没有按键。断电，短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
+- **JLCLab (LCKFB) TaishanPi 3M：** eMMC 上是 0.6.3 或更新的固件时，把标着 `OTG+DP` 的 USB-C 口接到电脑，
+  按住 RECOVERY 键再上电，两秒后松开。只要 eMMC 上的 SPL 还在就行，UEFI 坏了也能用。
+  固件更旧，或者按键没有反应时：断电，短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
   （照片见正式版附件 `TaishanPi3M-msk-pads.png`），把标着 `OTG+DP` 的 USB-C 口接到电脑，上电。
 - 已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
 

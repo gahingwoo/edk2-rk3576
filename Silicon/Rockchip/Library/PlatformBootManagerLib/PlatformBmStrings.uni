@@ -31,6 +31,9 @@
 #string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
 #string STR_PICKER_CONTINUE    #language en-US "Continue normal boot"
 #string STR_PICKER_SETUP       #language en-US "Enter Setup"
+// Instead of the list; %s is the kind of medium (SD, USB).
+#string STR_PICKER_SETUP_RUNS  #language en-US "Windows setup is not done yet: no list of systems this time."
+#string STR_PICKER_INSTALLER   #language en-US "Starting the Windows installer (%s). Take it out to get the list of systems."
 
 // The "Boot Settings" page (BootSettingsVfr.vfr, BootSettings.c).
 #string STR_NULL_STRING                 #language en-US ""
@@ -64,6 +67,8 @@
 #string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"
 #string STR_PICKER_CONTINUE    #language zh-Hans "\wide继续常规启动\narrow"
 #string STR_PICKER_SETUP       #language zh-Hans "\wide进入固件设置\narrow"
+#string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"
+#string STR_PICKER_INSTALLER   #language zh-Hans "\wide正在启动\narrow Windows \wide安装盘（\narrow%s\wide）。要列出系统，请先拔出它。\narrow"
 
 #string STR_NULL_STRING                 #language zh-Hans ""
 #string STR_BOOT_SETTINGS_TITLE         #language zh-Hans "\wide启动设置\narrow"

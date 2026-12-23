@@ -147,6 +147,14 @@ WindowsDiskKind (
   return L"disk";
 }
 
+CONST CHAR16 *
+PlatformDiskKind (
+  IN EFI_DEVICE_PATH_PROTOCOL  *DevicePath
+  )
+{
+  return WindowsDiskKind (DevicePath);
+}
+
 /**
   The partition node of a device path: the first one (a short-form option
   starts with it), or NULL.
