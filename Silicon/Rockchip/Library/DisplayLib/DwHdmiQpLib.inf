@@ -25,6 +25,7 @@
 [Sources.common]
   DwHdmiQpLib.c
   DwHdmiQpAudio.c
+  HdmiHpd.h
   PhyRockchipSamsungHdptxHdmi.c
 
 [LibraryClasses]
