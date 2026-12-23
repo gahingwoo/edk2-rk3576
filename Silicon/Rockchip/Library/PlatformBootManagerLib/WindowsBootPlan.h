@@ -461,6 +461,74 @@ WbpPickDefault (
 
 /* ---- the boot-time system picker (OsPicker.c) ---- */
 
+/*
+ * Whether an OS installation runs, so that the picker stays away and the
+ * boot order is followed unasked.
+ *
+ * The marker \EFI\Rockchip\os-setup-pending says so by itself.
+ * \sources\boot.wim (a Windows installer or WinPE) does only when the boot
+ * order starts the medium it is on: an installer card left in the slot of a
+ * board that starts something else is not an installation.
+ *
+ *   Marker      some volume holds the marker
+ *   WimCount    how many volumes hold boot.wim
+ *   Where[i]    for each option in BootOrder order: on a medium with
+ *               boot.wim, on another one, or nowhere.  Nowhere is every
+ *               option the boot order would pass over or that is not a disk:
+ *               inactive, its partition or file not there, a disk without a
+ *               loader (an empty eMMC boot partition), the network, and
+ *               "Armbian (U-Boot)", which an installation holds back.
+ *
+ * With boot.wim and no option that starts anything, the boot manager will
+ * find the medium itself: an installation, too.
+ */
+#define WBP_WHERE_NOWHERE  0u
+#define WBP_WHERE_OTHER    1u
+#define WBP_WHERE_MEDIUM   2u
+
+#define WBP_SETUP_NONE     0u
+#define WBP_SETUP_MARKER   1u
+#define WBP_SETUP_MEDIUM   2u
+
+WBP_INLINE wbp_u32
+WbpSetupRuns (
+  int           Marker,
+  wbp_u32       WimCount,
+  const wbp_u8  *Where,
+  wbp_u32       OptionCount
+  )
+{
+  wbp_u32  Index;
+
+  if (Marker) {
+    return WBP_SETUP_MARKER;
+  }
+
+  if (WimCount == 0) {
+    return WBP_SETUP_NONE;
+  }
+
+  for (Index = 0; Index < OptionCount; Index++) {
+    if (Where[Index] != WBP_WHERE_NOWHERE) {
+      return (Where[Index] == WBP_WHERE_MEDIUM) ? WBP_SETUP_MEDIUM : WBP_SETUP_NONE;
+    }
+  }
+
+  return WBP_SETUP_MEDIUM;
+}
+
+/*
+ * Whether "Armbian (U-Boot)" must not be the default this boot.  Wider than
+ * WbpSetupRuns: Windows setup started from the user's own stick restarts
+ * into the Windows on the disk, with the stick still in and no marker, and
+ * Armbian first in the boot order would take that restart.
+ */
+WBP_INLINE int
+WbpHoldArmbian (int Marker, wbp_u32 WimCount)
+{
+  return Marker || (WimCount != 0);
+}
+
 #define WBP_PICKER_TIMEOUT_MAX  30u   /* seconds; OsPickerTimeout above it reads as the default */
 
 /*
@@ -470,7 +538,7 @@ WbpPickDefault (
  *   Systems      how many systems it would list (Windows entries, Armbian)
  *   HasBootNext  BootNext is set: that boot goes first, unasked
  *   ToFirmwareUi OsIndications asks for setup
- *   SetupPending an OS installation runs (\EFI\Rockchip\os-setup-pending)
+ *   SetupPending an OS installation runs (WbpSetupRuns)
  *   HotkeyTyped  a setup or boot hotkey was typed before the picker
  */
 WBP_INLINE int

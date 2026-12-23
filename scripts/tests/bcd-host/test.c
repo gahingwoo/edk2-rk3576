@@ -416,6 +416,46 @@ static void default_tests(void)
         CHECK(!WbpPickerShown(3, 2, 0, 1, 0, 0), "OsIndications asks for setup");
         CHECK(!WbpPickerShown(3, 2, 0, 0, 0, 1), "a hotkey typed before");
         CHECK(!WbpPickerShown(3, 2, 0, 0, 1, 0), "an OS installation runs");
+        {
+            /* What feeds SetupPending: the boot order as the firmware sees it,
+             * O another disk, M the medium with boot.wim, . nothing to start
+             * (partition gone, empty disk, network, Armbian). */
+            static const struct { const char *order; int marker; wbp_u32 wims; wbp_u32 systems; int shown; int hold; const char *what; } S[] = {
+                { "O",    0, 0, 2, 1, 0, "two systems, no installer" },
+                { "OOM",  0, 1, 3, 1, 1, "installer card left in the slot: listed as one more" },
+                { "O",    0, 1, 2, 1, 1, "one Windows and a card the boot order does not know: both listed" },
+                { "O.",   0, 2, 4, 1, 1, "a card and a stick" },
+                { "MO",   0, 1, 3, 0, 1, "the boot order starts the installer" },
+                { ".M",   0, 1, 2, 0, 1, "staged on the eMMC, settings kept: the old Windows entry is gone" },
+                { "...M", 0, 1, 2, 0, 1, "empty eMMC boot partitions, the network and Armbian before it" },
+                { "..OM", 0, 1, 3, 1, 1, "the first that starts is another disk" },
+                { "",     0, 1, 2, 0, 1, "no boot order yet: the boot manager will find the installer" },
+                { "...",  0, 1, 2, 0, 1, "nothing in the boot order starts" },
+                { "O",    1, 0, 2, 0, 1, "Maskrom Studio's marker: setup's restarts, card renamed or out" },
+                { "O",    1, 1, 3, 0, 1, "the marker with the installer still in" },
+                { "M",    0, 1, 2, 0, 1, "new Windows next to the staged WinPE on one eMMC" },
+                { "MO",   0, 1, 1, 0, 1, "one entry: no list anyway" },
+            };
+            size_t i, k;
+
+            for (i = 0; i < sizeof S / sizeof S[0]; i++) {
+                wbp_u8 where[8];
+                size_t len = strlen(S[i].order);
+                wbp_u32 why;
+
+                for (k = 0; k < len; k++) {
+                    where[k] = S[i].order[k] == 'M' ? WBP_WHERE_MEDIUM : S[i].order[k] == 'O' ? WBP_WHERE_OTHER : WBP_WHERE_NOWHERE;
+                }
+
+                why = WbpSetupRuns(S[i].marker, S[i].wims, where, (wbp_u32)len);
+                CHECK(WbpPickerShown(3, S[i].systems, 0, 0, why != WBP_SETUP_NONE, 0) == S[i].shown, "%s", S[i].what);
+                CHECK(WbpHoldArmbian(S[i].marker, S[i].wims) == S[i].hold, "Armbian: %s", S[i].what);
+                CHECK((why == WBP_SETUP_MARKER) == (S[i].marker != 0), "the marker is named as the reason");
+            }
+
+            CHECK(WbpSetupRuns(0, 0, NULL, 0) == WBP_SETUP_NONE, "no installer: the boot order is not looked at");
+            CHECK(WbpSetupRuns(1, 0, NULL, 0) == WBP_SETUP_MARKER, "marker: nor here");
+        }
         CHECK(WbpPickerKey(WBP_SCAN_UP, 0, 2, &n) == WBP_KEY_UP, "Up");
         CHECK(WbpPickerKey(WBP_SCAN_LEFT, 0, 2, &n) == WBP_KEY_UP, "Left");
         CHECK(WbpPickerKey(WBP_SCAN_DOWN, 0, 2, &n) == WBP_KEY_DOWN, "Down");

@@ -61,9 +61,12 @@ and Armbian together.
   the Armbian on the eMMC.
 - A restart that an OS asks for ("restart into", BootNext) goes there
   without the list.
-- While a Windows installation runs, there is no list and Armbian is not
-  started as the default, so Windows setup can finish. The firmware sees
-  that from a FAT volume holding `\sources\boot.wim` (a Windows installer
-  or WinPE, also a USB stick left in) or `\EFI\Rockchip\os-setup-pending`
-  (Maskrom Studio puts it on the Windows ESP until setup is done).
+- While a Windows installation runs, there is no list, and a line above the
+  boot prompt says so. That is when the board starts a Windows installer (a
+  card or stick with `\sources\boot.wim`), or while
+  `\EFI\Rockchip\os-setup-pending` is there (Maskrom Studio puts it on the
+  Windows ESP until setup is done).
+- A Windows installer that is only left in the slot is one more entry of the
+  list, "Windows installer (SD)". Take it out when you are done: as long as
+  it is in, Armbian is not started as the default.
 - Variables, for tools: [settings reference](settings.md).

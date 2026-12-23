@@ -35,13 +35,19 @@
  *  boots something once), when OsIndications asks for setup, or when a
  *  setup or boot hotkey was typed before it appeared.
  *
- *  Nor while an OS installation runs: a FAT volume holds \sources\boot.wim
- *  (a Windows installer or WinPE, which the boot order then starts) or
- *  \EFI\Rockchip\os-setup-pending (put on the new Windows ESP by an
- *  installer, Maskrom Studio, until SetupComplete.cmd takes it away).  Then
- *  the boot order is followed unasked and Armbian is not started as the
- *  default (PlatformBm.c), so that the restarts of a Windows setup reach
- *  Windows.
+ *  Nor while an OS installation runs (WbpSetupRuns, WindowsBootPlan.h): a
+ *  FAT volume holds \EFI\Rockchip\os-setup-pending (put on the new Windows
+ *  ESP by an installer, Maskrom Studio, until SetupComplete.cmd takes it
+ *  away), or the boot order starts a medium with \sources\boot.wim (a
+ *  Windows installer or WinPE).  Then the boot order is followed unasked,
+ *  and a line above the boot prompt says why there is no list
+ *  (PlatformPickerNotice).
+ *
+ *  boot.wim on any other medium, an installer card left in the slot, is one
+ *  more entry of the list, "Windows installer (SD)", never the default.  It
+ *  still keeps Armbian from being started as the default (PlatformBm.c):
+ *  the restarts of a Windows setup started from the user's own stick have
+ *  to reach Windows.
  *
  *  Language: the picker's own texts (title, "(default)", the hints, the
  *  countdown) come from PlatformBmStrings.uni through HiiGetString (), in
@@ -171,67 +177,395 @@ STATIC CHAR16  *mText[PickerTextCount];
 //
 extern EFI_EVENT  mBmHotkeyTriggered;
 
+//
+// What the FAT volumes hold, looked at once per boot, the first time it is
+// asked (after the disks are connected).
+//
+#define SETUP_MAX_VOLUMES  32
+
+typedef struct {
+  EFI_HANDLE                  Handle;
+  EFI_DEVICE_PATH_PROTOCOL    *Path;
+  UINTN                       DiskSize;   // bytes of Path that name the disk
+  BOOLEAN                     Marker;     // OS_SETUP_PENDING
+  BOOLEAN                     Wim;        // OS_SETUP_WIM
+  BOOLEAN                     Loader;     // the removable media loader
+} SETUP_VOLUME;
+
+STATIC SETUP_VOLUME  mVolumes[SETUP_MAX_VOLUMES];
+STATIC UINTN         mVolumeCount;
+STATIC UINTN         mWimCount;
+STATIC BOOLEAN       mMarker;
+STATIC UINT32        mSetup = WBP_SETUP_NONE;   // why the list was not shown
+STATIC CONST CHAR16  *mSetupKind;               // the installer to take out: "SD", "USB", or NULL
+
+STATIC
+BOOLEAN
+SetupHasFile (
+  IN EFI_HANDLE    Volume,
+  IN CONST CHAR16  *Path
+  )
+{
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
+  EFI_FILE_PROTOCOL                *Root;
+  EFI_FILE_PROTOCOL                *File;
+  BOOLEAN                          Found;
+
+  if (  EFI_ERROR (gBS->HandleProtocol (Volume, &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))
+     || EFI_ERROR (Fs->OpenVolume (Fs, &Root)))
+  {
+    return FALSE;
+  }
+
+  Found = (BOOLEAN)!EFI_ERROR (Root->Open (Root, &File, (CHAR16 *)Path, EFI_FILE_MODE_READ, 0));
+  if (Found) {
+    File->Close (File);
+  }
+
+  Root->Close (Root);
+  return Found;
+}
+
+STATIC
+VOID
+SetupScan (
+  VOID
+  )
+{
+  STATIC BOOLEAN            Known;
+  EFI_HANDLE                *Handles;
+  UINTN                     HandleCount;
+  UINTN                     Index;
+  UINT32                    Size;
+  UINT32                    Hd;
+  SETUP_VOLUME              *Volume;
+  CHAR16                    *Text;
+
+  if (Known) {
+    return;
+  }
+
+  Known = TRUE;
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles))) {
+    return;
+  }
+
+  for (Index = 0; (Index < HandleCount) && (mVolumeCount < SETUP_MAX_VOLUMES); Index++) {
+    Volume       = &mVolumes[mVolumeCount];
+    Volume->Path = DevicePathFromHandle (Handles[Index]);
+    if (Volume->Path == NULL) {
+      continue;
+    }
+
+    Size             = (UINT32)GetDevicePathSize (Volume->Path);
+    Hd               = WbpDpFindHd ((CONST wbp_u8 *)Volume->Path, Size);
+    Volume->DiskSize = (Hd < Size) ? Hd : Size - END_DEVICE_PATH_LENGTH;
+    Volume->Handle   = Handles[Index];
+    Volume->Marker   = SetupHasFile (Handles[Index], OS_SETUP_PENDING);
+    Volume->Wim      = SetupHasFile (Handles[Index], OS_SETUP_WIM);
+    Volume->Loader   = SetupHasFile (Handles[Index], EFI_REMOVABLE_MEDIA_FILE_NAME);
+    mVolumeCount++;
+
+    if (Volume->Marker || Volume->Wim) {
+      mMarker    = (BOOLEAN)(mMarker || Volume->Marker);
+      mWimCount += Volume->Wim ? 1 : 0;
+      Text       = ConvertDevicePathToText (Volume->Path, FALSE, FALSE);
+      DEBUG ((DEBUG_INFO, "%a: %s on %s\n", __func__, Volume->Marker ? OS_SETUP_PENDING : OS_SETUP_WIM, (Text != NULL) ? Text : L"?"));
+      if (Text != NULL) {
+        FreePool (Text);
+      }
+    }
+  }
+
+  FreePool (Handles);
+}
+
+STATIC
+BOOLEAN
+SetupSameDisk (
+  IN CONST SETUP_VOLUME  *A,
+  IN CONST SETUP_VOLUME  *B
+  )
+{
+  return (BOOLEAN)(  (A->DiskSize == B->DiskSize)
+                  && (CompareMem (A->Path, B->Path, A->DiskSize) == 0));
+}
+
 /**
-  Is an OS installation running: does a FAT volume hold OS_SETUP_PENDING
-  or OS_SETUP_WIM?  Looked at once per boot, the first time it is asked (after the disks are
-  connected).
+  Does Volume hold what the rest of an option's path, after the partition or
+  the disk, asks for: a file, or nothing, which is the removable media
+  loader?
 **/
+STATIC
+BOOLEAN
+SetupHasRest (
+  IN CONST SETUP_VOLUME        *Volume,
+  IN EFI_DEVICE_PATH_PROTOCOL  *Rest
+  )
+{
+  CHAR16   *Path;
+  UINTN    Size;
+  BOOLEAN  Found;
+
+  if (IsDevicePathEnd (Rest)) {
+    return Volume->Loader;
+  }
+
+  if ((DevicePathType (Rest) != MEDIA_DEVICE_PATH) || (DevicePathSubType (Rest) != MEDIA_FILEPATH_DP)) {
+    return FALSE;
+  }
+
+  //
+  // A copy: the text may be unaligned, and need not end in the node.
+  //
+  Size = DevicePathNodeLength (Rest) - sizeof (EFI_DEVICE_PATH_PROTOCOL);
+  Path = AllocateZeroPool (Size + sizeof (CHAR16));
+  if (Path == NULL) {
+    return FALSE;
+  }
+
+  CopyMem (Path, ((FILEPATH_DEVICE_PATH *)Rest)->PathName, Size);
+  Found = SetupHasFile (Volume->Handle, Path);
+  FreePool (Path);
+  return Found;
+}
+
+/**
+  The volume Option would start something from, or NULL.
+**/
+STATIC
+CONST SETUP_VOLUME *
+SetupOptionVolume (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Path;
+  CONST SETUP_VOLUME        *Volume;
+  UINTN                     Size;
+  UINTN                     Index;
+  UINTN                     VolumeSize;
+
+  Path = Option->FilePath;
+  if ((Path == NULL) || IsDevicePathEnd (Path)) {
+    return NULL;
+  }
+
+  Size = GetDevicePathSize (Path) - END_DEVICE_PATH_LENGTH;
+  for (Index = 0; Index < mVolumeCount; Index++) {
+    Volume     = &mVolumes[Index];
+    VolumeSize = GetDevicePathSize (Volume->Path) - END_DEVICE_PATH_LENGTH;
+
+    if ((DevicePathType (Path) == MEDIA_DEVICE_PATH) && (DevicePathSubType (Path) == MEDIA_HARDDRIVE_DP)) {
+      //
+      // HD(...)/file, wherever the disk is
+      //
+      if (  (VolumeSize > Volume->DiskSize)
+         && WbpDpSameNode ((CONST wbp_u8 *)Path, (CONST wbp_u8 *)Volume->Path + Volume->DiskSize)
+         && SetupHasRest (Volume, NextDevicePathNode (Path)))
+      {
+        return Volume;
+      }
+    } else if ((Size <= VolumeSize) && (CompareMem (Path, Volume->Path, Size) == 0)) {
+      //
+      // The whole disk, or a partition: the boot manager looks for the
+      // removable media loader on it
+      //
+      if (Volume->Loader) {
+        return Volume;
+      }
+    } else if ((Size > VolumeSize) && (CompareMem (Path, Volume->Path, VolumeSize) == 0)) {
+      if (SetupHasRest (Volume, (EFI_DEVICE_PATH_PROTOCOL *)((UINT8 *)Path + VolumeSize))) {
+        return Volume;
+      }
+    }
+  }
+
+  return NULL;
+}
+
+/**
+  WbpSetupRuns () for this boot order (WBP_SETUP_*).  *Kind is the kind of
+  medium the installer is on when it is one to take out, else NULL: an
+  installer Maskrom Studio put on the eMMC, or a Windows next to it.
+**/
+STATIC
+UINT32
+SetupRuns (
+  IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN  UINTN                         Count,
+  OUT CONST CHAR16                  **Kind
+  )
+{
+  UINT8               *Where;
+  CONST SETUP_VOLUME  *Volume;
+  UINTN               Index;
+  UINTN               Each;
+  UINT32              Answer;
+
+  *Kind = NULL;
+  SetupScan ();
+  if (mMarker || (mWimCount == 0)) {
+    return WbpSetupRuns (mMarker, (wbp_u32)mWimCount, NULL, 0);
+  }
+
+  Where = AllocateZeroPool (Count + 1);       // all WBP_WHERE_NOWHERE
+  if (Where == NULL) {
+    return WBP_SETUP_MEDIUM;
+  }
+
+  for (Index = 0; Index < Count; Index++) {
+    if (  ((Options[Index].Attributes & LOAD_OPTION_ACTIVE) == 0)
+       || ((Options[Index].Attributes & LOAD_OPTION_HIDDEN) != 0)
+       || PlatformIsArmbianOnceOption (&Options[Index]))
+    {
+      continue;
+    }
+
+    Volume = SetupOptionVolume (&Options[Index]);
+    if (Volume == NULL) {
+      continue;
+    }
+
+    Where[Index] = WBP_WHERE_OTHER;
+    for (Each = 0; Each < mVolumeCount; Each++) {
+      if (mVolumes[Each].Wim && SetupSameDisk (&mVolumes[Each], Volume)) {
+        Where[Index] = WBP_WHERE_MEDIUM;
+        if (  Volume->Wim
+           && (  (StrCmp (PlatformDiskKind (Volume->Path), L"SD") == 0)
+              || (StrCmp (PlatformDiskKind (Volume->Path), L"USB") == 0)))
+        {
+          *Kind = PlatformDiskKind (Volume->Path);
+        }
+
+        break;
+      }
+    }
+
+    break;                                    // the first one decides
+  }
+
+  Answer = WbpSetupRuns (mMarker, (wbp_u32)mWimCount, Where, (wbp_u32)Count);
+  FreePool (Where);
+  return Answer;
+}
+
 BOOLEAN
 PlatformOsSetupPending (
   VOID
   )
 {
-  STATIC BOOLEAN                   Known;
-  STATIC BOOLEAN                   Pending;
-  EFI_STATUS                       Status;
-  EFI_HANDLE                       *Handles;
-  UINTN                            HandleCount;
-  UINTN                            Index;
-  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
-  EFI_FILE_PROTOCOL                *Root;
-  EFI_FILE_PROTOCOL                *File;
-  CHAR16                           *Text;
-  CONST CHAR16                     *Found;
+  SetupScan ();
+  return (BOOLEAN)(WbpHoldArmbian (mMarker, (wbp_u32)mWimCount) != 0);
+}
 
-  if (Known) {
-    return Pending;
-  }
+/**
+  Installer media that can be started, as entries after the systems: the
+  boot option is made here, because the boot manager has none for a card or
+  stick it has not seen before.  A disk a listed system is on is left out:
+  what its loader starts is that system.
 
-  Known   = TRUE;
-  Pending = FALSE;
-  Status  = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &HandleCount, &Handles);
-  if (EFI_ERROR (Status)) {
-    return FALSE;
-  }
+  @return  How many were added to Systems, which has Max places in all.
+**/
+STATIC
+UINTN
+PickerAddInstallers (
+  IN OUT PICKER_SYSTEM                 *Systems,
+  IN     UINTN                         SystemCount,
+  IN     UINTN                         Max,
+  OUT    EFI_BOOT_MANAGER_LOAD_OPTION  *Installers
+  )
+{
+  CONST SETUP_VOLUME  *Volume;
+  UINTN               Added;
+  UINTN               Index;
+  UINTN               Each;
+  CHAR16              Name[48];
 
-  for (Index = 0; (Index < HandleCount) && !Pending; Index++) {
-    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
-    if (EFI_ERROR (Status) || EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+  SetupScan ();
+  Added = 0;
+  for (Index = 0; (Index < mVolumeCount) && (SystemCount + Added < Max); Index++) {
+    if (!mVolumes[Index].Wim || !mVolumes[Index].Loader) {
       continue;
     }
 
-    Found = NULL;
-    if (!EFI_ERROR (Root->Open (Root, &File, OS_SETUP_PENDING, EFI_FILE_MODE_READ, 0))) {
-      Found = OS_SETUP_PENDING;
-    } else if (!EFI_ERROR (Root->Open (Root, &File, OS_SETUP_WIM, EFI_FILE_MODE_READ, 0))) {
-      Found = OS_SETUP_WIM;
-    }
-
-    if (Found != NULL) {
-      File->Close (File);
-      Pending = TRUE;
-      Text    = ConvertDevicePathToText (DevicePathFromHandle (Handles[Index]), FALSE, FALSE);
-      DEBUG ((DEBUG_INFO, "%a: %s on %s: an OS installation runs, the boot order is followed unasked\n", __func__, Found, (Text != NULL) ? Text : L"?"));
-      if (Text != NULL) {
-        FreePool (Text);
+    for (Each = 0; Each < SystemCount; Each++) {
+      Volume = SetupOptionVolume (Systems[Each].Option);
+      if ((Volume != NULL) && SetupSameDisk (Volume, &mVolumes[Index])) {
+        break;
       }
     }
 
-    Root->Close (Root);
+    if (Each < SystemCount) {
+      continue;
+    }
+
+    UnicodeSPrint (Name, sizeof (Name), L"Windows installer (%s)", PlatformDiskKind (mVolumes[Index].Path));
+    if (EFI_ERROR (EfiBootManagerInitializeLoadOption (
+                     &Installers[Added],
+                     LoadOptionNumberUnassigned,
+                     LoadOptionTypeBoot,
+                     LOAD_OPTION_ACTIVE,
+                     Name,
+                     mVolumes[Index].Path,
+                     NULL,
+                     0
+                     )))
+    {
+      continue;
+    }
+
+    Systems[SystemCount + Added].Option = &Installers[Added];
+    Systems[SystemCount + Added].Name   = Installers[Added].Description;
+    Added++;
   }
 
-  FreePool (Handles);
-  return Pending;
+  return Added;
+}
+
+/**
+  The options PickerAddInstallers made, and the ones from the variables.
+**/
+STATIC
+VOID
+PickerFreeOptions (
+  IN EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN UINTN                         Count,
+  IN EFI_BOOT_MANAGER_LOAD_OPTION  *Installers,
+  IN UINTN                         InstallerCount
+  )
+{
+  EfiBootManagerFreeLoadOptions (Options, Count);
+  while (InstallerCount != 0) {
+    EfiBootManagerFreeLoadOption (&Installers[--InstallerCount]);
+  }
+}
+
+CHAR16 *
+PlatformPickerNotice (
+  VOID
+  )
+{
+  EFI_HII_HANDLE  HiiHandle;
+  CHAR16          *Format;
+  CHAR16          *Text;
+
+  HiiHandle = PlatformBmStrings ();
+  if ((mSetup == WBP_SETUP_NONE) || (HiiHandle == NULL)) {
+    return NULL;
+  }
+
+  Format = HiiGetString (
+             HiiHandle,
+             (mSetupKind == NULL) ? STRING_TOKEN (STR_PICKER_SETUP_RUNS) : STRING_TOKEN (STR_PICKER_INSTALLER),
+             NULL
+             );
+  if (Format == NULL) {
+    return NULL;
+  }
+
+  Text = CatSPrint (NULL, Format, (mSetupKind != NULL) ? mSetupKind : L"");
+  FreePool (Format);
+  return Text;
 }
 
 /**
@@ -682,6 +1016,10 @@ PlatformPickOs (
   UINTN                            Count;
   PICKER_SYSTEM                    Systems[PICKER_MAX_SYSTEMS];
   PLATFORM_SYSTEM                  Found[PICKER_MAX_SYSTEMS];
+  EFI_BOOT_MANAGER_LOAD_OPTION     Installers[PICKER_MAX_SYSTEMS];
+  UINTN                            InstallerCount;
+  UINT32                           Setup;
+  CONST CHAR16                     *SetupKind;
   UINTN                            SystemCount;
   UINTN                            ItemCount;
   EFI_BOOT_MANAGER_LOAD_OPTION     BootManagerMenu;
@@ -725,20 +1063,28 @@ PlatformPickOs (
     Systems[Index].Name   = Found[Index].Name;
   }
 
-  ItemCount = SystemCount + PICKER_ACTIONS;
+  InstallerCount = PickerAddInstallers (Systems, SystemCount, PICKER_MAX_SYSTEMS, Installers);
+  SystemCount   += InstallerCount;
+  ItemCount      = SystemCount + PICKER_ACTIONS;
 
+  Setup  = SetupRuns (Options, Count, &SetupKind);
   Hotkey = PickerFlushKeys ();
-  if (!WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), PlatformOsSetupPending (), Hotkey)) {
+  if (!WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), Setup != WBP_SETUP_NONE, Hotkey)) {
+    if (WbpPickerShown ((wbp_u32)Timeout, (wbp_u32)SystemCount, PickerHasBootNext (), PickerToFirmwareUi (), 0, Hotkey)) {
+      mSetup     = Setup;                     // the only reason: say so
+      mSetupKind = SetupKind;
+    }
+
     DEBUG ((
       DEBUG_INFO,
       "%a: not shown (%u systems%a%a%a)\n",
       __func__,
       (UINT32)SystemCount,
       PickerHasBootNext () ? ", BootNext set" : "",
-      PlatformOsSetupPending () ? ", an OS installation runs" : "",
+      (Setup == WBP_SETUP_MARKER) ? ", Windows setup is not done" : (Setup == WBP_SETUP_MEDIUM) ? ", the boot order starts an installer" : "",
       Hotkey ? ", a hotkey was typed" : ""
       ));
-    EfiBootManagerFreeLoadOptions (Options, Count);
+    PickerFreeOptions (Options, Count, Installers, InstallerCount);
     return;
   }
 
@@ -767,7 +1113,7 @@ PlatformPickOs (
 
   Status = gBS->CreateEvent (EVT_TIMER, TPL_CALLBACK, NULL, NULL, &Timer);
   if (EFI_ERROR (Status)) {
-    EfiBootManagerFreeLoadOptions (Options, Count);
+    PickerFreeOptions (Options, Count, Installers, InstallerCount);
     return;
   }
 
@@ -869,7 +1215,7 @@ PlatformPickOs (
     //
     DEBUG ((DEBUG_INFO, "%a: left to the boot manager\n", __func__));
     BootLogoEnableLogo ();
-    EfiBootManagerFreeLoadOptions (Options, Count);
+    PickerFreeOptions (Options, Count, Installers, InstallerCount);
     return;
   }
 
@@ -885,5 +1231,5 @@ PlatformPickOs (
   DEBUG ((DEBUG_INFO, "%a: Boot%04x came back: %r\n", __func__, (UINT32)Systems[Start].Option->OptionNumber, Systems[Start].Option->Status));
 
   PickerClear ();
-  EfiBootManagerFreeLoadOptions (Options, Count);
+  PickerFreeOptions (Options, Count, Installers, InstallerCount);
 }
