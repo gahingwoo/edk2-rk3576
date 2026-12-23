@@ -54,6 +54,18 @@ for mk in "$HERE"/*/Makefile Silicon/Rockchip/*/*/HostTest/Makefile; do
     dir="$(dirname "$mk")"
     name="$(basename "$dir")"
     [ "$name" = HostTest ] && name="$(basename "$(dirname "$dir")")"
+    # Two need a source tree that this script does not fetch; the firmware
+    # build (.github/workflows/build.yml) runs them.
+    case "$name" in
+        dtfixup-host) need="${LINUX:-}"; what="LINUX=<a kernel tree>" ;;
+        emmc-host)    need="$(ls "${EDK2:-third_party/edk2}/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c" 2>/dev/null)"
+                      what="the patched EDK2 (scripts/setup-host.sh)" ;;
+        *)            need=yes ;;
+    esac
+    if [ -z "$need" ]; then
+        ! wanted "$name" || echo "== $name: skipped, needs $what"
+        continue
+    fi
     run "$name" make -s -C "$dir" run
 done
 run settings-list   python3 scripts/test_features.py

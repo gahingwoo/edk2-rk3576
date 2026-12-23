@@ -314,6 +314,43 @@ def os_indications(m):
     m.expect(qemuboot.FRONT_PAGE)
 
 
+# ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----
+
+def mode(number, version=None):
+    return [("DisplayModePreset", struct.pack("<I", number), FORMSET)] + \
+        ([] if version is None else [("DisplayModeVersion", bytes([version]), FORMSET, NV_BS)])
+
+
+@case("display-mode-kept", hdmi=(2560, 1440), systems=2, variables=mode(15, 1))
+def display_mode_kept(m):
+    """The user's choice, start after start."""
+    m.start()
+    for _ in range(3):
+        m.expect("FB installed: 1920x1080", timeout=40)
+        m.expect(PICKER)
+        m.qmp("system_reset")
+    m.expect("FB installed: 1920x1080", timeout=40)
+
+
+@case("display-mode-old", hdmi=(1920, 1080), systems=2, variables=mode(19))
+def display_mode_old(m):
+    """What a firmware before 2026-09-18 stored goes once."""
+    m.start()
+    m.expect(r"Display Mode 0x13 \(stored: 1\) -> default 0x80000000")
+    m.expect("FB installed: 1920x1080")
+    m.expect(PICKER)
+    m.qmp("system_reset")
+    m.expect("FB installed: 1920x1080", timeout=40, refuse="-> default 0x80000000")
+
+
+@case("display-mode-too-large", hdmi=(1920, 1080), systems=2, variables=mode(19, 1))
+def display_mode_too_large(m):
+    """The monitor cannot show it: its own mode, and the choice stays."""
+    m.start()
+    m.expect("the monitor cannot show the chosen mode")
+    m.expect("FB installed: 1920x1080")
+
+
 # ---- keys ----
 
 @case("keys-early-setup", systems=2)
@@ -338,6 +375,21 @@ def keys_flood(m):
     m.wait_seen(SHOWN % 2)
     m.send(F2)
     to_setup(m)
+
+
+@case("keys-ignored", systems=2)
+def keys_ignored(m):
+    """A key that does nothing does not draw the list again."""
+    m.start()
+    m.expect("Enter Setup")
+    m.send("q")
+    m.quiet(1)
+    before = len(m.text)
+    m.send("qwrtyupsdfghjklzxcvbnm" * 4)
+    m.quiet(1)
+    drawn = m.text[before:].count(PICKER)       # once a second it is drawn anyway
+    if drawn > 20:
+        raise qemuboot.Failed("88 ignored keys drew the list %d times" % drawn)
 
 
 @case("keys-usb", systems=2, devices=["usb-kbd,bus=xhci.0"])

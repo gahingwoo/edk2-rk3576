@@ -1044,6 +1044,7 @@ PlatformPickOs (
   BOOLEAN                          Counting;
   BOOLEAN                          Leave;
   BOOLEAN                          Hotkey;
+  BOOLEAN                          Redraw;
 
   Timeout = PickerTimeout ();
   if ((Timeout == 0) || (gST->ConIn == NULL) || (gST->ConOut == NULL)) {
@@ -1129,17 +1130,27 @@ PlatformPickOs (
   SecondsLeft = Timeout;
   Counting    = TRUE;
   Leave       = FALSE;
+  Redraw      = TRUE;
   Start       = PICKER_NO_DEFAULT;
   DEBUG ((DEBUG_INFO, "%a: %u systems, default %d, %u s\n", __func__, (UINT32)SystemCount, (Default == PICKER_NO_DEFAULT) ? -1 : (INT32)Default, (UINT32)Timeout));
 
   while (!Leave && (Start == PICKER_NO_DEFAULT)) {
-    PickerDraw (Systems, SystemCount, Default, Choice, Column, Row, Width, SecondsLeft, Counting);
+    //
+    // Not for a key that does nothing: a held key, or a terminal that sends
+    // a page of text, would draw the whole list for each character.
+    //
+    if (Redraw) {
+      PickerDraw (Systems, SystemCount, Default, Choice, Column, Row, Width, SecondsLeft, Counting);
+      Redraw = FALSE;
+    }
+
     if (EFI_ERROR (gBS->WaitForEvent (2, Events, &Which))) {
       Leave = TRUE;
       break;
     }
 
     if (Which == 1) {
+      Redraw = TRUE;
       if (Counting && (--SecondsLeft == 0)) {
         if (Default == PICKER_NO_DEFAULT) {
           Leave = TRUE;     // the boot order starts something else: let it
@@ -1155,14 +1166,17 @@ PlatformPickOs (
       continue;
     }
 
+    Redraw   = Counting;        // the first key stops the countdown
     Counting = FALSE;
     Action   = WbpPickerKey (Key.ScanCode, Key.UnicodeChar, (wbp_u32)ItemCount, &Number);
     switch (Action) {
       case WBP_KEY_UP:
         Choice = (Choice == 0) ? ItemCount - 1 : Choice - 1;
+        Redraw = TRUE;
         break;
       case WBP_KEY_DOWN:
         Choice = (Choice + 1 == ItemCount) ? 0 : Choice + 1;
+        Redraw = TRUE;
         break;
       case WBP_KEY_START:
         Start = Choice;

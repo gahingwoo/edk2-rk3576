@@ -246,46 +246,40 @@ _SB.RHPX hid=MSFT8000 cid=MSFT8000 uid=1
 [Pptt.aslc]
   Revision=01
   Length=14  Flags (decoded below)=00000003  ACPI Processor ID=00000008
-  Length=14  Flags (decoded below)=00000002  Parent=00000024  ACPI Processor ID=00000009
-  Length=14  Flags (decoded below)=00000002  Parent=00000024  ACPI Processor ID=0000000A
-  Length=20  Flags (decoded below)=00000002  Parent=00000038  Private Resource Number=00000003
-  Private Resource=00000160
+  Length=18  Flags (decoded below)=00000002  Parent=00000024  ACPI Processor ID=00000009  Private Resource Number=00000001
   Private Resource=00000178
-  Private Resource=00000190
-  Length=20  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000001  Private Resource Number=00000003
+  Length=18  Flags (decoded below)=00000002  Parent=00000024  ACPI Processor ID=0000000A  Private Resource Number=00000001
+  Private Resource=000001C0
+  Length=1C  Flags (decoded below)=00000002  Parent=00000038  Private Resource Number=00000002
+  Private Resource=00000148
   Private Resource=00000160
-  Private Resource=00000178
-  Private Resource=00000190
-  Length=20  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000002  Private Resource Number=00000003
+  Length=1C  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000001  Private Resource Number=00000002
+  Private Resource=00000148
   Private Resource=00000160
-  Private Resource=00000178
-  Private Resource=00000190
-  Length=20  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000003  Private Resource Number=00000003
+  Length=1C  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000002  Private Resource Number=00000002
+  Private Resource=00000148
   Private Resource=00000160
-  Private Resource=00000178
+  Length=1C  Flags (decoded below)=00000002  Parent=00000038  ACPI Processor ID=00000003  Private Resource Number=00000002
+  Private Resource=00000148
+  Private Resource=00000160
+  Length=1C  Flags (decoded below)=00000002  Parent=00000050  ACPI Processor ID=00000004  Private Resource Number=00000002
   Private Resource=00000190
-  Length=20  Flags (decoded below)=00000002  Parent=0000004C  ACPI Processor ID=00000004  Private Resource Number=00000003
   Private Resource=000001A8
-  Private Resource=000001C0
-  Private Resource=000001D8
-  Length=20  Flags (decoded below)=00000002  Parent=0000004C  ACPI Processor ID=00000005  Private Resource Number=00000003
+  Length=1C  Flags (decoded below)=00000002  Parent=00000050  ACPI Processor ID=00000005  Private Resource Number=00000002
+  Private Resource=00000190
   Private Resource=000001A8
-  Private Resource=000001C0
-  Private Resource=000001D8
-  Length=20  Flags (decoded below)=00000002  Parent=0000004C  ACPI Processor ID=00000006  Private Resource Number=00000003
+  Length=1C  Flags (decoded below)=00000002  Parent=00000050  ACPI Processor ID=00000006  Private Resource Number=00000002
+  Private Resource=00000190
   Private Resource=000001A8
-  Private Resource=000001C0
-  Private Resource=000001D8
-  Length=20  Flags (decoded below)=00000002  Parent=0000004C  ACPI Processor ID=00000007  Private Resource Number=00000003
+  Length=1C  Flags (decoded below)=00000002  Parent=00000050  ACPI Processor ID=00000007  Private Resource Number=00000002
+  Private Resource=00000190
   Private Resource=000001A8
-  Private Resource=000001C0
-  Private Resource=000001D8
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=00000190  Size=00008000  Number of Sets=00000080  Associativity=04  Attributes=02  Line Size=0040
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=00000190  Size=00008000  Number of Sets=00000100  Associativity=02  Attributes=04  Line Size=0040
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Size=00040000  Number of Sets=00000200  Associativity=08  Attributes=0A  Line Size=0040
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=000001D8  Size=00008000  Number of Sets=00000100  Associativity=02  Attributes=02  Line Size=0040
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=000001D8  Size=0000C000  Number of Sets=00000100  Associativity=03  Attributes=04  Line Size=0040
-  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Size=00080000  Number of Sets=00000400  Associativity=08  Attributes=0A  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=00000178  Size=00008000  Number of Sets=00000080  Associativity=04  Attributes=02  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=00000178  Size=00008000  Number of Sets=00000100  Associativity=02  Attributes=04  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Size=00080000  Number of Sets=00000200  Associativity=10  Attributes=0A  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=000001C0  Size=00008000  Number of Sets=00000100  Associativity=02  Attributes=02  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Next Level of Cache=000001C0  Size=0000C000  Number of Sets=00000100  Associativity=03  Attributes=04  Line Size=0040
+  Subtable Type=01  Length=18  Flags (decoded below)=0000007F  Size=00100000  Number of Sets=00000400  Associativity=10  Attributes=0A  Line Size=0040
 
 [CpuIdle.asl]
 
