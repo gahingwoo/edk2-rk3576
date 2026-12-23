@@ -14,7 +14,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 | HDMI | 可用，分辨率取自 EDID | 可用；配合 [wddm-mali](https://github.com/gahingwoo/wddm-mali) 支持热插拔和 HDMI 音频 | 关掉"Force UEFI GOP Display"时未试过 |
 | DSI 屏（立创 800x1280） | 可用，带触摸 | 配合 wddm-mali 和 gt9271 可横屏、可触摸 | 可用（Armbian 的屏驱动） |
 | eMMC | 可用，设置能保存 | 可用，作为系统盘 | 可用 |
-| SD 卡 | 可用 | 驱动能启动；没插卡试过 | 未试过 |
+| SD 卡 | 可用 | 可用 | 未试过 |
 | USB-A（4 个） | 可用 | 可用 | 可用 |
 | USB-C | 只给上电时插着的设备供 VBUS | 同左 | 硬盘没能枚举 |
 | 以太网 | 可用 | 可用 | 可用 |
