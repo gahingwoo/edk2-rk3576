@@ -1,0 +1,31 @@
+# What fwcheck reads in this repository.
+top = "../../.."
+roots = ["."]
+# EDK2 for the MdePkg headers: the commit of scripts/setup-host.sh.
+edk2 = "b7a715f7c03c45c6b4575bf88596bfd79658b8ce"
+# Included from EDK2, which this check does not have.
+elsewhere = ["MdePkg/", "NetworkPkg/", "CryptoPkg/", "ShellPkg/", "MdeModulePkg/", "ExtrasPkg/", "Features/Ext4Pkg/"]
+# The check of the Chinese strings against the font.
+font = "scripts/gen-zh-hans-font.py"
+# Where a fetch of "whatever is newest" would change the firmware unnoticed.
+scripts = ["scripts/*.sh", "scripts/lib/*.sh", ".github/workflows/build*.yml"]
+
+# Things already found and being fixed elsewhere: shown, not failing.
+[[known]]
+what = "clones whatever is newest"
+why = "fixed commits come with ed5f6bf on next-0.6.4; then take this entry out"
+
+[[known]]
+what = "rock4d: board-ids.tsv has a driver for RKCP0D40"
+why = "the driver package has the eMMC driver ready, the firmware describes no eMMC yet"
+
+[boards]
+cm5io = "Platform/ArmSoM/CM5IO/CM5IO.dsc"
+rock4d = "Platform/Radxa/ROCK4D/ROCK4D.dsc"
+tspi3m = "Platform/LCKFB/TaishanPi3M/TaishanPi3M.dsc"
+
+# The name of each board in woa-rockchip's board-ids.tsv.
+[driver_boards]
+cm5io = "cm5io"
+rock4d = "rock4d"
+tspi3m = "tspi3m"
