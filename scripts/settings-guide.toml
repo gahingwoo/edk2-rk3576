@@ -349,9 +349,9 @@ when_en = "You want a heartbeat or disk light."
 when_zh = "想要心跳灯或硬盘灯时。"
 
 [text.AcpiSaradc]
-what_en = "Makes the Recovery key the Windows power button."
-what_zh = "把 Recovery 键当作 Windows 的电源键。"
-when_en = "Disable it if a press of that key must do nothing in Windows."
+what_en = "Makes the Recovery key the Windows power button: hold it for 4 seconds. A short press does nothing."
+what_zh = "把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。"
+when_en = "Disable it if that key must do nothing in Windows."
 when_zh = "不希望按这个键影响 Windows 时禁用。"
 
 [text.FdtCompatMode]

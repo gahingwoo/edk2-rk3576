@@ -110,7 +110,7 @@
 | **硬件看门狗（实验性）**<br>Hardware watchdog (experimental) | Windows 卡死约 3 分钟后重启本板。 | 禁用 | 板子无人看管、需要自己恢复时。 |
 | **电源键（实验性）**<br>Power button (experimental) | 只有 CM5-IO 和 ROCK 4D 有。让短按电源键在 Windows 里起作用。 | 禁用 | 想用按键关机或睡眠时。 |
 | **板载指示灯（实验性）**<br>Board LEDs (experimental) | 让 Windows 驱动控制板上的指示灯。 | 禁用 | 想要心跳灯或硬盘灯时。 |
-| **ADC 按键（实验性）**<br>ADC keys (experimental) | 只有 TaishanPi 3M 有。把 Recovery 键当作 Windows 的电源键。 | 启用 | 不希望按这个键影响 Windows 时禁用。 |
+| **ADC 按键（实验性）**<br>ADC keys (experimental) | 只有 TaishanPi 3M 有。把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。 | 启用 | 不希望按这个键影响 Windows 时禁用。 |
 | **兼容模式**<br>Compatibility Mode | Linux 得到哪种设备树：**主线**用于普通内核，**厂商**用于 Rockchip 的 6.1 内核。 | TaishanPi 3M、CM5-IO: 主线（不能改）<br>ROCK 4D: 主线 | 只有 ROCK 4D 使用 Rockchip 或 Radxa 的 6.1 内核时才改。其他板子只有**主线**。 |
 | **强制使用 UEFI GOP 显示**<br>Force UEFI GOP Display | Linux 沿用固件的画面，不自己控制屏幕。 | 禁用 | Linux 启动后黑屏，说明内核太旧、没有显示驱动。启用后较慢，也不能换分辨率。 |
 | **支持替换 DTB 和 overlay**<br>Support DTB override & overlays | 从磁盘加载设备树和 overlay，代替固件自带的。 | 禁用 | Linux 需要 overlay 或自己的设备树时。 |
