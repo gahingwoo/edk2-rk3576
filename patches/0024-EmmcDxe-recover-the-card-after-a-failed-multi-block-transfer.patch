@@ -1,0 +1,333 @@
+diff --git a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.c b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.c
+index 8496ce4..ea5d080 100644
+--- a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.c
++++ b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.c
+@@ -214,7 +214,9 @@ Done:
+       gBS->SignalEvent (TrbEvent);
+       return;
+     }
+-  } else if ((Trb != NULL) && (Status == EFI_CRC_ERROR) && (Trb->Retries > 0)) {
++  } else if ((Trb != NULL) && (Status == EFI_CRC_ERROR) && (Trb->Retries > 0) &&
++             SdMmcIsTrbRetryable (Private, Trb))
++  {
+     Trb->Retries--;
+     Trb->Started = FALSE;
+   } else if ((Trb != NULL)) {
+@@ -1048,7 +1050,7 @@ SdMmcPassThruExecSyncTrb (
+     }
+ 
+     Status = SdMmcWaitTrbResult (Private, Trb);
+-    if (Status == EFI_CRC_ERROR) {
++    if ((Status == EFI_CRC_ERROR) && SdMmcIsTrbRetryable (Private, Trb)) {
+       Trb->Retries--;
+     } else {
+       return Status;
+diff --git a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.h b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.h
+index 9b9aadb..1b3e1b4 100644
+--- a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.h
++++ b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHcDxe.h
+@@ -679,6 +679,23 @@ SdMmcCreateTrb (
+   IN EFI_EVENT                            Event
+   );
+ 
++/**
++  Tell whether a TRB that failed with a CRC error may be executed again
++  as it is.
++
++  @param[in] Private        A pointer to the SD_MMC_HC_PRIVATE_DATA instance.
++  @param[in] Trb            The pointer to the SD_MMC_HC_TRB instance.
++
++  @retval TRUE              The TRB can be retried on its own.
++  @retval FALSE             The TRB must not be retried by this driver.
++
++**/
++BOOLEAN
++SdMmcIsTrbRetryable (
++  IN SD_MMC_HC_PRIVATE_DATA  *Private,
++  IN SD_MMC_HC_TRB           *Trb
++  );
++
+ /**
+   Free the resource used by the TRB.
+ 
+diff --git a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c
+index ed39809..3eaf6d8 100644
+--- a/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c
++++ b/MdeModulePkg/Bus/Pci/SdMmcPciHcDxe/SdMmcPciHci.c
+@@ -1835,6 +1835,54 @@ SdMmcSetupMemoryForDmaTransfer (
+   return EFI_SUCCESS;
+ }
+ 
++/**
++  Tell whether a TRB that failed with a CRC error may be executed again
++  as it is.
++
++  An eMMC CMD18 or CMD25 is armed by the CMD23 SET_BLOCK_COUNT that EmmcDxe
++  sends just before it, and the card consumes that count when the transfer
++  starts. Executing the same TRB again sends CMD18 or CMD25 with no CMD23 in
++  front of it, which the card takes as an open-ended transfer. This driver
++  does not send CMD12 for eMMC (only SD cards get Auto CMD12), so after the
++  retried transfer the card stays in the data or receive state, where it
++  does not answer CMD23 or CMD6. Every later command then ends in a Command
++  Timeout. For RPMB the replay would also drop the reliable write flag that
++  was in the CMD23 argument.
++
++  Linux does not retry at this level either: the MMC block layer reissues
++  the whole request, CMD23 included, after mmc_blk_mq_rw_recovery() has put
++  the card back in the transfer state (drivers/mmc/core/block.c).
++  EmmcDxe does the same for these commands.
++
++  @param[in] Private        A pointer to the SD_MMC_HC_PRIVATE_DATA instance.
++  @param[in] Trb            The pointer to the SD_MMC_HC_TRB instance.
++
++  @retval TRUE              The TRB can be retried on its own.
++  @retval FALSE             The TRB must not be retried by this driver.
++
++**/
++BOOLEAN
++SdMmcIsTrbRetryable (
++  IN SD_MMC_HC_PRIVATE_DATA  *Private,
++  IN SD_MMC_HC_TRB           *Trb
++  )
++{
++  UINT16  CommandIndex;
++
++  if (Private->Slot[Trb->Slot].CardType != EmmcCardType) {
++    return TRUE;
++  }
++
++  CommandIndex = Trb->Packet->SdMmcCmdBlk->CommandIndex;
++  if ((CommandIndex == EMMC_READ_MULTIPLE_BLOCK) ||
++      (CommandIndex == EMMC_WRITE_MULTIPLE_BLOCK))
++  {
++    return FALSE;
++  }
++
++  return TRUE;
++}
++
+ /**
+   Create a new TRB for the SD/MMC cmd request.
+ 
+diff --git a/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c b/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c
+index 61fa740..dd37ec2 100644
+--- a/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c
++++ b/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c
+@@ -776,6 +776,142 @@ Error:
+   return Status;
+ }
+ 
++//
++// Fields of the R1 device status (JEDEC eMMC 5.1, Device Status).
++//
++#define EMMC_R1_READY_FOR_DATA  BIT8
++#define EMMC_R1_CURRENT_STATE(Status)  (((Status) >> 9) & 0xF)
++#define EMMC_STATE_TRAN         4
++#define EMMC_STATE_DATA         5
++#define EMMC_STATE_RCV          6
++
++//
++// Attempts after the first one for a synchronous CMD23 + CMD18/CMD25 pair,
++// and how long to wait for the device to get back to the transfer state.
++//
++#define EMMC_RW_RETRIES          3
++#define EMMC_RECOVERY_POLL_US    1000
++#define EMMC_RECOVERY_POLL_MAX   2000
++
++/**
++  Send CMD12 STOP_TRANSMISSION.
++
++  As mmc_blk_send_stop() in Linux drivers/mmc/core/block.c: an AC command
++  with an R1 response, after which the caller polls CMD13 until the device
++  is out of the programming state.
++
++  @param[in]  Device            A pointer to the EMMC_DEVICE instance.
++
++  @retval EFI_SUCCESS           The device answered CMD12.
++  @retval Others                The device did not answer CMD12.
++
++**/
++STATIC
++EFI_STATUS
++EmmcStopTransmission (
++  IN EMMC_DEVICE  *Device
++  )
++{
++  EFI_SD_MMC_PASS_THRU_PROTOCOL        *PassThru;
++  EFI_SD_MMC_COMMAND_BLOCK             SdMmcCmdBlk;
++  EFI_SD_MMC_STATUS_BLOCK              SdMmcStatusBlk;
++  EFI_SD_MMC_PASS_THRU_COMMAND_PACKET  Packet;
++
++  PassThru = Device->Private->PassThru;
++
++  ZeroMem (&SdMmcCmdBlk, sizeof (SdMmcCmdBlk));
++  ZeroMem (&SdMmcStatusBlk, sizeof (SdMmcStatusBlk));
++  ZeroMem (&Packet, sizeof (Packet));
++  Packet.SdMmcCmdBlk    = &SdMmcCmdBlk;
++  Packet.SdMmcStatusBlk = &SdMmcStatusBlk;
++  Packet.Timeout        = EMMC_GENERIC_TIMEOUT;
++
++  SdMmcCmdBlk.CommandIndex    = EMMC_STOP_TRANSMISSION;
++  SdMmcCmdBlk.CommandType     = SdMmcCommandTypeAc;
++  SdMmcCmdBlk.ResponseType    = SdMmcResponseTypeR1;
++  SdMmcCmdBlk.CommandArgument = 0;
++
++  return PassThru->PassThru (PassThru, Device->Slot, &Packet, NULL);
++}
++
++/**
++  Bring the device back to the transfer state after a failed CMD23 or
++  CMD18/CMD25.
++
++  After a data error the device can be left in the data state (read) or the
++  receive state (write), where it does not answer CMD23 or CMD6. Nothing in
++  this driver or in SdMmcPciHcDxe sends CMD12 for eMMC, so without this every
++  later command times out until the next power cycle.
++
++  Follows mmc_blk_mq_rw_recovery() and mmc_blk_fix_state() in Linux
++  drivers/mmc/core/block.c: read the status with CMD13, send CMD12 if the
++  device is still in a data transfer state, then poll CMD13 until it is in
++  the transfer state and ready for data.
++
++  @param[in]  Device            A pointer to the EMMC_DEVICE instance.
++
++  @retval EFI_SUCCESS           The device is in the transfer state.
++  @retval EFI_DEVICE_ERROR      The device did not get back to it.
++
++**/
++STATIC
++EFI_STATUS
++EmmcRecoverTransferState (
++  IN EMMC_DEVICE  *Device
++  )
++{
++  EFI_STATUS  Status;
++  UINT32      DevStatus;
++  UINT32      State;
++  UINTN       Poll;
++  BOOLEAN     StopSent;
++
++  StopSent  = FALSE;
++  DevStatus = 0;
++  State     = 0;
++
++  for (Poll = 0; Poll < EMMC_RECOVERY_POLL_MAX; Poll++) {
++    Status = EmmcSendStatus (Device, Device->Slot + 1, &DevStatus);
++    if (!EFI_ERROR (Status)) {
++      State = EMMC_R1_CURRENT_STATE (DevStatus);
++      if ((State == EMMC_STATE_TRAN) && ((DevStatus & EMMC_R1_READY_FOR_DATA) != 0)) {
++        DEBUG ((
++          DEBUG_ERROR,
++          "EmmcRecoverTransferState: back in tran after %u polls, CMD12 %a\n",
++          (UINT32)Poll,
++          StopSent ? "sent" : "not needed"
++          ));
++        return EFI_SUCCESS;
++      }
++    }
++
++    if (!StopSent &&
++        (EFI_ERROR (Status) || (State == EMMC_STATE_DATA) || (State == EMMC_STATE_RCV)))
++    {
++      DEBUG ((
++        DEBUG_ERROR,
++        "EmmcRecoverTransferState: CMD13 %r status 0x%x state %u, sending CMD12\n",
++        Status,
++        DevStatus,
++        State
++        ));
++      EmmcStopTransmission (Device);
++      StopSent = TRUE;
++      continue;
++    }
++
++    gBS->Stall (EMMC_RECOVERY_POLL_US);
++  }
++
++  DEBUG ((
++    DEBUG_ERROR,
++    "EmmcRecoverTransferState: device stuck, last status 0x%x state %u\n",
++    DevStatus,
++    State
++    ));
++  return EFI_DEVICE_ERROR;
++}
++
+ /**
+   This function transfers data from/to EMMC device.
+ 
+@@ -820,11 +956,14 @@ EmmcReadWrite (
+   UINTN               Remaining;
+   UINT32              MaxBlock;
+   BOOLEAN             LastRw;
++  BOOLEAN             IsAsync;
++  UINTN               Attempt;
+ 
+-  Status = EFI_SUCCESS;
+-  Device = Partition->Device;
+-  Media  = &Partition->BlockMedia;
+-  LastRw = FALSE;
++  Status  = EFI_SUCCESS;
++  Device  = Partition->Device;
++  Media   = &Partition->BlockMedia;
++  LastRw  = FALSE;
++  IsAsync = (BOOLEAN)((Token != NULL) && (Token->Event != NULL));
+ 
+   if (MediaId != Media->MediaId) {
+     return EFI_MEDIA_CHANGED;
+@@ -898,13 +1037,50 @@ EmmcReadWrite (
+       BlockNum = MaxBlock;
+     }
+ 
+-    Status = EmmcSetBlkCount (Partition, (UINT16)BlockNum, Token, FALSE);
+-    if (EFI_ERROR (Status)) {
+-      return Status;
++    BufferSize = BlockNum * BlockSize;
++
++    //
++    // A synchronous pair that fails is sent again as a pair, after the device
++    // is back in the transfer state. SdMmcPciHcDxe does not retry CMD18 or
++    // CMD25 on its own for eMMC, because it cannot resend the CMD23 that
++    // armed them. Asynchronous requests keep the old behaviour: the error is
++    // reported through the token, and the next synchronous request recovers
++    // the device if it is still in a data transfer state.
++    //
++    for (Attempt = 0; ; Attempt++) {
++      Status = EmmcSetBlkCount (Partition, (UINT16)BlockNum, Token, FALSE);
++      if (!EFI_ERROR (Status)) {
++        Status = EmmcRwMultiBlocks (Partition, Lba, Buffer, BufferSize, IsRead, Token, LastRw);
++      }
++
++      if (!EFI_ERROR (Status) || IsAsync) {
++        break;
++      }
++
++      if (Attempt >= EMMC_RW_RETRIES) {
++        //
++        // Give up on this request, but do not leave the device in a state
++        // where it ignores the next one.
++        //
++        EmmcRecoverTransferState (Device);
++        break;
++      }
++
++      DEBUG ((
++        DEBUG_ERROR,
++        "EmmcReadWrite: %a Lba 0x%lx BlkNo 0x%x failed with %r, retry %u of %u\n",
++        IsRead ? "Read" : "Write",
++        Lba,
++        (UINT32)BlockNum,
++        Status,
++        Attempt + 1,
++        EMMC_RW_RETRIES
++        ));
++      if (EFI_ERROR (EmmcRecoverTransferState (Device))) {
++        break;
++      }
+     }
+ 
+-    BufferSize = BlockNum * BlockSize;
+-    Status     = EmmcRwMultiBlocks (Partition, Lba, Buffer, BufferSize, IsRead, Token, LastRw);
+     if (EFI_ERROR (Status)) {
+       return Status;
+     }

@@ -51,13 +51,15 @@
     //
     // RK3576 CRU_CLKSEL_CON(89): CCLK_SRC_EMMC.
     //
-    //   bits [15:14]  mux   00 = gpll_400m, 01 = cpll_400m, 10 = xin_24m
+    //   bits [15:14]  mux   00 = GPLL, 01 = CPLL, 10 = xin_24m
     //   bits [13:8]   divider - 1
     //   bits [31:16]  write mask for the bits being changed
     //
-    // Both mux settings used below are confirmed from the firmware's own
-    // clock calls on hardware: mux 0 with parent 400000000 and mux 2 with
-    // parent 24000000.
+    // The parents are the full PLL outputs, GPLL at 1188 MHz and CPLL at
+    // 1000 MHz (RK3576 TRM clk_gpll_mux / clk_cpll_mux; mainline Linux
+    // clk-rk3576.c).  GPLL was read back from the CRU on a TaishanPi 3M on
+    // 2026-11-13 as 1188 MHz.  This table used to treat mux 0 as a 400 MHz
+    // tap, so its "50 MHz" entry was GPLL / 8 = 148.5 MHz.
     //
     OperationRegion(EMMC, SystemMemory, 0x27200464, 0x4)
       Field(EMMC, DWordAcc, NoLock, WriteAsZeros) {
@@ -72,28 +74,24 @@
           }
           Case (1) {
             //
-            // This table was RK3588's, where the parent is 1200 MHz, so its
-            // dividers read 1200/6, /8, /12 and /24 for 200, 150, 100 and
-            // 50 MHz.  On RK3576 the parent is 400 MHz: the same dividers
-            // give 66.7, 50, 33.3 and 16.7 MHz while this method reported
-            // the RK3588 numbers back to the caller.  Recomputed for 400 MHz,
-            // and each Return is the rate actually programmed.
+            // Each Return is the rate actually programmed, never above
+            // the rate asked for.
             //
             Local0 = DerefOf (Arg3 [0])
             If (Local0 >= 200000000) {
-              Store (0xFF000100, PLLE)      // gpll_400m / 2
+              Store (0xFF004400, PLLE)      // CPLL / 5
               Return (200000000)
             }
-            If (Local0 >= 133333333) {
-              Store (0xFF000200, PLLE)      // gpll_400m / 3
-              Return (133333333)
+            If (Local0 >= 132000000) {
+              Store (0xFF000800, PLLE)      // GPLL / 9
+              Return (132000000)
             }
             If (Local0 >= 100000000) {
-              Store (0xFF000300, PLLE)      // gpll_400m / 4
+              Store (0xFF004900, PLLE)      // CPLL / 10
               Return (100000000)
             }
             If (Local0 >= 50000000) {
-              Store (0xFF000700, PLLE)      // gpll_400m / 8
+              Store (0xFF005300, PLLE)      // CPLL / 20
               Return (50000000)
             }
             If (Local0 >= 24000000) {
@@ -123,7 +121,7 @@
       }
       Else
       {
-        Store (0xFF000700, PLLE)      // gpll_400m / 8 = 50 MHz
+        Store (0xFF005300, PLLE)      // CPLL / 20 = 50 MHz
       }
     }
 
@@ -163,4 +161,4 @@
         Return (0) // 0 - fixed
       }
     }
-  }
+  }

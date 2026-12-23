@@ -3,10 +3,10 @@
  *  PlatformCruLib for RK3576.
  *
  *  WARNING: the clock tree in this file is still RK3588's.  The PLL rate
- *  table, the clock IDs, and the register offsets in Clocks[]/Resets[] were
- *  all written for RK3588. The RK3588_* macro names below are left in
- *  place deliberately so that stays visible.  Only the base addresses are
- *  RK3576's, and only because <Soc.h> now resolves to RK3576's copy.
+ *  table, the clock IDs, and the register offsets in Clocks[] were all
+ *  written for RK3588. The RK3588_* macro names below are left in place
+ *  deliberately so that stays visible.  Only the base addresses and the one
+ *  entry in Resets[] are RK3576's (see there).
  *
  *  Nothing on RK3576 is known to reach this table.  Vop2Dxe used to be the
  *  one caller, and its HAL_CRU_ClkSetFreq / ClkSetMux calls sat in the
@@ -297,12 +297,25 @@ static CRU_CLOCK  Clocks[CLK_COUNT] = {
     ),
 };
 
+/*
+ * The one reset, and the one entry here that is RK3576's.  SRST_P_SARADC
+ * from RockchipIpRegs.h is RK3588's 190, which RK3576 decodes as
+ * SOFTRST_CON11 bit 14, hresetn_bus_biu: the AHB interconnect of the BUS
+ * domain (UART0, I2C, SPI, GPIO1-4, WDT, TSADC).  SEC used to assert it on
+ * every boot through SaradcLib (fixed in d053639).  RK3576's APB SARADC
+ * reset is SOFTRST_CON13 bit 6, 0x27200A34 (mainline rst-rk3576.c,
+ * RK3576_CRU_RESET_OFFSET (SRST_P_SARADC, 13, 6)).  Nothing calls
+ * HAL_CRU_RstAssert() today; this keeps the entry from resetting the bus
+ * if something does.
+ */
+#define RK3576_SRST_P_SARADC  (13 * 16 + 6)
+
 static CRU_RESET  Resets[RESET_COUNT] = {
   CRU_RESET_INIT (
     RESET_SRST_P_SARADC,
     CRU_BASE,
     CRU_SOFTRST_CON_OFFSET,
-    SRST_P_SARADC
+    RK3576_SRST_P_SARADC
     ),
 };
 
