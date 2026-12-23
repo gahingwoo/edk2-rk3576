@@ -6,7 +6,8 @@
 
 | 问题 | 解决办法 |
 |---|---|
-| 看不到 MaskROM 设备（`2207:350e`） | JLCLab (LCKFB) TaishanPi 3M：上电前短接 `MSK` 焊盘，用标着 `OTG+DP` 的 USB-C 口。ROCK 4D：用 USB-A 对 USB-A 线接上方的 USB 3.0 口（USB-C 没有数据线）。CM5-IO：用 USB-C 口，不要接别的东西。请用 Linux 或 macOS；Windows 上[暂不支持](flash.zh-CN.md)通过 MaskROM 写入。 |
+| 看不到 MaskROM 设备（`2207:350e`） | JLCLab (LCKFB) TaishanPi 3M：上电前短接 `MSK` 焊盘，用标着 `OTG+DP` 的 USB-C 口。ROCK 4D：用 USB-A 对 USB-A 线接上方的 USB 3.0 口（USB-C 没有数据线）。CM5-IO：用 USB-C 口，不要接别的东西。请用 Linux 或 macOS；Windows 上目前只能写入[一部分内容](flash.zh-CN.md#让板子进入-maskrom)。 |
+| Windows：Maskrom Studio 提示开发板用的是 WinUSB 驱动，或没有驱动 | 应用需要瑞芯微自己的驱动。[删除 WinUSB，安装 DriverAssistant](flash.zh-CN.md#让板子进入-maskrom)。 |
 | `Opening loader failed` | `db` 用了 `binaries/rk3576_ddr.bin`。要用 RKLD loader（开头是 `LDR `），比如 rkbin 的 `rk3576_spl_loader_*.bin`。 |
 | `db` 之后马上报 `Write LBA failed` | 等几秒再写一次。 |
 | 写完后启动的还是旧固件 | 写入没到 100%。`rd` 之前重新写。 |

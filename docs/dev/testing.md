@@ -32,7 +32,7 @@ message names that image.
 
 | Board | Last run | Notes |
 |---|---|---|
-| TaishanPi 3M | `main` through 2026-11-24 | Windows 11 23H2 and Armbian from the eMMC |
+| TaishanPi 3M | 0.6.2 on 2026-12-23 | Armbian (vendor kernel) from the eMMC behind the firmware, as the default system, written by Maskrom Studio on a Windows PC, by a tester. Windows 11 23H2: `main` through 2026-11-24 |
 | CM5-IO | firmware 0.5.0 or later | Windows 10 and 11, feature by feature in [woa-rockchip](https://github.com/gahingwoo/woa-rockchip#rk3576-boards)'s table |
 | ROCK 4D | `main` on 2026-11-26 | Windows 11 23H2 from NVMe (installed by Maskrom Studio), 12 GB board. Fedora last run after 0.2.1; 0.2.1's SPL run by a user on a v1.12 board (XMC flash) |
 

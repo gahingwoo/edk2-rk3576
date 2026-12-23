@@ -15,7 +15,7 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 | HDMI | works, mode from EDID | works; hot-plug and HDMI audio with [wddm-mali](https://github.com/gahingwoo/wddm-mali) | not tried with "Force UEFI GOP Display" off |
 | DSI screen (LCKFB 800x1280) | works, with touch | works, landscape and touch with wddm-mali and gt9271 | works (Armbian's panel driver) |
 | eMMC | works, settings saved | works, boot disk | works |
-| SD card | works | driver starts; no card tried | not tried |
+| SD card | works | works | not tried |
 | USB-A (4 ports) | works | works | works |
 | USB-C | VBUS only for a device attached at power-on | the same | a disk did not enumerate |
 | Ethernet | works | works | works |

@@ -44,9 +44,10 @@ This resets the UEFI settings, which live on the same flash. Then
   (Windows to NVMe). It can also put Armbian on an SD card next to Windows.
 - Keep "CPU Idle States" Disabled (the default), or Windows stops at boot
   with bugcheck 0x5C.
-- Built, not run yet: the LEDs, the EEPROM, the 40-pin header (off by
-  default), fan control on J16, the Maskrom key and headphone jack detect
-  (SARADC), the 775 mV GPU option. Details: [board features](../BOARD-FEATURES.md),
+- The LEDs, the EEPROM, the 40-pin header (off by default) and the Maskrom
+  key work with the woa-rockchip drivers.
+- Built, not run yet: fan control on J16, headphone jack detect (SARADC), the
+  775 mV GPU option. Details: [board features](../BOARD-FEATURES.md),
   [Windows](../windows.md).
 
 ## Board facts

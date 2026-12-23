@@ -22,7 +22,7 @@
 
 | 板子 | 最近一次 | 说明 |
 |---|---|---|
-| TaishanPi 3M | 到 2026-11-24 为止的 `main` | 从 eMMC 启动 Windows 11 23H2 和 Armbian |
+| TaishanPi 3M | 2026-12-23 的 0.6.2 | 由固件从 eMMC 默认启动 Armbian（vendor 内核），由一位测试者在 Windows 电脑上用 Maskrom Studio 写入。Windows 11 23H2：到 2026-11-24 为止的 `main` |
 | CM5-IO | 固件 0.5.0 或更新 | Windows 10 和 11，各项功能见 [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/blob/main/README.zh-CN.md) 的状态表 |
 | ROCK 4D | 2026-11-26 的 `main` | 从 NVMe 启动 Windows 11 23H2（用 Maskrom Studio 安装），12 GB 板。Fedora 最后一次是在 0.2.1 之后跑的；0.2.1 的 SPL 由一位用户在 v1.12 板子（XMC 闪存）上跑过 |
 
