@@ -411,7 +411,7 @@ def touch_keyboard(m):
     m.expect("Shell> ")
     m.quiet(1)
     m.screenshot("shell")
-    m.touch(*at(m, *m.letter_key()))
+    m.touch(*m.letter_key(lambda x, y: at(m, x, y)))
     m.send(ENTER)
     m.expect(r"'[a-z]' is not recognized", timeout=10)
     m.screenshot("typed")
