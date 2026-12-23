@@ -84,8 +84,12 @@ def moving(path, rel):
 def glyphs(top, script):
     """Characters of our zh-Hans strings without a glyph."""
     path = os.path.join(top, script)
-    if not os.path.exists(path):
-        print(f'no {script}: Chinese strings not checked (git submodule update --init edk2-extras)')
+    # Part of the strings and the font may live in the edk2-extras submodule:
+    # without it the answer would be wrong.
+    empty = [d for d in ('edk2-extras', 'third_party/edk2-extras')
+             if os.path.isdir(os.path.join(top, d)) and not os.listdir(os.path.join(top, d))]
+    if empty or not os.path.exists(path):
+        print(f'known: Chinese strings not checked: git submodule update --init --depth=1 {empty[0] if empty else "edk2-extras"}')
         return
     cmd = [sys.executable, path, 'check'] + (['--root', top] if 'edk2-extras' in script else [])
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=top)

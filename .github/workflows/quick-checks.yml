@@ -25,6 +25,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Chinese font (edk2-extras, where it is a submodule)
+        run: |
+          sub=$(git config -f .gitmodules --get-regexp 'path$' | awk '/edk2-extras/ {print $2}')
+          [ -z "$sub" ] || git submodule update --init --depth=1 "$sub"
       - name: iasl
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends acpica-tools
       - name: EDK2 headers
