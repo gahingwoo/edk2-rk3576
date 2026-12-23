@@ -306,7 +306,7 @@
   gRK3576TokenSpaceGuid.PcdUsbcDpDefault|0|UINT8|0x0001070A
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|FALSE|BOOLEAN|0x0001070B
 
-  # USB disk mode (ExtrasPkg UsbDiskModeDxe, docs/usb-disk-mode.md): what kind
+  # USB disk mode (ExtrasPkg UsbDiskModeDxe, docs/dev/usb-disk-mode.md): what kind
   # of connector DRD0, the port MaskROM uses, has on this board.  0: none that
   # can be a USB device, no menu entry; 1: USB-C; 2: USB-A, the upper of two.
   # The board library must have UsbDevicePortPrepare and

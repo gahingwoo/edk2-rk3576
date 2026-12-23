@@ -305,13 +305,29 @@ else
   rkdeveloptool rd"
 fi
 
-# The card that tells an installer on a PC that this firmware can show the
-# storage as a USB disk on request (edk2-extras docs/USB-DISK-AUTO.md).
-for IMG in "$OUT_IMG" ${EMMC_IMG:+"$EMMC_IMG"}; do
-    python3 "$(extras_dir)/scripts/usb-disk-auto.py" stamp --board "$BOARD" "$IMG" >/dev/null \
-        || die "could not put the USB disk card into $IMG"
-done
-ok "USB disk card at sector 60"
+# USB disk mode (scripts/build.sh --usb-disk): what the image holds, not what
+# the options say.  With it goes the card that tells an installer on a PC that
+# this firmware can show the storage as a USB disk on request (edk2-extras
+# docs/USB-DISK-AUTO.md); without it the card would make the installer wait for
+# an answer that never comes.  The test USB ID must not reach others: CI sets
+# REFUSE_TEST_USB_ID.
+FV_MAP="$(dirname "$FV")/FVMAIN.Fv.txt"
+[ -s "$FV_MAP" ] || die "no $FV_MAP: cannot tell what is in the image"
+if grep -qi "7996aeaa-3617-45cc-9767-1bd82fc91f74" "$FV_MAP"; then
+    if grep -rqE 'PcdUsbDiskProductId[[:space:]]*\|[[:space:]]*0xED2D' "$ROOT/Silicon/Rockchip/Rockchip.dsc.inc"; then
+        ok "USB disk mode is in the image"
+    else
+        [ -z "${REFUSE_TEST_USB_ID:-}" ] || die "USB disk mode with the test USB ID 1209:0001 must not be given to others"
+        info "NOT FOR A RELEASE: USB disk mode with the test USB ID 1209:0001"
+    fi
+    for IMG in "$OUT_IMG" ${EMMC_IMG:+"$EMMC_IMG"}; do
+        python3 "$(extras_dir)/scripts/usb-disk-auto.py" stamp --board "$BOARD" "$IMG" >/dev/null \
+            || die "could not put the USB disk card into $IMG"
+    done
+    ok "USB disk card at sector 60"
+else
+    ok "USB disk mode is not in the image"
+fi
 
 echo
 ok "$OUT_IMG  ($(du -h "$OUT_IMG" | cut -f1))"

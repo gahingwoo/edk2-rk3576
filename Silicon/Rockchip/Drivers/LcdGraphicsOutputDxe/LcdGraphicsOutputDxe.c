@@ -25,6 +25,8 @@
 #include <Protocol/RockchipDsiPanel.h>
 
 #include "LcdGraphicsOutputDxe.h"
+#include "DisplayPolicy.h"
+#include "EdidLimits.h"
 
 STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 
@@ -47,6 +49,8 @@ STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 STATIC LCD_INSTANCE  *mLcdInstance;
 STATIC BOOLEAN       mPrimaryIsDsi;
 STATIC BOOLEAN       mRotationEnded;
+STATIC BOOLEAN       mRotationKnown;
+STATIC UINT16        mRotation;
 STATIC EFI_IMAGE_START  mOriginalStartImage;
 
 STATIC
@@ -63,8 +67,6 @@ LcdGraphicsEffectiveRotation (
   VOID
   )
 {
-  STATIC BOOLEAN               Known;
-  STATIC UINT16                Cached;
   UINT16                       Rotation;
   ROCKCHIP_DSI_PANEL_PROTOCOL  *Panel;
 
@@ -76,25 +78,42 @@ LcdGraphicsEffectiveRotation (
   // Work it out once.  The setting is a variable-backed PCD and the panel
   // is found with LocateProtocol; the rotated Blt asks for every call, and
   // the first version asked for every pixel, which drew the menus a line at
-  // a time.  Neither input changes without a reset.
+  // a time.  Neither input changes without a reset.  GetSupportedDisplayModes
+  // takes the rotation back when the turned picture would be too small.
   //
-  if (Known) {
-    return Cached;
+  if (mRotationKnown) {
+    return mRotation;
   }
 
-  Cached   = 0;
+  mRotation = 0;
   Rotation = PcdGet16 (PcdDisplayRotation);
   if ((Rotation == 90) || (Rotation == 270)) {
-    Cached = Rotation;
+    mRotation = Rotation;
   } else if ((Rotation == 0) && mPrimaryIsDsi &&
              !EFI_ERROR (gBS->LocateProtocol (&gRockchipDsiPanelProtocolGuid, NULL, (VOID **)&Panel)) &&
              ((Panel->Rotation == 90) || (Panel->Rotation == 270)))
   {
-    Cached = Panel->Rotation;
+    mRotation = Panel->Rotation;
   }
 
-  Known = TRUE;
-  return Cached;
+  mRotationKnown = TRUE;
+  return mRotation;
+}
+
+STATIC
+UINT32
+ConnectorKind (
+  IN CONST DISPLAY_STATE  *DisplayState
+  )
+{
+  UINT32  Interface;
+
+  Interface = DisplayState->ConnectorState.OutputInterface;
+  if ((Interface & (VOP_OUTPUT_IF_MIPI0 | VOP_OUTPUT_IF_MIPI1)) != 0) {
+    return DSP_DSI;
+  }
+
+  return ((Interface & (VOP_OUTPUT_IF_HDMI0 | VOP_OUTPUT_IF_HDMI1)) != 0) ? DSP_HDMI : DSP_OTHER;
 }
 
 STATIC LCD_INSTANCE  mLcdTemplate = {
@@ -332,7 +351,7 @@ DetectDisplays (
       if (*PrimaryDisplayState == NULL) {
         *PrimaryDisplayState = DisplayState;
       }
-    } else if (!ForceDetect) {
+    } else if (!DspKeep (ConnectorKind (DisplayState), 0, ForceDetect)) {
       FreePool (DisplayState);
       Instance->DisplayStates[Index] = NULL;
       continue;
@@ -524,12 +543,114 @@ SetupAllDisplays (
 }
 
 STATIC
+UINT32
+ValidEdidSize (
+  IN CONST UINT8  *Edid
+  );
+
+/**
+  The porches and sync widths of a custom mode: the range the setup menu
+  offers.  A stored mode can be older than the menu, or written by a tool.
+**/
+STATIC
+BOOLEAN
+IsCustomBlankingSupported (
+  IN CONST DISPLAY_MODE  *Mode
+  )
+{
+  UINTN   Index;
+  UINT32  Horizontal[] = { Mode->HFrontPorch, Mode->HSync, Mode->HBackPorch };
+  UINT32  Vertical[]   = { Mode->VFrontPorch, Mode->VSync, Mode->VBackPorch };
+
+  for (Index = 0; Index < ARRAY_SIZE (Horizontal); Index++) {
+    if ((Horizontal[Index] < VOP_HORIZONTAL_BLANK_MIN) ||
+        (Horizontal[Index] > VOP_HORIZONTAL_BLANK_MAX) ||
+        (Vertical[Index] < VOP_VERTICAL_BLANK_MIN) ||
+        (Vertical[Index] > VOP_VERTICAL_BLANK_MAX))
+    {
+      return FALSE;
+    }
+  }
+
+  return TRUE;
+}
+
+STATIC
+int
+VicLimits (
+  unsigned int  Vic,
+  EDID_LIMITS   *Limits
+  )
+{
+  CONST DISPLAY_MODE  *Mode;
+
+  //
+  // The list calls a mode without a code 0.
+  //
+  Mode = (Vic != 0) ? GetPredefinedDisplayModeByVic ((UINT8)Vic) : NULL;
+  if (Mode == NULL) {
+    return 0;
+  }
+
+  Limits->Width  = Mode->HActive;
+  Limits->Height = Mode->VActive;
+  Limits->Clock  = Mode->OscFreq;
+  return 1;
+}
+
+/**
+  Whether the mode chosen in setup can show on this HDMI monitor.  Without a
+  readable EDID only the link's own limits count: the choice may be there
+  because the monitor's EDID is broken.
+**/
+STATIC
+BOOLEAN
+CanShowChosenMode (
+  IN CONNECTOR_STATE     *ConnectorState,
+  IN CONST DISPLAY_MODE  *Mode
+  )
+{
+  EDID_LIMITS         Limits;
+  UINT32              Size;
+  CONST DISPLAY_MODE  *Preferred;
+
+  if (!IsDisplayModeSupported (ConnectorState, Mode)) {
+    return FALSE;
+  }
+
+  Size = ValidEdidSize (ConnectorState->Edid);
+  if (Size == 0) {
+    return TRUE;
+  }
+
+  EdlRead (&Limits, ConnectorState->Edid, Size, VicLimits);
+  Preferred = &ConnectorState->SinkInfo.PreferredMode;
+  EdlAdd (&Limits, Preferred->HActive, Preferred->VActive, Preferred->OscFreq);
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: %ux%u %u kHz, the monitor takes up to %ux%u %u kHz\n",
+    __func__,
+    Mode->HActive,
+    Mode->VActive,
+    Mode->OscFreq,
+    Limits.Width,
+    Limits.Height,
+    Limits.Clock
+    ));
+
+  return EdlFits (&Limits, Mode->HActive, Mode->VActive, Mode->OscFreq) ? TRUE : FALSE;
+}
+
+STATIC
 EFI_STATUS
 GetSupportedDisplayModes (
   IN LCD_INSTANCE   *Instance,
-  IN DISPLAY_STATE  *PrimaryDisplayState
+  IN DISPLAY_STATE  *DisplayState
   )
 {
+  UINT32                             Kind;
+  UINT32                             Rotation;
+  UINT32                             Source;
   CONST DISPLAY_MODE                 *Mode;
   DISPLAY_MODE_PRESET_VARSTORE_DATA  *ModePreset;
   DISPLAY_SINK_INFO                  *SinkInfo;
@@ -550,19 +671,21 @@ GetSupportedDisplayModes (
     return EFI_OUT_OF_RESOURCES;
   }
 
-  Mode = NULL;
+  Mode     = NULL;
+  Kind     = ConnectorKind (DisplayState);
+  SinkInfo = &DisplayState->ConnectorState.SinkInfo;
 
   ModePreset = PcdGetPtr (PcdDisplayModePreset);
   ASSERT (ModePreset != NULL);
 
   if (ModePreset != NULL) {
-    if (ModePreset->Preset == DISPLAY_MODE_NATIVE) {
+    //
+    // A DSI panel only has its own mode; the setting is for monitors.
+    //
+    if ((ModePreset->Preset == DISPLAY_MODE_NATIVE) || (Kind == DSP_DSI)) {
       DEBUG ((DEBUG_INFO, "%a: Native\n", __func__));
-      if (PrimaryDisplayState != NULL) {
-        SinkInfo = &PrimaryDisplayState->ConnectorState.SinkInfo;
-        if (SinkInfo->PreferredMode.OscFreq != 0) {
-          Mode = &SinkInfo->PreferredMode;
-        }
+      if (SinkInfo->PreferredMode.OscFreq != 0) {
+        Mode = &SinkInfo->PreferredMode;
       }
     } else if (ModePreset->Preset == DISPLAY_MODE_CUSTOM) {
       DEBUG ((DEBUG_INFO, "%a: Custom:\n", __func__));
@@ -576,11 +699,11 @@ GetSupportedDisplayModes (
             (Mode->HActive < VOP_HORIZONTAL_RES_MIN) ||
             (Mode->HActive > VOP_HORIZONTAL_RES_MAX) ||
             (Mode->VActive < VOP_VERTICAL_RES_MIN) ||
-            (Mode->VActive > VOP_VERTICAL_RES_MAX))
+            (Mode->VActive > VOP_VERTICAL_RES_MAX) ||
+            !IsCustomBlankingSupported (Mode))
         {
           Mode = NULL;
           DEBUG ((DEBUG_ERROR, "%a: Custom mode unsupported!\n", __func__));
-          ASSERT (FALSE);
         }
       }
     } else if (ModePreset->Preset < GetPredefinedDisplayModesCount ()) {
@@ -593,17 +716,50 @@ GetSupportedDisplayModes (
         __func__,
         ModePreset->Preset
         ));
-      ASSERT (FALSE);
+    }
+
+    //
+    // The setting stays as it is: it applies again when a monitor that can
+    // show it is connected.
+    //
+    if ((Mode != NULL) && (Mode != &SinkInfo->PreferredMode) && (Kind == DSP_HDMI) &&
+        !CanShowChosenMode (&DisplayState->ConnectorState, Mode))
+    {
+      DEBUG ((DEBUG_WARN, "%a: the monitor cannot show the chosen mode, using its own\n", __func__));
+      Mode = (SinkInfo->PreferredMode.OscFreq != 0) ? &SinkInfo->PreferredMode : NULL;
     }
   }
 
-  if (Mode == NULL) {
+  //
+  // Never a mode the text console asserts on (DisplayPolicy.h).
+  //
+  Rotation = LcdGraphicsEffectiveRotation ();
+  Source   = DspChooseMode (
+               Kind,
+               (Mode != NULL) ? Mode->HActive : 0,
+               (Mode != NULL) ? Mode->VActive : 0,
+               &Rotation
+               );
+  if (Source == DSP_MODE_NONE) {
+    DEBUG ((DEBUG_ERROR, "%a: the panel has no mode the console can use, no GOP\n", __func__));
+    return EFI_UNSUPPORTED;
+  }
+
+  if (Source == DSP_MODE_FALLBACK) {
+    DEBUG ((DEBUG_WARN, "%a: No usable mode found! Falling back to 1920x1080.\n", __func__));
+    Mode = GetPredefinedDisplayMode (DISPLAY_MODE_1920_1080_60);
+  }
+
+  if (Rotation != mRotation) {
     DEBUG ((
       DEBUG_WARN,
-      "%a: No usable mode found! Falling back to lowest available.\n",
-      __func__
+      "%a: %ux%u is too small to be turned by %u, shown as it is\n",
+      __func__,
+      Mode->HActive,
+      Mode->VActive,
+      mRotation
       ));
-    Mode = GetPredefinedDisplayMode (0);
+    mRotation = (UINT16)Rotation;
   }
 
   CopyMem (&Instance->DisplayModes[0], Mode, sizeof (*Mode));
@@ -683,6 +839,10 @@ LcdGraphicsOutputDestroy (
 
   if (Instance == NULL) {
     return;
+  }
+
+  if (mLcdInstance == Instance) {
+    mLcdInstance = NULL;
   }
 
   if (Instance->Handle != NULL) {
@@ -779,7 +939,22 @@ LcdGraphicsOutputInit (
 
     IdentifyDisplay (PrimaryDisplayState);
   } else if (ForceOutput) {
-    DisplayState = Instance->DisplayStates[0];
+    UINT32  Kinds[VOP_OUTPUT_IF_NUMS];
+    UINTN   Index;
+
+    for (Index = 0; Index < Instance->DisplayStatesCount; Index++) {
+      Kinds[Index] = ConnectorKind (Instance->DisplayStates[Index]);
+    }
+
+    DisplayState = Instance->DisplayStates[DspForced (Kinds, (UINT32)Instance->DisplayStatesCount)];
+
+    //
+    // An HDMI sink may be there by now.  If not, this sets the 1920x1080
+    // HDMI mode that is used for a sink without an EDID.
+    //
+    if (ConnectorKind (DisplayState) == DSP_HDMI) {
+      IdentifyDisplay (DisplayState);
+    }
 
     DuplicateOutput = TRUE;
   }
@@ -816,7 +991,7 @@ LcdGraphicsOutputInit (
   Instance->Gop.Mode  = &Instance->Mode;
   Instance->Mode.Info = &Instance->ModeInfo;
 
-  Status = GetSupportedDisplayModes (Instance, PrimaryDisplayState);
+  Status = GetSupportedDisplayModes (Instance, DisplayState);
   if (EFI_ERROR (Status)) {
     goto Exit;
   }

@@ -15,7 +15,7 @@ edk2_dir() {
 }
 
 # Board-independent drivers shared with the other ports.  A submodule, used
-# here for USB disk mode only (docs/usb-disk-mode.md).
+# here for USB disk mode only (docs/dev/usb-disk-mode.md).
 extras_dir() {
     echo "${EXTRAS_DIR:-$ROOT/third_party/edk2-extras}"
 }

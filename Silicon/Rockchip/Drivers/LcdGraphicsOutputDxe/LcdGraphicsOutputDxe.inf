@@ -20,6 +20,8 @@
 
 [Sources.common]
   DisplayModes.c
+  DisplayPolicy.h
+  EdidLimits.h
   Edid.c
   LcdGraphicsOutputBlt.c
   LcdGraphicsOutputDxe.c

@@ -24,6 +24,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 
 ## 其他页面
 
+- [固件设置](settings-guide.zh-CN.md)：每个选项的作用，什么时候改
 - [固件菜单和功能](firmware-menus.zh-CN.md)：语言、截图、调试报告、恢复全部设置、时钟、显示、触摸、给操作系统用的选项
 - [板子功能对照](BOARD-FEATURES.zh-CN.md)：每块板子的构建里有什么（根据构建生成）
 - [设置项参考](settings.zh-CN.md)：每个设置项、它的 UEFI 变量和各板子的默认值（自动生成）

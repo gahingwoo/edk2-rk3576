@@ -38,12 +38,6 @@ Manager, a screenshot of every setup page (do not touch anything while it
 runs). Attach the folder to an
 [issue](https://github.com/gahingwoo/edk2-rk3576/issues).
 
-## USB disk mode
-
-Device Manager > USB Disk Mode shows the eMMC, an NVMe drive or an SD card to
-a PC as a USB disk, for writing or copying an OS image:
-[usb-disk-mode.md](usb-disk-mode.md).
-
 ## Reset All Settings
 
 On the front page, or F9 during the boot countdown. It erases the whole UEFI
@@ -131,18 +125,10 @@ I2C1, and arms it for the PSCI call Windows makes.
 
 ## Options for operating systems
 
-On the ACPI / Device Tree page and the platform page; each takes effect at
-the next boot. Which board has which option, and the defaults:
+What each option on the setup pages does, its default and when to change it:
+[settings guide](settings-guide.md). The variables behind them:
 [settings reference](settings.md).
 
-| Option | What it does |
-|---|---|
-| Config Table Mode | ACPI + device tree, ACPI only, or device tree only |
-| CPU Maximum Frequency | 1608 MHz on both clusters, or Max (2208 / 2016 MHz). On the first boot with a screen the firmware asks once (10 s timeout, kept in variable `CpuMaxFreqAsked`) and restarts if the answer changes it |
-| GPU voltage | 775 mV (702 MHz) raises the GPU supply (RK806 BUCK5) from 750 to 775 mV before the OS starts, so the Windows GPU driver runs 702 MHz instead of 594 MHz. Only on a plain RK3576 with thermal shutdown armed. 750 mV (594 MHz) puts a raised rail back to 750 mV. Keep a fan running |
-| CPU Idle States | off: WFI only. On adds core power-down (PSCI CPU_SUSPEND), and Windows 11 23H2 then stops at boot with bugcheck 0x5C (HAL_INITIALIZATION_FAILED, 0x113): keep it off for Windows |
-| Fan Mode | Always on: full speed from power-on, never off. Performance / Balanced / Quiet: Windows switches the fan with the big-core temperature, on at 50 / 60 / 70 C, off 10 C lower. Off: the fan stays at 0%, only for a board with enough passive cooling (the 115 C _CRT and the 120 C TSHUT still apply) |
-| NPU (experimental) | powers the NPU and declares it in ACPI for [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) |
-| 40-pin UART (experimental) | header UART pins as COM ports for the woa-rockchip rk3xuart driver (never the debug UART) |
-| 40-pin GPIO/I2C/SPI for apps | header GPIO, I2C and SPI for Windows.Devices.Gpio, .I2c, .Spi (ACPI RhProxy) |
-| Save OS Variable Changes to eMMC | see [above](#boot-entries-written-by-an-os) |
+On the first boot with a screen the firmware asks once for "CPU Maximum
+Frequency" (10 s timeout, kept in the variable `CpuMaxFreqAsked`) and
+restarts if the answer changes it.

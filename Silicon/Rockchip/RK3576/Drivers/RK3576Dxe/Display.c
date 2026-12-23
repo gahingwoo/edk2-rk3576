@@ -27,6 +27,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "Display.h"
+#include "DisplayModeMigrate.h"
 
 STATIC VOID  *mTextInExInstallRegistration;
 
@@ -46,6 +47,8 @@ InitializeDisplayVariables (
   UINT16                                     Var16;
   VOID                                       *PcdData;
   DISPLAY_MODE_PRESET_VARSTORE_DATA          ModePreset;
+  DISPLAY_MODE_STORED                        Stored;
+  DISPLAY_MODE_ACTION                        Action;
   DISPLAY_MODE                               ModeCustom;
   DISPLAY_CONNECTORS_PRIORITY_VARSTORE_DATA  ConnectorsPriority;
 
@@ -79,8 +82,9 @@ InitializeDisplayVariables (
          );
 
   //
-  // DisplayModePreset: write boot-time default hint var for VFR, then seed
-  // the runtime PCD if no user preference is stored in NVRAM.
+  // DisplayModePreset: write boot-time default hint var for VFR, then the
+  // default when no mode is stored, or, once, when an older firmware may
+  // have stored it (DisplayModeMigrate.h).  After that it is the user's.
   //
   PcdData = PcdGetPtr (PcdDisplayModePresetDefault);
   ASSERT (PcdData != NULL);
@@ -95,6 +99,10 @@ InitializeDisplayVariables (
                     );
     ASSERT_EFI_ERROR (Status);
 
+    ZeroMem (&Stored, sizeof (Stored));
+    ZeroMem (&ModePreset, sizeof (ModePreset));
+    Stored.Default = ((DISPLAY_MODE_PRESET_VARSTORE_DATA *)PcdData)->Preset;
+
     Size   = sizeof (ModePreset);
     Status = !Reset ? gRT->GetVariable (
                              L"DisplayModePreset",
@@ -103,60 +111,61 @@ InitializeDisplayVariables (
                              &Size,
                              &ModePreset
                              ) : EFI_NOT_FOUND;
-    if (EFI_ERROR (Status) ||
-        (ModePreset.Preset == DISPLAY_MODE_NATIVE &&
-         ((DISPLAY_MODE_PRESET_VARSTORE_DATA *)PcdData)->Preset != DISPLAY_MODE_NATIVE) ||
-        /*
-         * Reverse migration: firmware default changed TO NATIVE (e.g. after the
-         * ROPLL_TMDS_CONFIG table was extended to cover QHD bit rates). If the
-         * NVRAM still holds a specific numeric preset that was written by a
-         * previous firmware version (not by the user), override it with NATIVE so
-         * the board automatically uses the monitor's preferred resolution.
-         * Users who deliberately chose a specific preset via the HII menu will
-         * have their selection preserved by re-selecting it after the reset.
-         */
-        (((DISPLAY_MODE_PRESET_VARSTORE_DATA *)PcdData)->Preset == DISPLAY_MODE_NATIVE &&
-         ModePreset.Preset != DISPLAY_MODE_NATIVE))
-    {
-      //
-      // Seed the PCD with the firmware's FixedAtBuild default when:
-      //  (a) No NVRAM variable exists yet (first boot or after NVRAM clear), OR
-      //  (b) NVRAM has NATIVE but the firmware default has been changed to a
-      //      specific mode (e.g. 1080p60). This migrates boards where the old
-      //      default was NATIVE to the new board-specific default without
-      //      requiring manual NVRAM clearing. Users who explicitly chose a
-      //      non-NATIVE preset keep their selection.
-      //
+    Stored.HaveMode = !EFI_ERROR (Status) && (Size == sizeof (ModePreset));
+    Stored.Mode     = ModePreset.Preset;
+
+    Var8   = 0;
+    Size   = sizeof (Var8);
+    Status = gRT->GetVariable (
+                    L"DisplayModeVersion",
+                    &gRK3576DxeFormSetGuid,
+                    NULL,
+                    &Size,
+                    &Var8
+                    );
+    Stored.HaveVersion  = !EFI_ERROR (Status) || (Status == EFI_BUFFER_TOO_SMALL);
+    Stored.VersionValid = !EFI_ERROR (Status) && (Size == sizeof (Var8));
+    Stored.Version      = Var8;
+
+    Action = DisplayModeMigrate (&Stored);
+    Status = EFI_SUCCESS;
+    if (Action.WriteDefault) {
       Size   = sizeof (ModePreset);
       Status = PcdSetPtrS (PcdDisplayModePreset, &Size, PcdData);
-      DEBUG ((
-        DEBUG_INFO,
-        "RK3576Dxe: DisplayModePreset migration: old Preset=0x%x → default 0x%x (PcdSetPtrS=%r)\n",
-        ModePreset.Preset,
-        ((DISPLAY_MODE_PRESET_VARSTORE_DATA *)PcdData)->Preset,
-        Status
-        ));
+
       //
-      // Also write the EFI variable directly.  PcdSetPtrS may fail silently in
-      // RELEASE builds; the direct SetVariable ensures the change is persisted.
-      // After the write, trigger a warm reset so that PcdDxe re-initialises its
-      // in-memory cache from the updated NV on the very next boot.  Without the
-      // reset LcdGraphicsOutputDxe would still see the stale cached value on
-      // this boot.  The one extra reboot only occurs once after firmware update.
+      // The variable itself too: a stored one of another size keeps that
+      // size through the PCD.
       //
-      Size   = sizeof (ModePreset);
       Status = gRT->SetVariable (
                       L"DisplayModePreset",
                       &gRK3576DxeFormSetGuid,
                       EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
-                      Size,
+                      sizeof (ModePreset),
                       PcdData
                       );
       DEBUG ((
-        DEBUG_INFO,
-        "RK3576Dxe: DisplayModePreset NV update → %r; skipping reset (PcdSetPtrS already updated cache)\n",
+        EFI_ERROR (Status) ? DEBUG_ERROR : DEBUG_INFO,
+        "RK3576Dxe: Display Mode 0x%x (stored: %d) -> default 0x%x: %r\n",
+        Stored.Mode,
+        Stored.HaveMode,
+        Stored.Default,
         Status
         ));
+    }
+
+    if (Action.WriteVersion && !EFI_ERROR (Status)) {
+      Var8   = DISPLAY_MODE_VERSION;
+      Status = gRT->SetVariable (
+                      L"DisplayModeVersion",
+                      &gRK3576DxeFormSetGuid,
+                      EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                      sizeof (Var8),
+                      &Var8
+                      );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "RK3576Dxe: could not store DisplayModeVersion: %r\n", Status));
+      }
     }
   }
 

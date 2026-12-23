@@ -137,9 +137,11 @@
   # board (TYPEC_AUXP/N on SBU1/2, sbu1/2-dc-gpios GPIO4_C4/C5) and is off
   # by default.
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
-  # USB disk mode on the USB-C port (docs/usb-disk-mode.md).
+!if $(USB_DISK_ENABLE) == TRUE
+  # USB disk mode on the USB-C port (docs/dev/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1
   gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0x35760002
+!endif
 
   #
   # Everything the SoC decides (memory map, UART, GIC, CRU, SD/eMMC/FSPI

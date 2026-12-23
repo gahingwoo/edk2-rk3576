@@ -1,0 +1,795 @@
+#!/usr/bin/env python3
+"""The settings guide (what does this option do, should I touch it) from the
+menu's own sources, without a firmware build.
+
+Names, page order, choices, defaults and which board shows an option come
+from the .vfr and .uni files and from the boards' .dsc and .dec files.  The
+two sentences on each option come from settings-guide.toml next to this
+script, in English and Chinese.
+
+  gen-settings-guide           rewrite the generated part of the pages
+  gen-settings-guide --check   fail when a page and the menu differ
+  gen-settings-guide --list    print the options, their help and defaults
+
+It fails, with or without --check, when
+  * an option of the menu has no text, or a text has no option;
+  * a string has no Chinese, a name is too long for its column, or the two
+    languages of a help text do not have the same number of paragraphs (a
+    line of text left behind the wrong string);
+  * **bold** text on a page is not a name the menu shows in that language:
+    bold is kept for menu names, so that a renamed option is found;
+  * the zh-Hans strings of the EDK2 pages (UI patches) changed;
+  * F9 (the default in the .vfr) and the value the firmware gives an option
+    the first time it starts (the driver's C code and the .dsc) differ.
+The English strings of the EDK2 pages are compared only when the edk2
+submodule is there; otherwise a note says so.
+
+The same script is in edk2-rk3576, edk2-rk3588 and quartz64_uefi.  Keep the
+copies identical; what differs between them is in settings-guide.toml.
+
+SPDX-License-Identifier: BSD-2-Clause-Patent
+"""
+
+import argparse
+import glob
+import os
+import re
+import sys
+import tomllib
+import unicodedata
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+LANGS = {"en": "en-US", "zh": "zh-Hans"}
+MARK = "<!-- menu:options -->", "<!-- /menu:options -->"
+
+errors, notes = [], []
+
+
+def read(path):
+    with open(path, encoding="utf-8-sig", errors="strict") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- strings
+
+LITERAL = re.compile(r'"((?:\\.|[^"\\])*)"')
+
+
+def plain(text):
+    return re.sub(r"\\(?:wide|narrow)", "", text).replace("\\n", "\n").replace('\\"', '"').replace("\\\\", "\\")
+
+
+def columns(text):
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def uni_lines(lines, into):
+    """Strings as BaseTools reads them: a line of only "..." goes on with the
+    string before it, whatever that is."""
+    token = lang = None
+    for line in lines:
+        m = re.match(r"\s*#string\s+(\w+)(.*)", line)
+        if m:
+            token, line, lang = m[1], m[2], None
+        elif not re.match(r'\s*(#language|")', line):
+            continue
+        if token is None:
+            continue
+        for part in re.split(r"(#language\s+[\w-]+)", line):
+            m = re.match(r"#language\s+([\w-]+)", part)
+            if m:
+                lang = m[1]
+                into.setdefault(token, {})[lang] = ""
+            elif lang:
+                into[token][lang] = into[token].get(lang, "") + "".join(LITERAL.findall(part))
+    return into
+
+
+def uni_file(path):
+    return {t: {k: plain(v) for k, v in s.items()} for t, s in uni_lines(read(path).splitlines(), {}).items()}
+
+
+def patched_strings(patches):
+    """{file: {token: {lang: text}}} as far as the patches show it."""
+    files = {}
+    for p in sorted(patches):
+        lines, new = [], None
+        for line in read(p).splitlines() + ["+++ end"]:
+            if line.startswith("+++ "):
+                if new and new.endswith(".uni"):
+                    for t, s in uni_lines(lines, {}).items():
+                        files.setdefault(new, {}).setdefault(t, {}).update({k: plain(v) for k, v in s.items()})
+                new, lines = line[4:].split("\t")[0].removeprefix("b/"), []
+            elif line[:1] in "+ " and line[:3] != "+++":
+                lines.append(line[1:])
+    return files
+
+
+# ------------------------------------------------- .dsc, .dec, headers
+
+def expression(text, name):
+    """A DSC, C or VFR condition. name(x) gives the value of an identifier,
+    or None; then the whole result is None (not known here)."""
+    unknown = []
+
+    def word(m):
+        w = m[0]
+        if w[0] == '"' or w[0].isdigit():
+            return repr(w[1:-1]) if w[0] == '"' else str(int(re.sub(r"[UuLl]+$", "", w), 0))
+        fixed = {"TRUE": "1", "FALSE": "0", "AND": " and ", "OR": " or ", "NOT": " not ", "and": " and ", "or": " or ", "not": " not "}
+        if w in fixed:
+            return fixed[w]
+        v = name(w)
+        if v is None:
+            unknown.append(w)
+            return "0"
+        return repr(v)
+    text = re.sub(r"!(?!=)", " not ", text.replace("&&", " and ").replace("||", " or "))
+    text = re.sub(r'"[^"]*"|\b\d\w*|[A-Za-z_][\w.]*', word, text)
+    if unknown:
+        return None
+    try:
+        return eval(text, {"__builtins__": {}})      # numbers, strings and operators only
+    except (SyntaxError, TypeError, ValueError):
+        return None
+
+
+class Dsc:
+    def __init__(self, path, roots, defines):
+        self.roots, self.pcds = roots, {}
+        self.defines = {"TARGET": "RELEASE", "ARCH": "AARCH64", **defines}
+        self.section, self.skip, self.missing, self.vfr_defines = "", [], [], set()
+        self.hii = {}           # variable name: the PCD that stands for it
+        self.read(path)
+
+    def expand(self, s):
+        return re.sub(r"\$\((\w+)\)", lambda m: self.defines.get(m[1], m[0]), s)
+
+    def true(self, text):
+        text = re.sub(r"\$\((\w+)\)", lambda m: '"%s"' % self.defines.get(m[1], ""), text)
+        text = re.sub(r'"TRUE"', "1", re.sub(r'"FALSE"|""', "0", text))
+        text = re.sub(r"(\w+)\.(Pcd\w+)", r"\2", text)
+        return bool(expression(text, lambda w: self.number(w)))
+
+    def number(self, pcd):
+        v = self.pcds.get(pcd)
+        return None if v is None else expression(v, lambda w: None)
+
+    def read(self, path):
+        # a structured PCD value goes over several lines
+        text = re.sub(r"\{CODE\(\{.*?\}\)\}", lambda m: re.sub(r"\s*(#.*|//.*)?\n\s*", " ", m[0]), read(path), flags=re.S)
+        for raw in text.splitlines():
+            line = re.sub(r'#.*', '', raw).strip() if '"' not in raw else re.sub(r'\s#[^"]*$', '', raw).strip()
+            if line.startswith("#"):
+                continue
+            m = re.match(r"!(\w+)\s*(.*)", line)
+            if m and m[1] in ("if", "ifdef", "ifndef"):
+                if m[1] == "if":
+                    v = not any(s for s, _ in self.skip) and self.true(m[2])
+                else:
+                    v = (re.sub(r"[$()]", "", m[2]) in self.defines) == (m[1] == "ifdef")
+                self.skip.append([not v, v])
+            elif m and m[1] in ("elseif", "else"):
+                now = not self.skip[-1][1] and (m[1] == "else" or self.true(m[2]))
+                self.skip[-1] = [not now, self.skip[-1][1] or now]
+            elif m and m[1] == "endif":
+                self.skip.pop()
+            elif any(s for s, _ in self.skip):
+                continue
+            elif m and m[1] == "include":
+                name = self.expand(m[2].strip())
+                for r in [os.path.dirname(path)] + self.roots:
+                    if os.path.isfile(os.path.join(r, name)):
+                        self.read(os.path.join(r, name))
+                        break
+                else:
+                    self.missing.append(name)
+            elif line.startswith("["):
+                self.section = line
+            elif "=" in line and (self.section.startswith("[Defines") or line.startswith("DEFINE")):
+                k, v = line.removeprefix("DEFINE").split("=", 1)
+                self.defines[k.strip()] = self.expand(v.strip())
+            elif "_VFRPP_FLAGS" in line:
+                self.vfr_defines |= set(re.findall(r"-D\s*(\w+)", line))
+            elif self.section.lower().startswith("[pcds"):
+                m = re.match(r"\w+\.(\w+)\s*\|\s*(.*)", line)
+                if m:
+                    v = self.expand(m[2])
+                    if "DynamicHii" in self.section or "DynamicExHii" in self.section:
+                        f = v.split("|")
+                        v = f[3] if len(f) > 3 else ""
+                        self.hii[f[0].strip().removeprefix("L").strip('"')] = m[1]
+                    self.pcds[m[1]] = v if v.lstrip().startswith("{") else v.split("|")[0].strip()
+
+
+def dec_defaults(files):
+    out = {}
+    for f in files:
+        for line in read(f).splitlines():
+            m = re.match(r"\s*\w+\.(Pcd\w+)\|(.*)\|\s*\w+\s*\|\s*0x[0-9A-Fa-f]+", line)
+            if m:
+                out[m[1]] = m[2].strip()
+    return out
+
+
+def header_constants(files):
+    raw = {}
+    for f in files:
+        for m in re.finditer(r"^[ \t]*#define[ \t]+(\w+)[ \t]+(.+?)[ \t]*(?://.*|/\*.*)?$", read(f), re.M):
+            raw.setdefault(m[1], m[2])
+    raw.update({"BIT%d" % i: str(1 << i) for i in range(32)})
+    busy = set()
+
+    def value(name):
+        name = name.split(".")[-1] if ".Pcd" in name else name
+        if name in busy or name not in raw:
+            pcd = value.board and name.startswith("Pcd") and value.board.pcd(name)
+            return expression(pcd.strip('"L'), value) if pcd else None
+        busy.add(name)
+        try:
+            return expression(re.sub(r"FixedPcdGet\w+\s*\(\s*(\w+)\s*\)", r"\1", raw[name]), value)
+        finally:
+            busy.discard(name)
+    value.board = None          # whose PCDs to read
+    value.text = lambda n: next(iter(re.findall(r'^L"(\w*)"$', raw.get(n, ""))), None)
+    return value
+
+
+# ------------------------------------------------------------------ .vfr
+
+class Board:
+    def __init__(self, cfg, root, conf):
+        self.name = conf["name"]
+        roots = [os.path.join(root, r) for r in cfg["dsc_roots"]]
+        self.dsc = Dsc(os.path.join(root, conf["dsc"]), roots, dict(conf.get("defines", {})))
+        self.dec = dec_defaults(expand(root, cfg["dec"]))
+        self.vfr_defines = self.dsc.vfr_defines
+        self.vars = conf.get("vars", {})
+        self.stores = cfg.get("default_stores", {})
+
+    def pcd(self, name):
+        return self.dsc.pcds.get(name, self.dec.get(name))
+
+    def value(self, word, const):
+        const.board = self
+        return const(word)
+
+
+STATEMENT = re.compile(
+    r"(?P<form>\bform\s+formid\s*=\s*(\w+)\s*,\s*title\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\)\s*;)"
+    r"|(?P<cond>\b(suppressif|grayoutif|disableif)\b\s*(.*?);)"
+    r"|(?P<endif>\bendif\s*;)"
+    r"|(?P<q>\b(oneof|checkbox|numeric|string|orderedlist)\b(.*?)\bend(?:oneof|checkbox|numeric|string|list)\s*;)"
+    r"|(?P<sub>\bsubtitle\s+text\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\).*?;)"
+    r"|(?P<goto>\bgoto\b(.*?);)"
+    r"|(?P<action>\b(?:text|action)\b(.*?);)", re.S)
+
+
+def preprocess(text, board, const):
+    out, skip = [], []
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    for line in text.splitlines():
+        m = re.match(r"\s*#\s*(\w+)\s*(.*)", line)
+        if m and m[1] in ("if", "ifdef", "ifndef", "elif", "else", "endif"):
+            def test(expr):
+                expr = re.sub(r"FixedPcdGet\w+\s*\(\s*(\w+)\s*\)|FeaturePcdGet\s*\(\s*(\w+)\s*\)", lambda k: k[1] or k[2], expr)
+                v = expression(re.sub(r"//.*", "", expr), lambda w: board.value(w, const))
+                if v is None:
+                    errors.append("cannot read #if %s" % expr)
+                return bool(v)
+            if m[1] == "if":
+                v = not any(s for s, _ in skip) and test(m[2])
+                skip.append([not v, v])
+            elif m[1] in ("ifdef", "ifndef"):
+                v = (m[2].strip() in board.vfr_defines) == (m[1] == "ifdef")
+                skip.append([not v, v])
+            elif m[1] in ("elif", "else"):
+                v = not skip[-1][1] and (m[1] == "else" or test(m[2]))
+                skip[-1] = [not v, skip[-1][1] or v]
+            else:
+                skip.pop()
+        elif not any(s for s, _ in skip) and not m:
+            out.append(re.sub(r"//.*", "", line))
+    return "\n".join(out)
+
+
+def tok(name, body):
+    m = re.search(r"\b%s\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\)" % name, body)
+    return m and m[1]
+
+
+def vfr(path, board, const):
+    """The questions and links of one form set, in menu order."""
+    forms, form, conds, sub = [], None, [], None
+    for m in STATEMENT.finditer(preprocess(read(path), board, const)):
+        if m["form"]:
+            form = {"id": m[2], "title": m[3], "items": []}
+            forms.append(form)
+            sub = None
+        elif m["cond"]:
+            conds.append((m[5], condition(m[6], board, const)))
+        elif m["endif"]:
+            conds.pop()
+        elif form is None:
+            continue
+        else:
+            if any(k != "grayoutif" and v for k, v in conds):
+                continue
+            item = {"kind": "sub", "grey": any(k == "grayoutif" and v for k, v in conds)}
+            if m["sub"]:
+                item["token"] = m[11]
+            elif m["goto"]:
+                b = m["goto"]
+                to = re.search(r"goto\s+(\w+)\s*,", b) or re.search(r"\bformid\s*=\s*(\w+)", b)
+                item.update(kind="goto", to=to and to[1], other="formsetguid" in b, token=tok("prompt", b), help=tok("help", b))
+            elif m["action"]:
+                b = m["action"]
+                t = tok("prompt", b) or tok("text", b)
+                if "INTERACTIVE" not in b or re.search(r"\bREAD_ONLY\b", b):
+                    continue
+                item.update(kind="action", token=t, help=tok("help", b), id=t)
+            else:
+                question(item, m[9], m["q"], board, const)
+            form["items"].append(item)
+    return forms
+
+
+def condition(text, board, const):
+    """True when it holds on this board as the firmware is delivered, False
+    when it does not, None when it depends on another setting."""
+    text = re.sub(r"\bideqval\b", " ", re.sub(r"\bget\s*\(\s*([\w.]+)\s*\)", r" \1 ", text))
+    text = re.sub(r"FixedPcdGet\w+\s*\(\s*(\w+)\s*\)", r"\1", text)
+
+    def name(w):
+        if w in board.vars:
+            return board.vars[w]
+        if w.endswith("Supported") and not w.startswith("Pcd"):
+            return board.value("Pcd" + w, const)
+        if w == "DisplayConnectorsMask":
+            mask = 0
+            for c in re.findall(r"VOP_OUTPUT_IF_\w+", board.pcd("PcdDisplayConnectors") or ""):
+                mask |= const(c)
+            return mask or None
+        return board.value(w, const)
+    v = expression(text, name)
+    return None if v is None else bool(v)
+
+
+def question(item, kind, body, board, const):
+    var = re.search(r"\bvarid\s*=\s*([\w.]+)", body)
+    item.update(kind=kind, id=var[1] if var else None, token=tok("prompt", body), help=tok("help", body), choices=[])
+    for o in re.finditer(r"option\s+text\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\)\s*,\s*value\s*=\s*([^,;]+?)\s*,\s*flags\s*=\s*([^;]+);", body):
+        v = expression(o[2], lambda w: board.value(w, const))
+        item["choices"].append((o[1], v))
+        if "DEFAULT" in o[3]:
+            item["default"] = v
+    head = re.split(r"\boption\s+text\b", body)[0]
+    d = re.search(r"\bdefault\s+value\s*=\s*get\s*\(\s*(\w+)\.(\w+)\s*\)", head)
+    if d:                       # a variable the driver fills from a PCD
+        item["default"] = field(board, board.stores.get(d[1]), d[2], const)
+    d = re.search(r"\bdefault\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\)", head)
+    if d:
+        item["default_token"] = d[1]
+    d = re.search(r"\bdefault\s*=\s*([^,;]+?)\s*,", head)
+    if d and kind != "string":
+        e = re.sub(r"FixedPcdGet\w+\s*\(\s*(\w+)\s*\)", r"\1", d[1])
+        item["default"] = expression(e, lambda w: board.value(w, const))
+    for k in ("minimum", "maximum"):
+        r = re.search(r"\b%s\s*=\s*([^,]+?)\s*," % k, head)
+        if r:
+            item[k] = expression(re.sub(r"\(UINT\d+\)", "", r[1]), lambda w: board.value(w, const))
+
+
+def field(board, pcd, name, const):
+    """One member of a structured PCD: ".Name = 1" or the bytes { 0x0, ... }."""
+    raw = board.pcd(pcd) if pcd else None
+    if raw is None:
+        return None
+    m = re.search(r"\.%s\s*=\s*([^,}]+)" % name, raw)
+    if m:
+        return expression(m[1], const)
+    inner = re.sub(r"^\{(CODE\(\{)?|(\}\))?\}$", "", raw.strip()).strip()
+    parts = [expression(x, const) for x in inner.split(",") if x.strip()]
+    if None in parts or not parts:
+        return None
+    return parts[0] if len(parts) == 1 else sum(v << (8 * i) for i, v in enumerate(parts))
+
+
+def expand(root, patterns):
+    out = []
+    for p in patterns:
+        out += sorted(glob.glob(os.path.join(root, p), recursive=True))
+    return out
+
+
+# ----------------------------------------------- the first start (C code)
+
+class Driver:
+    """What the drivers store in a setup variable that does not exist yet:
+    PcdSet*S (PcdX, value) or SetVariable (L"X", ..., &value)."""
+
+    def __init__(self, files, const):
+        self.const = const
+        self.texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", read(f), flags=re.S) for f in files]
+
+    def values(self, board, name, member):
+        """All of them, as far as they can be read; [] when none is found."""
+        out = []
+        pcd = board.dsc.hii.get(name)
+        for text in self.texts:
+            if pcd:
+                for m in re.finditer(r"\bPcdSet(\w+?)S?\s*\(\s*%s\s*,([^;]*)\)\s*;" % pcd, text):
+                    out.append(self.argument(board, text, m.start(), m[2].split(",")[-1] if m[1] == "Ptr" else m[2], member))
+                if re.search(r'\b\w+\s*\(\s*L"%s"\s*,\s*%s\s*\)' % (name, pcd), text):
+                    out.append(self.pcd(board, pcd))        # a macro that sets the PCD to itself
+            for m in re.finditer(r"\bSetVariable\s*\(\s*([^,]+?)\s*,([^;]*)\)\s*;", text):
+                if name in self.names(text, m.start(), m[1]):
+                    out.append(self.argument(board, text, m.start(), m[2].split(",")[-1], member))
+        out = [v for v in out if v is not None]
+        if not out and pcd:
+            v = self.pcd(board, pcd)
+            out = [] if v is None else [v]
+        return out
+
+    def names(self, text, pos, arg):
+        """The variable names an argument of SetVariable stands for."""
+        if arg.startswith("L"):
+            return re.findall(r'^L"(\w+)"$', arg)
+        if self.const.text(arg):
+            return [self.const.text(arg)]
+        fn = re.findall(r"^(\w+)\s*\([^;{}()]*\b%s\b[^;{}()]*\)\s*\{" % re.escape(arg), text[:pos], re.M)
+        return re.findall(r'\b%s\s*\(\s*L"(\w+)"' % fn[-1], text) if fn else []
+
+    def pcd(self, board, name):
+        raw = board.pcd(name)
+        if raw is None:
+            return None
+        if re.fullmatch(r'L?""', raw):
+            return ""
+        return expression(raw, lambda w: board.value(w, self.const))
+
+    def argument(self, board, text, pos, arg, member, depth=0):
+        arg = re.sub(r"\(\s*(?:UINTN|UINT\d+|BOOLEAN|VOID|CHAR\d+)\s*\**\s*\)", "", arg).strip().lstrip("&").strip()
+        m = re.fullmatch(r"(?:Fixed)?PcdGet\w+\s*\(\s*(Pcd\w+)\s*\)", arg)
+        if m:
+            v = field(board, m[1], member, self.const) if (board.pcd(m[1]) or "").startswith("{") else None
+            return self.pcd(board, m[1]) if v is None else v
+        if not re.fullmatch(r"\w+", arg):
+            return expression(arg, lambda w: board.value(w, self.const))
+        v = board.value(arg, self.const)
+        if v is None and arg.isdigit():
+            v = int(arg)
+        if v is not None or depth:      # not through a second local variable
+            return v
+        before = text[:pos]
+        found = [(m.start(), m[1]) for m in re.finditer(r"\b%s\s*(?:\.\s*%s\s*)?=\s*([^;=]+);" % (arg, member or "\\w+"), before)]
+        for at, e in reversed(found):
+            v = self.argument(board, text, at, e, member, depth + 1)
+            if v is not None:
+                return v
+        return "" if re.search(r"ZeroMem\s*\(\s*&%s\b" % arg, before) else None
+
+
+# ----------------------------------------------------------------- guide
+
+class Guide:
+    def __init__(self, conf):
+        self.conf = tomllib.loads(read(conf))
+        self.root = os.path.normpath(os.path.join(HERE, self.conf["root"]))
+        self.const = header_constants(expand(self.root, self.conf["headers"]))
+        self.boards = [Board(self.conf, self.root, b) for b in self.conf["board"]]
+        self.used, self.names = set(), {"en": set(self.conf.get("other_names", {}).get("en", [])),
+                                        "zh": set(self.conf.get("other_names", {}).get("zh", []))}
+        for b in self.boards:
+            if b.dsc.missing:
+                notes.append("%s: not read (no submodule): %s" % (b.name, ", ".join(b.dsc.missing)))
+        self.load_edk2()
+        self.sections = []
+        for s in self.conf["section"]:
+            self.sections += self.standard(s) if "items" in s else self.formset(s)
+        for k in sorted(set(self.conf["text"]) - self.used):
+            errors.append("settings-guide.toml: [text.\"%s\"]: no such option in the menu" % k)
+
+    # EDK2's own pages: strings from the UI patches, and from the submodule
+    def load_edk2(self):
+        self.edk2 = patched_strings(expand(self.root, self.conf["ui_patches"]))
+        tree = os.path.join(self.root, self.conf["edk2"])
+        have = False
+        for f, strings in self.edk2.items():
+            p = os.path.join(tree, f)
+            if not os.path.isfile(p):
+                continue
+            have = True
+            for t, s in uni_file(p).items():
+                strings.setdefault(t, {})
+                for k, v in s.items():
+                    strings[t].setdefault(k, v)
+        if not have:
+            notes.append("no edk2 submodule: the English names of EDK2's own pages are taken from settings-guide.toml")
+        for strings in self.edk2.values():
+            for s in strings.values():
+                self.note_names(s)
+
+    def note_names(self, s):
+        for l, code in LANGS.items():
+            if s.get(code):
+                self.names[l].add(s[code].strip())
+
+    def standard(self, sec):
+        rows = []
+        for it in sec["items"]:
+            s = {}
+            f, t = it["string"].split("#") if "string" in it else (None, None)
+            if f:
+                s = self.edk2.get(f, {}).get(t, {})
+                if s.get("zh-Hans", "").strip() != it["zh"]:
+                    errors.append("%s: the menu says %r in Chinese, settings-guide.toml %r" % (it["string"], s.get("zh-Hans"), it["zh"]))
+                if s.get("en-US", it["en"]).strip() != it["en"]:
+                    errors.append("%s: the menu says %r, settings-guide.toml %r" % (it["string"], s.get("en-US"), it["en"]))
+            self.names["en"].add(it["en"])
+            self.names["zh"].add(it["zh"])
+            key = it.get("text", it["en"])
+            self.used.add(key)
+            rows.append({"name": {"en": it["en"], "zh": it["zh"]}, "key": key, "cells": None, "boards": it.get("boards")})
+        return [{"title": sec["title"], "rows": rows, "intro": sec.get("intro"), "plain": True}]
+
+    def formset(self, sec):
+        """One page of the guide per form that has options."""
+        path = os.path.join(self.root, sec["vfr"])
+        if not os.path.isfile(path):
+            errors.append("%s is not there: git submodule update --init %s" % (sec["vfr"], sec["vfr"].split("ExtrasPkg")[0]))
+            return []
+        strings = {}
+        for u in sec["uni"]:
+            strings.update(uni_file(os.path.join(self.root, u)))
+        for t, s in strings.items():
+            self.note_names(s)
+            for code in LANGS.values():
+                if code not in s:
+                    errors.append("%s: %s has no %s text" % (sec["uni"][0], t, code))
+        per = [vfr(path, b, self.const) for b in self.boards]
+        self.first_start(sec, per, strings)
+
+        for fs in per:
+            for it in (i for f in fs for i in f["items"]):
+                self.check_strings(sec["uni"][0], strings, it)
+
+        def say(token, l):
+            text = strings.get(token, {}).get(LANGS[l])
+            if text is None:
+                errors.append("%s: %s has no %s text" % (sec["vfr"], token, LANGS[l]))
+            return (text or "").strip()
+
+        order, forms = [], {}
+        for bi, fs in enumerate(per):
+            for f in fs:
+                if f["id"] not in forms:
+                    forms[f["id"]] = {"title": f["title"], "items": {}, "seq": []}
+                    order.append(f["id"])
+                prev = None
+                for it in f["items"]:
+                    if it["kind"] == "sub" or not it.get("id"):
+                        continue
+                    d = forms[f["id"]]
+                    if it["id"] not in d["items"]:
+                        d["items"][it["id"]] = [None] * len(per)
+                        d["seq"].insert(d["seq"].index(prev) + 1 if prev else 0, it["id"])
+                    d["items"][it["id"]][bi] = it
+                    prev = it["id"]
+        # the order in which the first page lists the pages
+        linked = [it["to"] for fs in per for f in fs for it in f["items"] if it["kind"] == "goto" and not it["other"]]
+        order = order[:1] + sorted(order[1:], key=lambda i: linked.index(i) if i in linked else len(linked))
+        out = []
+        base = {l: sec["title"][l] for l in LANGS}
+        for fid in order:
+            d = forms[fid]
+            rows = []
+            for x in sec.get("extra", []):      # added by the driver at run time
+                if x["after"] in d["seq"]:
+                    d["seq"].insert(d["seq"].index(x["after"]) + 1, x["key"])
+                    d["items"][x["key"]] = [{"kind": "runtime", "id": x["key"], "token": x["token"], "help": x["help"], "grey": False}] * len(per)
+            if not d["seq"]:
+                continue
+            for oid in d["seq"]:
+                its = d["items"][oid]
+                one = next(i for i in its if i)
+                key = oid.split(".")[0] if oid not in self.conf["text"] else oid
+                group = next((g for g in self.conf.get("group", []) if oid in g["options"]), None)
+                row = {"key": group["key"] if group else key, "name": {l: say(one["token"], l) for l in LANGS}, "its": its, "say": say}
+                if group:
+                    first = next((r for r in rows if r["key"] == group["key"]), None)
+                    if first:
+                        first["more"].append(row)
+                        continue
+                    row["more"] = []
+                self.used.add(row["key"])
+                rows.append(row)
+            title = {l: base[l] if fid == order[0] else base[l] + " > " + say(d["title"], l) for l in LANGS}
+            out.append({"title": title, "rows": rows, "intro": sec.get("intro") if fid == order[0] else None, "form": fid})
+        return out
+
+    def first_start(self, sec, per, strings):
+        """F9 sets what the .vfr calls the default; the board starts with
+        what the driver writes.  Both must be the same."""
+        files = expand(self.root, sec.get("driver", []))
+        driver = Driver(files, self.const) if files else None
+        for b, forms in zip(self.boards, per):
+            for it in (i for f in forms for i in f["items"]):
+                if it["kind"] not in ("oneof", "checkbox", "numeric", "string", "orderedlist"):
+                    continue
+                name, _, member = it["id"].partition(".")
+                name = sec.get("variables", {}).get(it["id"], name)
+                if it["kind"] == "orderedlist":     # the driver copies PcdDisplayConnectors; F9 takes the order of the .vfr
+                    start = [self.const(c) for c in re.findall(r"VOP_OUTPUT_IF_\w+", b.pcd("PcdDisplayConnectors") or "")]
+                    f9, first = [v for _, v in it["choices"] if v in start], [start]
+                else:
+                    f9 = it.get("default")
+                    if it["kind"] == "string":
+                        f9 = strings.get(it.get("default_token"), {}).get("en-US")
+                    first = driver.values(b, name, member) if driver else []
+                if not first:
+                    errors.append("%s: cannot find in the driver what %s is on the first start" % (b.name, it["id"]))
+                for v in first:
+                    if f9 is None or v != f9:
+                        errors.append("%s: %s starts as %r, but F9 %s" % (
+                            b.name, it["id"], v, "leaves it as it is" if f9 is None else "sets %r" % (f9,)))
+                        break
+                self.compared = getattr(self, "compared", 0) + 1
+
+    @staticmethod
+    def check_strings(uni, strings, it):
+        """A help line left behind another string ends up in the wrong text:
+        a name gets too long for its column, or the two languages of a help
+        text no longer have the same number of paragraphs."""
+        for t in [it.get("token")] + [c for c, _ in it.get("choices", [])]:
+            for code in LANGS.values():
+                s = strings.get(t, {}).get(code, "")
+                if it["kind"] != "sub" and ("\n" in s or columns(s) > 48):
+                    errors.append("%s: %s is too long for a name: %r" % (uni, t, s))
+        if it.get("help"):
+            h = strings.get(it["help"], {})
+            n = [len(re.split(r"\n\s*\n", h.get(code, "").strip())) for code in LANGS.values()]
+            if n[0] != n[1]:
+                errors.append("%s: %s has %d paragraphs in English, %d in Chinese" % (uni, it["help"], *n))
+
+    # ---- one page
+
+    def value(self, board, it, row, l):
+        d = it.get("default")
+        if it["kind"] == "orderedlist":
+            order = [self.const(c) for c in re.findall(r"VOP_OUTPUT_IF_\w+", board.pcd("PcdDisplayConnectors") or "")]
+            return ", ".join(row["say"](t, l) for c in order for t, v in it["choices"] if v == c) or None
+        if it["kind"] == "oneof":
+            for t, v in it["choices"]:
+                if v is not None and v == d:
+                    return row["say"](t, l)
+            return None
+        if it["kind"] == "checkbox":
+            return None if d is None else {"en": ["off", "on"], "zh": ["不勾选", "勾选"]}[l][bool(d)]
+        if it["kind"] == "string":
+            return {"en": "empty", "zh": "空"}[l]
+        return None if d is None else str(d)
+
+    def default(self, row, l):
+        text = self.conf["text"].get(row["key"], {})
+        if "default_" + l in text:
+            return text["default_" + l]
+        if row.get("more"):
+            each = [self.default({**r, "key": "", "more": []}, l) for r in [row] + row["more"]]
+            return each[0] if len(set(each)) == 1 else ", ".join(each)
+        if row.get("its") is None or row["its"] and next(i for i in row["its"] if i)["kind"] == "action":
+            return ""
+        got = {}
+        for b, it in zip(self.boards, row["its"]):
+            if it is None:
+                continue
+            v = self.value(b, it, row, l)
+            if v is None:
+                errors.append("%s: no default found for %s; give default_en and default_zh" % (b.name, row["key"]))
+            if it["grey"]:
+                v = "%s%s" % (v, {"en": " (fixed)", "zh": "（不能改）"}[l])
+            got.setdefault(v, []).append(b.name)
+        if len(got) == 1:
+            return next(iter(got))
+        return "<br>".join("%s: %s" % ({"en": ", ", "zh": "、"}[l].join(n), v) for v, n in got.items())
+
+    def only(self, row, l):
+        if row.get("boards"):
+            shown = row["boards"]
+        elif row.get("its"):
+            shown = [b.name for b, i in zip(self.boards, row["its"]) if i]
+        else:
+            return ""
+        if len(shown) == len(self.boards):
+            return ""
+        return {"en": "Only on %s. ", "zh": "只有 %s 有。"}[l] % {"en": " and ", "zh": " 和 "}[l].join(shown)
+
+    def table(self, l):
+        o = "zh" if l == "en" else "en"
+        out = []
+        for s in self.sections:
+            out += ["### " + s["title"][l], ""]
+            if s.get("intro"):
+                out += [s["intro"][l].strip(), ""]
+            plain = all(not self.default(r, l) for r in s["rows"])
+            head = {"en": ["Option", "What it does", "Default", "When to change it"], "zh": ["选项", "作用", "默认", "什么时候改"]}[l]
+            if plain:
+                head = [head[0], head[1], {"en": "When to use it", "zh": "什么时候用"}[l]]
+            out += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+            for r in s["rows"]:
+                t = self.conf["text"].get(r["key"])
+                if not t:
+                    errors.append("settings-guide.toml: no [text.\"%s\"] for the option %r" % (r["key"], r["name"]["en"]))
+                    t = {}
+                for k in ("what_" + l, "when_" + l):
+                    if not t.get(k):
+                        errors.append("settings-guide.toml: [text.\"%s\"] has no %s" % (r["key"], k))
+                if r.get("more"):
+                    all_ = [r] + r["more"]
+                    name = "<br>".join({"en": ", ", "zh": "、"}[k].join("**%s**" % x["name"][k] if k == l else x["name"][k] for x in all_)
+                                       for k in ([l] if all(x["name"][l] == x["name"][o] for x in all_) else [l, o]))
+                else:
+                    name = "**%s**" % r["name"][l] + ("" if r["name"][o] == r["name"][l] else "<br>" + r["name"][o])
+                cells = [name, self.only(r, l) + t.get("what_" + l, "").strip(), self.default(r, l), t.get("when_" + l, "").strip()]
+                if plain:
+                    del cells[2]
+                out.append("| " + " | ".join(c.replace("\n", " ").replace("|", "\\|") for c in cells) + " |")
+            out.append("")
+        return "\n".join(out)
+
+    def page(self, l, check):
+        path = os.path.join(self.root, self.conf["page_" + l])
+        old = read(path)
+        if MARK[0] not in old or MARK[1] not in old:
+            errors.append("%s: no %s ... %s" % (path, *MARK))
+            return
+        a, rest = old.split(MARK[0], 1)
+        b = rest.split(MARK[1], 1)[1]
+        new = a + MARK[0] + "\n\n" + self.table(l) + "\n" + MARK[1] + b
+        for m in re.finditer(r"\*\*(.+?)\*\*", new, re.S):
+            if re.sub(r"\s+", " ", m[1]) not in self.names[l]:
+                errors.append("%s: **%s** is not a name in the menu" % (os.path.relpath(path, self.root), m[1]))
+        if new != old:
+            if check:
+                errors.append("%s and the menu differ: run %s" % (os.path.relpath(path, self.root), os.path.relpath(__file__, self.root)))
+            elif not errors:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new)
+                print("wrote", os.path.relpath(path, self.root))
+
+    def list(self):
+        for s in self.sections:
+            print("\n=== %s | %s" % (s["title"]["en"], s["title"]["zh"]))
+            for r in s["rows"]:
+                for r in [r] + r.get("more", []):
+                    print("\n[%s] %s | %s | default: %s" % (r["key"], r["name"]["en"], r["name"]["zh"], self.default(r, "en")), self.only(r, "en"))
+                    if r.get("its"):
+                        one = next(i for i in r["its"] if i)
+                        print("   choices:", "; ".join(r["say"](t, "en") + "=" + r["say"](t, "zh") for t, _ in one.get("choices", [])[:12]), one.get("minimum", ""), one.get("maximum", ""))
+                        for h in sorted({i["help"] for i in r["its"] if i and i["help"]}):
+                            print("   en:", r["say"](h, "en").replace("\n", " / "), "\n   zh:", r["say"](h, "zh").replace("\n", " / "))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--check", action="store_true", help="change nothing, fail when a page is out of date")
+    p.add_argument("--list", action="store_true", help="print the options with their help text")
+    p.add_argument("--config", default=os.path.join(HERE, "settings-guide.toml"))
+    a = p.parse_args()
+    g = Guide(a.config)
+    if a.list:
+        g.list()
+        return 0
+    for l in LANGS:
+        g.page(l, a.check)
+    for n in notes:
+        print("note:", n)
+    for e in dict.fromkeys(errors):
+        print("error:", e, file=sys.stderr)
+    if not errors and a.check:
+        print("the settings guide matches the menu; F9 and the first start agree for %d options" % g.compared)
+    return bool(errors)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
