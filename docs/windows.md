@@ -15,12 +15,13 @@ applied with DISM by one of:
 - the WinPE USB stick from [woa-rockchip](https://github.com/gahingwoo/woa-rockchip),
   following its [install guide](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.md);
 - [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio), from the PC
-  over USB without a stick. Run on the ROCK 4D (Windows to NVMe). On the
-  ROCK 4D it also offers Windows on NVMe with Armbian on an SD card
+  over USB without a stick: to the eMMC (CM5-IO, TaishanPi 3M) or to NVMe
+  (ROCK 4D). On the ROCK 4D it also offers Windows on NVMe with Armbian on an SD card
   (firmware 0.5.0 or later).
 
-Both need this firmware written first ([flashing](flash.md)): as a whole
-image to the eMMC (CM5-IO, TaishanPi 3M) or to the SPI NOR (ROCK 4D).
+The stick needs this firmware written first ([flashing](flash.md)), as a whole
+image to the eMMC. Maskrom Studio writes it to the eMMC itself; on the ROCK 4D
+write it to the SPI NOR first.
 
 After the install the firmware lists Windows by its version ("Windows 11")
 and boots it first ([firmware menus](firmware-menus.md#windows-boot-entry)).
