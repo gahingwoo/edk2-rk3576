@@ -95,4 +95,5 @@ CM5-IO board.
 ## Licence
 
 BSD-2-Clause-Patent, like TianoCore and edk2-rockchip. Code taken from Linux,
-U-Boot and Rockchip keeps its own licence; [LICENSE](LICENSE) lists those files.
+U-Boot and Rockchip keeps its own licence; [LICENSE](LICENSE) lists those files,
+and [THIRD_PARTY.md](THIRD_PARTY.md) what an image contains.
