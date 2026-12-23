@@ -26,6 +26,12 @@
 | CM5-IO | 固件 0.5.0 或更新 | Windows 10 和 11，各项功能见 [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/blob/main/README.zh-CN.md) 的状态表 |
 | ROCK 4D | 2026-11-26 的 `main` | 从 NVMe 启动 Windows 11 23H2（用 Maskrom Studio 安装），12 GB 板。Fedora 最后一次是在 0.2.1 之后跑的；0.2.1 的 SPL 由一位用户在 v1.12 板子（XMC 闪存）上跑过 |
 
+### 0.6.3 正式版
+
+2026-12-23 在 TaishanPi 3M 上跑过提交 d06617f 的 CI 映像，即还没有 b41cc20 那个 HDMI 修复的 0.6.3：保留设置和分区写入、正常启动进 Armbian、
+上电时按住 RECOVERY 键（进入 MaskROM 并读出 eMMC）、按 353 毫秒就松开（正常启动）。不接和接着显示器都能启动；有一次在启动过程中插上 HDMI 时停住，b41cc20 修的就是它。最终文件跑过什么，见正式版说明。没有跑过：
+TaishanPi 3M 上的 Windows、CM5-IO 和 ROCK 4D。
+
 ## 只在 TaishanPi 3M 上跑过
 
 - 网络校时、RTC 读取、CPU 空闲状态、CPU 频率选项、120 C 过温关机；

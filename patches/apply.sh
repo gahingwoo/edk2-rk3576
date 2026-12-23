@@ -18,7 +18,11 @@
 #                  patch is missing)
 #   EDK2_ROOT      defaults to <repo>/edk2_port/edk2
 #
-# Re-running is safe: a patch that is already applied is detected and skipped.
+# Re-running is safe. Several patches touch the same lines, so whether the
+# series is applied cannot be told patch by patch: a stamp in the checkout's git
+# directory records the series last applied. When the series has changed since
+# (a git pull), the checkout is reset to its commit and patched again; edits of
+# your own in it are saved to edk2-local.diff first.
 #
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -54,6 +58,29 @@ echo "EDK2 core patches"
 echo "  tree     : ${EDK2_ROOT}"
 echo "  expected : tianocore/edk2 @ ${EXPECT_EDK2_SHA}"
 echo
+
+# Only for a checkout of its own: a plain directory would give us the stamp of
+# the repository around it.
+STAMP=""
+if [ -e "${EDK2_ROOT}/.git" ]; then
+  STAMP="$(git -C "${EDK2_ROOT}" rev-parse --absolute-git-dir)/rk3576-patches-applied"
+  SERIES="${WITH_DEBUG} $(cat "${PATCH_DIR}"/[0-9][0-9][0-9][0-9]-*.patch | sha256sum | cut -d ' ' -f 1)"
+  APPLIED="$(cat "${STAMP}" 2>/dev/null || true)"
+  # A stamp on an unchanged checkout is stale: somebody reset the files.
+  if git -C "${EDK2_ROOT}" diff --quiet --ignore-submodules=all; then APPLIED=""; fi
+  if [ "${APPLIED}" = "${SERIES}" ]; then
+    echo "  already applied"
+    exit 0
+  fi
+  if [ -n "${APPLIED}" ] && [ "${CHECK_ONLY}" = "0" ]; then
+    SAVED="$(cd "${PATCH_DIR}/.." && pwd)/edk2-local.diff"
+    git -C "${EDK2_ROOT}" diff --ignore-submodules=all >"${SAVED}"
+    echo "  another series was applied: resetting the checkout (what was in it: ${SAVED})"
+    git -C "${EDK2_ROOT}" checkout -q -- .
+    git -C "${EDK2_ROOT}" clean -fdq
+    rm -f "${STAMP}"
+  fi
+fi
 
 missing=0
 
@@ -96,6 +123,8 @@ if [ "${missing}" = "1" ]; then
   echo "       run: $0" >&2
   exit 1
 fi
+
+if [ -n "${STAMP}" ] && [ "${CHECK_ONLY}" = "0" ]; then echo "${SERIES}" >"${STAMP}"; fi
 
 echo
 echo "EDK2 core tree is up to date."

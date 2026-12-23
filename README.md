@@ -47,7 +47,7 @@ Serial console: 1500000 8N1.
 
 1. Download an image: the
    [latest release](https://github.com/gahingwoo/edk2-rk3576/releases/latest)
-   (0.6.2), or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
+   (0.6.3), or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
 2. Write it ([flashing](docs/flash.md)) with
    [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio),
    [flash.gahingwoo.com](https://flash.gahingwoo.com/) (Chrome or Edge) or
@@ -81,7 +81,10 @@ scripts/build.sh   cm5io      # or rock4d, tspi3m
 scripts/package.sh cm5io      # -> out/CM5IO/
 ```
 
-[Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
+Want to change something? [CONTRIBUTING](CONTRIBUTING.md): build, test, flash and
+send it in one evening.
+
+[Overview](docs/dev/overview.md) · [Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
 [Image layout](docs/dev/image-layout.md) · [Hardware](docs/dev/hardware.md) ·
 [ACPI](docs/dev/acpi.md) · [Testing](docs/dev/testing.md) ·
 [Releasing](docs/dev/releasing.md) · [Core patches](patches/README.md)
