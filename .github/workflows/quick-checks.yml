@@ -1,0 +1,58 @@
+name: Quick checks
+
+# What a change can break without a board and without a firmware build: ACPI
+# tables, platform files, driver logic. About two minutes; the same as
+# scripts/tests/run.sh on your own machine (scripts/tests/README.md).
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host tests and ACPI tables
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chinese font (edk2-extras, where it is a submodule)
+        run: |
+          sub=$(git config -f .gitmodules --get-regexp 'path$' | awk '/edk2-extras/ {print $2}')
+          [ -z "$sub" ] || git submodule update --init --depth=1 "$sub"
+      - name: iasl
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends acpica-tools
+      - name: EDK2 headers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fwcheck
+          key: fwcheck-${{ hashFiles('scripts/tests/fwcheck/config.toml', 'scripts/tests/fwcheck/acpi.py') }}
+      - name: All tests
+        env:
+          JOBS: 4
+        run: scripts/tests/run.sh
+
+  # The other side of the same list: a device the firmware got and the driver
+  # package did not, or the other way round. The fault may be in the other
+  # repository, so a pull request does not wait for it.
+  drivers:
+    name: Devices against the Windows driver package (nightly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with woa-rockchip's list
+        run: |
+          git clone -q --depth=1 --filter=blob:none --no-checkout https://github.com/gahingwoo/woa-rockchip "$RUNNER_TEMP/woa"
+          git -C "$RUNNER_TEMP/woa" show HEAD:tools/rk3576-drivers/board-ids.tsv > "$RUNNER_TEMP/board-ids.tsv"
+          python3 scripts/tests/fwcheck/acpi.py drivers "$RUNNER_TEMP/board-ids.tsv"

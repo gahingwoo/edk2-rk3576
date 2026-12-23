@@ -164,6 +164,8 @@ jobs:
       - name: FEATURES.json, SHA256SUMS.txt and the notes table
         run: |
           set -eu
+          # the licences travel with the images; SHA256SUMS.txt covers them
+          mkdir -p rel && cp LICENSES.txt THIRD_PARTY.md rel/
           python3 scripts/features.py release --tag ci --asset-version "ci-${GITHUB_SHA::7}" \
             --commit "$GITHUB_SHA" --out rel artifacts
           cat rel/SHA256SUMS.txt
@@ -204,6 +206,8 @@ jobs:
         # features.json or its images are not the ones it was made for.
         run: |
           set -eu
+          # the licences travel with the images; SHA256SUMS.txt covers them
+          mkdir -p rel && cp LICENSES.txt THIRD_PARTY.md rel/
           python3 scripts/features.py release --tag ci --asset-version "ci-${GITHUB_SHA::7}" \
             --commit "$GITHUB_SHA" --out rel artifacts
           cat rel/SHA256SUMS.txt

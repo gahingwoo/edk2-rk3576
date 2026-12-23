@@ -76,3 +76,11 @@ stated in each file's SPDX-License-Identifier:
   CrScreenshotDxe, github.com/LongSoft/CrScreenshotDxe):
   Silicon/Rockchip/Drivers/ScreenshotDxe/lodepng.c and lodepng.h.  The
   licence text is at the top of each file.
+- GPL-2.0-or-later (U-Boot): uboot/, and the U-Boot SPL in
+  binaries/idblock_*.bin, which also hold Rockchip's DDR init blob.
+- BSD-3-Clause (Trusted Firmware-A): binaries/bl31.elf.
+- Rockchip's rkbin licence: binaries/rk3576_ddr.bin and
+  binaries/rk3576_bl31_vendor.elf.
+
+THIRD_PARTY.md lists what a firmware image contains, and LICENSES.txt has
+the texts.

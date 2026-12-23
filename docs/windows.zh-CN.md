@@ -12,11 +12,11 @@ Windows 安装程序在这里用不了（没有 eMMC 驱动，也没有 TPM）�
 
 - [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) 的 WinPE U 盘，按它的
   [安装说明](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.zh-CN.md)操作；
-- [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：在电脑上通过 USB 安装，不用 U 盘。在 ROCK 4D 上跑过
-  （把 Windows 装到 NVMe）。在 ROCK 4D 上它还能装 NVMe 上的 Windows 加 SD 卡上的 Armbian（固件 0.5.0 或更新）。
+- [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：在电脑上通过 USB 安装，不用 U 盘：装到 eMMC
+  （CM5-IO、TaishanPi 3M）或 NVMe（ROCK 4D）。在 ROCK 4D 上它还能装 NVMe 上的 Windows 加 SD 卡上的 Armbian（固件 0.5.0 或更新）。
 
-两种方法都要求先写入本固件（见[刷写固件](flash.zh-CN.md)）：作为完整映像写到 eMMC（CM5-IO、TaishanPi 3M），
-或写到 SPI NOR（ROCK 4D）。
+用 U 盘安装要先写入本固件（见[刷写固件](flash.zh-CN.md)），作为完整映像写到 eMMC。Maskrom Studio 会自己把固件写到
+eMMC；在 ROCK 4D 上要先把固件写到 SPI NOR。
 
 装好后固件按版本名列出 Windows（"Windows 11"），并且优先启动它（见[固件菜单](firmware-menus.zh-CN.md#windows-启动项)）。
 

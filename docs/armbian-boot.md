@@ -33,12 +33,12 @@ with the system on it when the card says which, for example
 
 | Board | Firmware | Where Armbian can be | Tested |
 |---|---|---|---|
-| JLCLab (LCKFB) TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card: yes, on one board. eMMC partition and USB disk: not yet |
+| JLCLab (LCKFB) TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card and eMMC partition: yes, on one board each. USB disk: not yet |
 | ArmSoM CM5-IO | 0.5.0 or later | SD card, firmware on the eMMC | SD card: yes, on one board |
 | Radxa ROCK 4D | 0.5.0 or later | SD card only | SD card: yes, on one board |
 
 You need an Armbian image made for your board. It has to use Armbian's
-mainline U-Boot. On the TaishanPi 3M, Armbian edge was tested. Images with
+mainline U-Boot. On the TaishanPi 3M, Armbian edge and vendor were tested. Images with
 Rockchip's vendor U-Boot, such as the board maker's own Debian or Ubuntu,
 are not supported. On the CM5-IO, use an edge image.
 
