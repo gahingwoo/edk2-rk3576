@@ -16,6 +16,7 @@
 #include <IndustryStandard/SmBios.h>
 #include <Protocol/Smbios.h>
 #include <Library/ArmbianOnceLib.h>
+#include <Library/BootEntryLib.h>
 #include <Library/BootLogoLib.h>
 #include <Library/CapsuleLib.h>
 #include <Guid/GlobalVariable.h>
@@ -196,6 +197,18 @@ PlatformBmLogoPrompt (
   FreePool (Text);
   return Prompt;
 }
+
+//
+// How long PlatformProbeArmbianOnce () waits for a slow disk: 3 s.
+//
+#define ARMBIAN_WAIT_STEP   (100 * 1000)
+#define ARMBIAN_WAIT_TRIES  30
+
+//
+// "Armbian (U-Boot)" is the only system there is: PlatformDemoteBootOptions ()
+// keeps it behind everything but the network.
+//
+STATIC BOOLEAN  mArmbianLast;
 
 #define DP_NODE_LEN(Type)  { (UINT8)sizeof (Type), (UINT8)(sizeof (Type) >> 8) }
 
@@ -1090,21 +1103,111 @@ PlatformIsArmbianOnceOption (
 }
 
 /**
+  Delete the entries whose partition is gone from the eMMC or the NVMe drive
+  that is here (BootEntryLib).  After the Windows entries are synced, so that
+  the disk of a new one is remembered, and before DefaultBoot.c, which then
+  forgets a default that went with its partition.
+**/
+STATIC
+VOID
+PlatformDeleteGoneBootOptions (
+  VOID
+  )
+{
+  EFI_HANDLE  *Handles;
+  UINTN       Count;
+
+  //
+  // RkFvbDxe marks the disk this firmware and its variables are on.
+  //
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gRockchipFirmwareBootDeviceProtocolGuid, NULL, &Count, &Handles))) {
+    BootEntryDeleteGone (NULL);
+    return;
+  }
+
+  BootEntryDeleteGone ((Count == 1) ? Handles[0] : NULL);
+  FreePool (Handles);
+}
+
+/**
+  How many disks and partitions there are.
+**/
+STATIC
+UINTN
+PlatformBlockIoCount (
+  VOID
+  )
+{
+  EFI_HANDLE  *Handles;
+  UINTN       Count;
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiBlockIoProtocolGuid, NULL, &Count, &Handles))) {
+    return 0;
+  }
+
+  FreePool (Handles);
+  return Count;
+}
+
+/**
+  ArmbianOnceProbe (), with a second look when there is a U-Boot and no
+  system for it: when not all disks were connected, and, with Armbian as the
+  default, for a USB disk that needs some time after power on.
+**/
+STATIC
+EFI_STATUS
+PlatformProbeArmbianOnce (
+  OUT CONST CHAR16  **Where
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       Tries;
+  UINTN       Count;
+  UINTN       Before;
+
+  Status = ArmbianOnceProbe (Where);
+  if ((Status == EFI_NO_MEDIA) && (PcdGet32 (PcdBootDiscoveryPolicy) != BDP_CONNECT_ALL)) {
+    EfiBootManagerConnectAll ();
+    Status = ArmbianOnceProbe (Where);
+  }
+
+  if ((Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian ()) {
+    DEBUG ((DEBUG_INFO, "%a: no system for U-Boot, waiting for a slow disk\n", __func__));
+  }
+
+  Before = PlatformBlockIoCount ();
+  for (Tries = 0; (Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian () && (Tries < ARMBIAN_WAIT_TRIES); Tries++) {
+    gBS->Stall (ARMBIAN_WAIT_STEP);
+    Count = PlatformBlockIoCount ();
+    if ((Count != Before) && BootEntryUBootSystemIsHere ()) {
+      Status = EFI_SUCCESS;
+    }
+
+    Before = Count;
+  }
+
+  return Status;
+}
+
+/**
   "Armbian (U-Boot)" is listed only while it has something to boot: a U-Boot
   FIT on the SD card (or on the eMMC when this firmware runs from the card,
-  or on a USB/NVMe disk, or already copied to the eMMC slot) and an SPL that
-  takes requests.  Checked once per boot, after the disks are connected and
-  before the boot manager reads the options; a card put in later shows the
-  option on the next boot.  With no card the SD disk has no media and the
-  check costs a sector read or two on the eMMC.
+  or on a USB/NVMe disk, or already copied to the eMMC slot), an SPL that
+  takes requests, and a system for U-Boot on a connected disk.  Checked once
+  per boot, after the disks are connected and before the boot manager reads
+  the options; a card put in later shows the option on the next boot.  With no
+  card the SD disk has no media and the check costs a sector read or two on
+  the eMMC, and a few file opens when there is a U-Boot.
 
   Normally the option is not active, so the boot order never picks it, and
   it is added at the end of BootOrder and kept off its front.  When "Default
   Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
   first instead, so the boot order starts it after the countdown, while
   BootNext and the boot menu still go first.  Not while an OS installation
-  may run (PlatformOsSetupPending), whose restarts must reach that OS.  The variables are only written
-  when something changes.
+  may run (PlatformOsSetupPending), whose restarts must reach that OS.  With
+  no Windows on any disk it is active too, but behind the other disks
+  (PlatformDemoteBootOptions): when nothing else starts, the only system there
+  is does.  The variables are only written when something changes.
 **/
 STATIC
 VOID
@@ -1119,7 +1222,10 @@ PlatformSyncArmbianOnceOption (
   UINTN                         Index;
   BOOLEAN                       Listed;
   BOOLEAN                       Default;
+  BOOLEAN                       OnlyOne;
   BOOLEAN                       Active;
+  UINT8                         Kind;
+  UINT32                        Seen;
   EFI_STATUS                    WriteStatus;
   CHAR16                        System[64];
   CHAR16                        Description[96];
@@ -1129,7 +1235,7 @@ PlatformSyncArmbianOnceOption (
   }
 
   ArmbianOnceConnectSd ();
-  Status  = ArmbianOnceProbe (&Where);
+  Status = PlatformProbeArmbianOnce (&Where);
 
   //
   // A U-Boot on the SD card is named after the card, and after the system
@@ -1147,6 +1253,9 @@ PlatformSyncArmbianOnceOption (
   }
 
   Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
+  OnlyOne = !Default && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformOsSetupPending ();
+
+  mArmbianLast = (BOOLEAN)(OnlyOne && !EFI_ERROR (Status));
 
   Listed      = FALSE;
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
@@ -1188,7 +1297,7 @@ PlatformSyncArmbianOnceOption (
     }
 
     Active = (BOOLEAN)((BootOptions[Index].Attributes & LOAD_OPTION_ACTIVE) != 0);
-    if (Active != Default) {
+    if (Active != (Default || OnlyOne)) {
       BootOptions[Index].Attributes ^= LOAD_OPTION_ACTIVE;
       WriteStatus                    = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
       DEBUG ((
@@ -1196,7 +1305,7 @@ PlatformSyncArmbianOnceOption (
         "%a: Boot%04x made %a: %r\n",
         __func__,
         (UINT32)BootOptions[Index].OptionNumber,
-        Default ? "active (the default)" : "inactive",
+        Default ? "active (the default)" : OnlyOne ? "active (the only system)" : "inactive",
         WriteStatus
         ));
     }
@@ -1212,12 +1321,13 @@ PlatformSyncArmbianOnceOption (
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: %a (%r)%s%s%a\n",
+    "%a: %a (%r)%s%s%a%a\n",
     __func__,
     EFI_ERROR (Status) ? "not listed" : "listed",
     Status,
     (Where != NULL) ? L", U-Boot on " : L"",
     (Where != NULL) ? Where : L"",
+    (Status == EFI_NO_MEDIA) ? ", and no system for it on any disk" : "",
     (!EFI_ERROR (Status) && Default) ? ", the default" : ""
     ));
 }
@@ -1551,8 +1661,26 @@ PlatformIsNetworkBootOption (
 }
 
 /**
-  Move network boot options behind every other boot option in BootOrder,
-  keeping the relative order inside both groups.
+  How far back in BootOrder an option belongs: 0 where it is, 1 behind those
+  ("Armbian (U-Boot)" as the only system), 2 last (the network).
+**/
+STATIC
+UINTN
+PlatformBootOptionRank (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  if (PlatformIsNetworkBootOption (Option->FilePath)) {
+    return 2;
+  }
+
+  return (mArmbianLast && PlatformIsArmbianOnceOption (Option)) ? 1 : 0;
+}
+
+/**
+  Move network boot options behind every other boot option in BootOrder, and
+  "Armbian (U-Boot)" as the only system behind the other disks, keeping the
+  relative order inside each group.
 
   EfiBootManagerRefreshAllBootOption() appends whatever it finds new to the end
   of BootOrder.  The PXE option exists from the first boot, so a disk that shows
@@ -1571,7 +1699,7 @@ PlatformIsNetworkBootOption (
 **/
 STATIC
 VOID
-PlatformDemoteNetworkBootOptions (
+PlatformDemoteBootOptions (
   VOID
   )
 {
@@ -1581,6 +1709,7 @@ PlatformDemoteNetworkBootOptions (
   UINT16                        *NewOrder;
   UINTN                         Index;
   UINTN                         Next;
+  UINTN                         Rank;
   BOOLEAN                       Changed;
 
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
@@ -1596,15 +1725,11 @@ PlatformDemoteNetworkBootOptions (
   }
 
   Next = 0;
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (!PlatformIsNetworkBootOption (BootOptions[Index].FilePath)) {
-      NewOrder[Next++] = (UINT16)BootOptions[Index].OptionNumber;
-    }
-  }
-
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (PlatformIsNetworkBootOption (BootOptions[Index].FilePath)) {
-      NewOrder[Next++] = (UINT16)BootOptions[Index].OptionNumber;
+  for (Rank = 0; Rank <= 2; Rank++) {
+    for (Index = 0; Index < BootOptionCount; Index++) {
+      if (PlatformBootOptionRank (&BootOptions[Index]) == Rank) {
+        NewOrder[Next++] = (UINT16)BootOptions[Index].OptionNumber;
+      }
     }
   }
 
@@ -1626,7 +1751,7 @@ PlatformDemoteNetworkBootOptions (
                     );
     DEBUG ((
       DEBUG_INFO,
-      "%a: moved network boot options behind the others in BootOrder: %r\n",
+      "%a: moved the options for last behind the others in BootOrder: %r\n",
       __FUNCTION__,
       Status
       ));
@@ -1722,11 +1847,12 @@ PlatformBootManagerAfterConsole (
 
   //
   // Disks are connected and the boot manager has not read the options yet.
-  // Windows first, then the default entry to the front of BootOrder
-  // (DefaultBoot.c); Armbian once is kept off the front behind it, or put
-  // in front of it when it is the default.
+  // Windows first, without what is left over from a replaced system, then the
+  // default entry to the front of BootOrder (DefaultBoot.c); Armbian once is
+  // kept off the front behind it, or put in front of it when it is the default.
   //
   PlatformSyncWindowsBootOptions ();
+  PlatformDeleteGoneBootOptions ();
   PlatformApplyDefaultBootEntry ();
   PlatformSyncArmbianOnceOption ();
 
@@ -1739,7 +1865,7 @@ PlatformBootManagerAfterConsole (
   //
   // Local media before the network, whatever order the options were found in.
   //
-  PlatformDemoteNetworkBootOptions ();
+  PlatformDemoteBootOptions ();
 
   //
   // On ARM, there is currently no reason to use the phased capsule

@@ -16,7 +16,7 @@ Armbian。这一次启动不经过 UEFI 固件。
 下一次开机：  BootROM -> SPL（读到请求，先删掉）-> Armbian 的 TF-A -> Armbian 的 U-Boot -> Armbian
 ```
 
-只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件，除非 Armbian 是默认启动项（见[开机时选择系统](choose-system.zh-CN.md)）。只有固件找到一个能启动的 Armbian U-Boot 时，这个启动项才会出现。
+只管一次。之后的重启、断电再开机或者死机，都会回到 UEFI 固件，除非 Armbian 是默认启动项（见[开机时选择系统](choose-system.zh-CN.md)）。只有固件找到一个能启动的 Armbian U-Boot，并且已连接的盘上有 Armbian 时，这个启动项才会出现。
 
 U-Boot 在 SD 卡上时，启动项按卡命名，卡上写明了系统的话也带上，比如
 **SD card U-Boot (Armbian 26.11.0 resolute)**。其他位置仍叫 **Armbian (U-Boot)**。
@@ -69,6 +69,7 @@ TaishanPi 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子�
 **启动管理器里没有这个启动项。**
 
 - 固件比 0.5.0 旧。
+- 已连接的盘上都没有 Armbian 了，比如在它上面装了 Windows。
 - SD 卡或 USB 盘是开机之后才插的。固件每次启动只查一次。重启即可。
 - 卡或盘上没有 Armbian 的 U-Boot，比如映像用的是别的 U-Boot，或者卡上只复制了 Armbian 的分区。
 - Armbian 是手工装进 eMMC 分区的。固件启动时不搜索文件系统。Maskrom Studio 的安装会把 Armbian 的
@@ -86,3 +87,5 @@ HDMI 测过。TaishanPi 3M 上，Armbian 第一次看到 DSI 屏时会打开它�
 
 **我想默认启动 Armbian。** 在 Boot Settings 里把 "Default System" 设为 Armbian (U-Boot)
 （见[开机时选择系统](choose-system.zh-CN.md)）。只要这个启动项在列表里就有效。
+
+**"No system to start. Going back to the UEFI firmware."** Armbian 的 U-Boot 没有找到 Armbian。板子 5 秒后重启。

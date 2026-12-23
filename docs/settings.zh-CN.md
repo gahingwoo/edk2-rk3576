@@ -140,3 +140,4 @@
 |---|---|
 | `DefaultBootTarget` | `DefaultBootOs` 为 0（Remembered）时放在最前的启动项：一个设备路径，磁盘上的启动项从 `HD()` 节点开始，例如 `HD(1,GPT,<分区 GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`。按分区 GUID、分区号和文件路径（不分大小写）匹配，不按 Boot#### 编号。没有这个变量时，固件在下次启动时把 BootOrder 里第一个 Windows 启动项存进来（BootOrder 里没有 Windows 时用最先找到的 Windows）。存的启动项没有启动项能启动、它的分区也不在时（已经删掉的 Windows），也这样处理。 |
 | `WindowsBootPartitions` | 找到过 Windows 的分区，最先找到的在前：每条 24 字节（16 字节签名、UINT32 分区号、UINT8 签名类型、3 个零字节），最多 16 条。 |
+| `BootEntryDisks` | GUID `cca3d87f-3a00-4c37-98e3-72d2a4b2f6c4`。每个启动项的分区在哪块 eMMC 或 NVMe 硬盘上：每条 32 字节（上面的 24 字节，加上硬盘序列号的哈希），最多 16 条。那块硬盘在、而任何硬盘上都没有这个分区时，删除启动项。 |

@@ -13,6 +13,7 @@
 #include <Library/ArmbianOnceLib.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/BootEntryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/FdtLib.h>
@@ -541,7 +542,7 @@ ArmbianOnceProbe (
       *Where = L"the SD card";
     }
 
-    return EFI_SUCCESS;
+    return BootEntryUBootSystemIsHere () ? EFI_SUCCESS : EFI_NO_MEDIA;
   }
 
   //
@@ -588,7 +589,11 @@ ArmbianOnceProbe (
     *Where = Found;
   }
 
-  return EFI_SUCCESS;
+  //
+  // A U-Boot with nothing to start ends at its prompt: the copy in the slot
+  // outlives the Armbian it was made for.
+  //
+  return BootEntryUBootSystemIsHere () ? EFI_SUCCESS : EFI_NO_MEDIA;
 }
 
 #define RELEASE_FILE_MAX  SIZE_4KB

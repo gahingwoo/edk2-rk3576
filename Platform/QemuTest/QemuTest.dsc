@@ -40,6 +40,7 @@
 [LibraryClasses.common]
   AcpiLib|EmbeddedPkg/Library/AcpiLib/AcpiLib.inf
   ArmbianOnceLib|Silicon/Rockchip/Library/ArmbianOnceLib/ArmbianOnceLib.inf
+  BootEntryLib|ExtrasPkg/Library/BootEntryLib/BootEntryLib.inf
   GpioLib|Platform/QemuTest/Library/GpioLibNull/GpioLibNull.inf
   PlatformBootManagerLib|Silicon/Rockchip/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
   RockchipDisplayLib|Silicon/Rockchip/Library/DisplayLib/RockchipDisplayLib.inf
@@ -49,6 +50,9 @@
 # TaishanPi3M.dsc.
 #
 [PcdsFixedAtBuild.common]
+  # QemuBoardDxe calls the "mmio" disk of a test the controller at the first
+  gRockchipTokenSpaceGuid.PcdDwcSdhciBaseAddress|0x2A330000
+  gRockchipTokenSpaceGuid.PcdRkSdmmcBaseAddress|0x2A310000
   gRockchipTokenSpaceGuid.PcdPlatformName|"QEMU test"
   gRockchipTokenSpaceGuid.PcdPlatformVendorName|"edk2-rk3576"
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported|TRUE

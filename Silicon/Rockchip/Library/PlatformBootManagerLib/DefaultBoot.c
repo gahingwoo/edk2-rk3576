@@ -32,10 +32,18 @@
   it) holds the path from the HD() node on for a disk entry, the whole path
   for another.
 
+  When the partition of the default is not connected (its drive is
+  unplugged, or slow), the first Windows that is there comes second in
+  BootOrder: the boot manager still tries the default first, which finds a
+  drive that has appeared by then, and the picker (OsPicker.c) shows the
+  second as what will start.  The default stays remembered for the day its
+  drive is back.
+
   A remembered target that no boot option starts and whose partition is
   not connected is left over from a Windows that is gone
   (DefaultTargetIsGone): it is forgotten and the boot order's Windows
-  taken, as on a first boot.
+  taken, as on a first boot.  The options of partitions that are gone from
+  the eMMC or an NVMe drive have been deleted by then (BootEntryLib).
 
   Every boot, after the Windows entries are synced, the entry for the
   default is moved to the front of BootOrder when it is not there.
@@ -58,6 +66,7 @@
 
 #include <Uefi.h>
 #include <Guid/GlobalVariable.h>
+#include <Library/BootEntryLib.h>
 #include <Library/PcdLib.h>
 #include <Library/UefiBootManagerLib.h>
 #include <Protocol/PlatformSpecificResetFilter.h>
@@ -240,8 +249,9 @@ DefaultAdoptBootOrder (
   Is Target a disk entry whose partition is not here and that no boot
   option starts?  Then it is left over from a Windows that is gone (its
   partition deleted or reformatted, its option deleted), not one whose disk
-  is unplugged: the firmware never deletes a Windows option, so an option
-  stays while its disk is away, and PlatformSyncWindowsBootOptions adds one
+  is unplugged: the firmware deletes a Windows option only when its disk is
+  here and the partition is not (BootEntryLib), so an option stays while its
+  disk is away, and PlatformSyncWindowsBootOptions adds one
   back for every ESP with Windows that is connected.  A path with no HD()
   node is never taken as gone.
 **/
@@ -323,6 +333,60 @@ DefaultFirstShown (
   }
 
   return Index;
+}
+
+/**
+  The default Options[Default] is not here: put the first active Windows of
+  BootOrder that is right behind it.  Written only when it is not there yet.
+**/
+STATIC
+VOID
+DefaultPutPresentSecond (
+  IN EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
+  IN UINTN                         Count,
+  IN UINTN                         Default
+  )
+{
+  UINTN    Index;
+  BOOLEAN  Behind;
+
+  //
+  // Behind: another entry the boot order would start comes before it.  Not
+  // the default itself, nor Armbian, which PlatformBm.c puts where it belongs.
+  //
+  Behind = FALSE;
+  for (Index = 0; Index < Count; Index++) {
+    if (  ((Options[Index].Attributes & LOAD_OPTION_ACTIVE) != 0)
+       && ((Options[Index].Attributes & LOAD_OPTION_HIDDEN) == 0)
+       && PlatformIsWindowsOption (&Options[Index]))
+    {
+      break;
+    }
+
+    if (  (Index != Default)
+       && ((Options[Index].Attributes & LOAD_OPTION_ACTIVE) != 0)
+       && !PlatformIsArmbianOnceOption (&Options[Index]))
+    {
+      Behind = TRUE;
+    }
+  }
+
+  if (Index == Count) {
+    DEBUG ((DEBUG_INFO, "%a: the default is not here, and no other Windows is\n", __func__));
+    return;
+  }
+
+  if (Behind) {
+    PlatformMoveBootOptionToFront (Options[Index].OptionNumber);
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: the default is not here, Boot%04x \"%s\" comes after it\n",
+    __func__,
+    (UINT32)Options[Index].OptionNumber,
+    Options[Index].Description
+    ));
 }
 
 VOID
@@ -420,6 +484,10 @@ PlatformApplyDefaultBootEntry (
       FreePool (Text);
     }
   } else {
+    if (!BootEntryPartitionIsHere (Target)) {
+      DefaultPutPresentSecond (Options, Count, Index);
+    }
+
     GetEfiGlobalVariable2 (EFI_BOOT_ORDER_VARIABLE_NAME, (VOID **)&BootOrder, &Size);
     if ((BootOrder != NULL) && (Size >= sizeof (UINT16)) && (BootOrder[0] == Options[Index].OptionNumber)) {
       DEBUG ((

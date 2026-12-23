@@ -40,8 +40,12 @@ Maskrom Studio 同时安装 Windows 和 Armbian 时会设置默认系统和等�
 
 ## 说明
 
-- 只有固件找得到 Armbian 的 U-Boot 时才能选 Armbian (U-Boot)（见 [Armbian (U-Boot)](armbian-boot.zh-CN.md)）。
-  找不到时按 Remembered 处理。
+- 选中的系统启动不了时，屏幕上会有一句话说明。按任意键回到列表。
+- 默认系统的硬盘没有连接时，启动下一个找得到的 Windows。默认系统仍然记着，硬盘接回来就恢复。
+- eMMC 或 NVMe 硬盘上被替换掉的系统，下次开机时它的启动项会被删除。U 盘和 SD 卡上系统的启动项一直保留，拔掉时也保留。
+  手动删除：设置里的 启动维护管理器 > 高级启动选项 > 删除启动选项。
+- 只有固件找得到 Armbian 的 U-Boot，并且已连接的盘上有 Armbian 时，才能选 Armbian (U-Boot)
+  （见 [Armbian (U-Boot)](armbian-boot.zh-CN.md)）。找不到时按 Remembered 处理。所有盘上都没有 Windows 时，别的都启动不了就启动它。
 - 一次只认一个 Armbian：SD 卡和 eMMC 上都有 Armbian 时，列表里仍然只有一项 Armbian (U-Boot)，用的是 SD 卡上的 U-Boot，它通常也会启动 SD 卡上的系统。要启动 eMMC 上的 Armbian，先拔掉 SD 卡。
 - 操作系统要求的重启（"重启到"、BootNext）直接启动目标，不显示列表。
 - 安装 Windows 期间不显示列表，启动提示上方会有一行说明。指的是板子正在启动 Windows 安装盘（带

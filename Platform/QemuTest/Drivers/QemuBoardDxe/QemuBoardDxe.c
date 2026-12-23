@@ -8,7 +8,9 @@
  *    - an HDMI connector (DwHdmiQpLib) and a DSI connector (DwMipiDsi2Lib)
  *      with the same answers to LcdGraphicsOutputDxe;
  *    - the DSI panel and its Goodix touch controller on I2C0, whose touches
- *      come from the test through the mailbox.
+ *      come from the test through the mailbox;
+ *    - the eMMC controller: the "mmio" disk of a test, by its address only
+ *      (ArmbianOnceIsOnController).
  *
  *  What is plugged in comes from fw_cfg, "opt/qemutest/display"
  *  (QEMU_BOARD_DISPLAY) and "opt/qemutest/edid".
@@ -20,6 +22,7 @@
  **/
 
 #include <PiDxe.h>
+#include <IndustryStandard/Virtio.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
@@ -28,12 +31,15 @@
 #include <Library/QemuFwCfgLib.h>
 #include <Library/RockchipDisplayLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#include <Library/UefiLib.h>
 #include <Protocol/DevicePath.h>
 #include <Protocol/I2cMaster.h>
+#include <Protocol/NonDiscoverableDevice.h>
 #include <Protocol/QemuTestMailbox.h>
 #include <Protocol/RockchipConnectorProtocol.h>
 #include <Protocol/RockchipCrtcProtocol.h>
 #include <Protocol/RockchipDsiPanel.h>
+#include <Protocol/VirtioDevice.h>
 
 VOID
 EFIAPI
@@ -413,6 +419,73 @@ STATIC I2C_BUS_PATH  mI2cPath = {
   { END_DEVICE_PATH_TYPE, END_ENTIRE_DEVICE_PATH_SUBTYPE, { sizeof (EFI_DEVICE_PATH_PROTOCOL), 0 } }
 };
 
+//
+// The eMMC controller.
+//
+
+STATIC EFI_ACPI_ADDRESS_SPACE_DESCRIPTOR  mEmmcResource[2] = {
+  {
+    .Desc         = ACPI_ADDRESS_SPACE_DESCRIPTOR,
+    .Len          = sizeof (EFI_ACPI_ADDRESS_SPACE_DESCRIPTOR) - 3,
+    .ResType      = ACPI_ADDRESS_SPACE_TYPE_MEM,
+    .AddrRangeMin = FixedPcdGet32 (PcdDwcSdhciBaseAddress)
+  },
+  {
+    .Desc = ACPI_END_TAG_DESCRIPTOR
+  }
+};
+
+//
+// Of no type a driver knows: only the address is looked at.
+//
+STATIC EFI_GUID  mEmmcType = {
+  0x0b6b2d0f, 0x5a57, 0x4f1e, { 0x8d, 0x0a, 0x1f, 0x6e, 0x3b, 0x92, 0x7c, 0x55 }
+};
+
+STATIC NON_DISCOVERABLE_DEVICE  mEmmc = {
+  .Type      = &mEmmcType,
+  .Resources = mEmmcResource
+};
+
+/**
+  A virtio disk on the platform bus is on the eMMC controller.
+**/
+STATIC
+VOID
+EFIAPI
+OnVirtioDevice (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  VOID                      *Registration = *(VOID **)Context;
+  UINTN                     Size;
+  EFI_HANDLE                Handle;
+  VIRTIO_DEVICE_PROTOCOL    *Virtio;
+  EFI_DEVICE_PATH_PROTOCOL  *DevicePath;
+  VOID                      *Known;
+
+  while (TRUE) {
+    Size = sizeof (Handle);
+    if (EFI_ERROR (gBS->LocateHandle (ByRegisterNotify, NULL, Registration, &Size, &Handle))) {
+      return;
+    }
+
+    if (  EFI_ERROR (gBS->HandleProtocol (Handle, &gVirtioDeviceProtocolGuid, (VOID **)&Virtio))
+       || (Virtio->SubSystemDeviceId != VIRTIO_SUBSYSTEM_BLOCK_DEVICE)
+       || EFI_ERROR (gBS->HandleProtocol (Handle, &gEfiDevicePathProtocolGuid, (VOID **)&DevicePath))
+       || (DevicePath->Type != HARDWARE_DEVICE_PATH)
+       || (DevicePath->SubType != HW_VENDOR_DP)
+       || !EFI_ERROR (gBS->HandleProtocol (Handle, &gEdkiiNonDiscoverableDeviceProtocolGuid, &Known)))
+    {
+      continue;
+    }
+
+    gBS->InstallProtocolInterface (&Handle, &gEdkiiNonDiscoverableDeviceProtocolGuid, EFI_NATIVE_INTERFACE, &mEmmc);
+    DEBUG ((DEBUG_INFO, "QEMUTEST: a disk on the eMMC controller\n"));
+  }
+}
+
 EFI_STATUS
 EFIAPI
 QemuBoardEntry (
@@ -426,10 +499,20 @@ QemuBoardEntry (
   EFI_HANDLE    I2c;
   DISPLAY_MODE  *Mode;
 
+  STATIC VOID   *VirtioRegistration;
+
   Status = gBS->LocateProtocol (&gQemuTestMailboxProtocolGuid, NULL, (VOID **)&mMailbox);
   if (EFI_ERROR (Status)) {
     return Status;
   }
+
+  EfiCreateProtocolNotifyEvent (
+    &gVirtioDeviceProtocolGuid,
+    TPL_CALLBACK,
+    OnVirtioDevice,
+    &VirtioRegistration,
+    &VirtioRegistration
+    );
 
   ReadFwCfg ("opt/qemutest/display", &mDisplay, sizeof (mDisplay));
   DEBUG ((

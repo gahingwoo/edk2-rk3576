@@ -31,6 +31,10 @@
 #string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
 #string STR_PICKER_CONTINUE    #language en-US "Continue normal boot"
 #string STR_PICKER_SETUP       #language en-US "Enter Setup"
+// After a choice that did not start; %s is the system's name.
+#string STR_PICKER_GONE        #language en-US "%s cannot start: it is not on any connected drive."
+#string STR_PICKER_FAILED      #language en-US "%s did not start."
+#string STR_PICKER_BACK        #language en-US "Press any key to go back to the list."
 // Instead of the list; %s is the kind of medium (SD, USB).
 #string STR_PICKER_SETUP_RUNS  #language en-US "Windows setup is not done yet: no list of systems this time."
 #string STR_PICKER_INSTALLER   #language en-US "Starting the Windows installer (%s). Take it out to get the list of systems."
@@ -67,6 +71,9 @@
 #string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"
 #string STR_PICKER_CONTINUE    #language zh-Hans "\wide继续常规启动\narrow"
 #string STR_PICKER_SETUP       #language zh-Hans "\wide进入固件设置\narrow"
+#string STR_PICKER_GONE        #language zh-Hans "%s \wide无法启动：已连接的硬盘上都没有它。\narrow"
+#string STR_PICKER_FAILED      #language zh-Hans "%s \wide没有启动。\narrow"
+#string STR_PICKER_BACK        #language zh-Hans "\wide按任意键返回列表。\narrow"
 #string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"
 #string STR_PICKER_INSTALLER   #language zh-Hans "\wide正在启动\narrow Windows \wide安装盘（\narrow%s\wide）。要列出系统，请先拔出它。\narrow"
 

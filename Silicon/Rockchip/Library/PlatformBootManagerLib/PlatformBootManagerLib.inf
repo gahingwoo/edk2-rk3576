@@ -53,6 +53,7 @@
   ArmbianOnceLib
   BaseLib
   BaseMemoryLib
+  BootEntryLib
   BootLogoLib
   CapsuleLib
   DebugLib
@@ -118,6 +119,7 @@
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
   gEdkiiPlatformSpecificResetFilterProtocolGuid
+  gEfiBlockIoProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiHiiConfigAccessProtocolGuid
   gEfiHiiConfigRoutingProtocolGuid
@@ -134,3 +136,4 @@
   gEfiSmbiosProtocolGuid
   gPlatformBootManagerProtocolGuid
   gOhciDeviceProtocolGuid
+  gRockchipFirmwareBootDeviceProtocolGuid

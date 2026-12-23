@@ -54,9 +54,18 @@ and Armbian together.
 
 ## Good to know
 
+- An entry that cannot start says so in one sentence. Press a key to go back
+  to the list.
+- When the default's drive is not connected, the next Windows that is there
+  starts. The default is kept for when the drive is back.
+- A system that was replaced on the eMMC or an NVMe drive: its entry is
+  deleted at the next boot. Entries of USB drives and SD cards stay, also
+  while they are unplugged. Delete one by hand in Setup: Boot Maintenance
+  Manager > Advanced Boot Options > Delete Boot Option.
 - Armbian (U-Boot) is a choice only while the firmware finds Armbian's
-  U-Boot ([Armbian (U-Boot)](armbian-boot.md)). Without it the default
-  works as Remembered.
+  U-Boot and an Armbian on a connected drive
+  ([Armbian (U-Boot)](armbian-boot.md)). Without them the default works as
+  Remembered. With no Windows on any drive, it starts when nothing else does.
 - One Armbian at a time: with Armbian on both the SD card and the eMMC there
   is still one Armbian (U-Boot) entry, and the SD card's U-Boot is used. Its
   U-Boot usually starts the SD card's system too. Take the card out to start

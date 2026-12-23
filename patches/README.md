@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 `third_party/edk2/` is the upstream [tianocore/edk2](https://github.com/tianocore/edk2)
 submodule, pinned by `scripts/setup-host.sh` to edk2-stable202602. Edits made
 inside it are lost when the checkout is reset, so every change to it is kept
-here as a patch file. There are 25: fixes without which the firmware still
+here as a patch file. There are 26: fixes without which the firmware still
 builds but misbehaves, the Simplified Chinese strings and the front-page,
 popup and mouse changes the menus rely on, and two UART tracing patches that
 are applied only on request.
@@ -327,6 +327,14 @@ those accesses against the ones that start the device or say it is done, and
 this driver's register accesses, unlike `MmioWrite32()`, have no barrier. The
 patch adds a `MemoryFence()` after the copy in and one before the copy out.
 Found by reading the code, not from a failure.
+
+### `0026-BootManagerUiLib-say-why-a-boot-option-did-not-start.patch`
+
+The Boot Manager came back from an option that did not start with "Press any
+key to continue..." for a moment, without waiting for the key. It now says in
+one sentence that the option did not start, or that it is not on any connected
+drive, and waits. An application that returns `EFI_ABORTED` has told the user
+itself.
 
 ## Optional (`--with-debug`)
 

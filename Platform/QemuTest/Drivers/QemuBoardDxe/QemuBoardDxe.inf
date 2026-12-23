@@ -42,6 +42,7 @@
   UefiRuntimeServicesTableLib
 
 [Protocols]
+  gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiI2cMasterProtocolGuid
   gEfiSimpleTextInputExProtocolGuid
@@ -50,11 +51,13 @@
   gRockchipCrtcProtocolGuid
   gRockchipDsiPanelProtocolGuid
   gRockchipPlatformConfigAppliedProtocolGuid
+  gVirtioDeviceProtocolGuid
 
 [Guids]
   gRK3576DxeFormSetGuid
 
 [FixedPcd]
+  gRockchipTokenSpaceGuid.PcdDwcSdhciBaseAddress
   gRK3588TokenSpaceGuid.PcdDisplayConnectors
   gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault
   gRK3588TokenSpaceGuid.PcdDisplayModeCustomDefault
