@@ -18,7 +18,9 @@ It fails, with or without --check, when
     line of text left behind the wrong string);
   * **bold** text on a page is not a name the menu shows in that language:
     bold is kept for menu names, so that a renamed option is found;
-  * the zh-Hans strings of the EDK2 pages (UI patches) changed.
+  * the zh-Hans strings of the EDK2 pages (UI patches) changed;
+  * F9 (the default in the .vfr) and the value the firmware gives an option
+    the first time it starts (the driver's C code and the .dsc) differ.
 The English strings of the EDK2 pages are compared only when the edk2
 submodule is there; otherwise a note says so.
 
@@ -137,7 +139,7 @@ class Dsc:
         self.roots, self.pcds = roots, {}
         self.defines = {"TARGET": "RELEASE", "ARCH": "AARCH64", **defines}
         self.section, self.skip, self.missing, self.vfr_defines = "", [], [], set()
-        self.hii = {}           # variable name: the value it is created with
+        self.hii = {}           # variable name: the PCD that stands for it
         self.read(path)
 
     def expand(self, s):
@@ -196,7 +198,7 @@ class Dsc:
                     if "DynamicHii" in self.section or "DynamicExHii" in self.section:
                         f = v.split("|")
                         v = f[3] if len(f) > 3 else ""
-                        self.hii[f[0].strip('L"')] = v
+                        self.hii[f[0].strip().removeprefix("L").strip('"')] = m[1]
                     self.pcds[m[1]] = v if v.lstrip().startswith("{") else v.split("|")[0].strip()
 
 
@@ -219,6 +221,7 @@ def header_constants(files):
     busy = set()
 
     def value(name):
+        name = name.split(".")[-1] if ".Pcd" in name else name
         if name in busy or name not in raw:
             pcd = value.board and name.startswith("Pcd") and value.board.pcd(name)
             return expression(pcd.strip('"L'), value) if pcd else None
@@ -228,6 +231,7 @@ def header_constants(files):
         finally:
             busy.discard(name)
     value.board = None          # whose PCDs to read
+    value.text = lambda n: next(iter(re.findall(r'^L"(\w*)"$', raw.get(n, ""))), None)
     return value
 
 
@@ -363,8 +367,11 @@ def question(item, kind, body, board, const):
     d = re.search(r"\bdefault\s+value\s*=\s*get\s*\(\s*(\w+)\.(\w+)\s*\)", head)
     if d:                       # a variable the driver fills from a PCD
         item["default"] = field(board, board.stores.get(d[1]), d[2], const)
-    d = re.search(r"\bdefault\s*=\s*([^,;]+?)\s*,", head)
+    d = re.search(r"\bdefault\s*=\s*STRING_TOKEN\s*\(\s*(\w+)\s*\)", head)
     if d:
+        item["default_token"] = d[1]
+    d = re.search(r"\bdefault\s*=\s*([^,;]+?)\s*,", head)
+    if d and kind != "string":
         e = re.sub(r"FixedPcdGet\w+\s*\(\s*(\w+)\s*\)", r"\1", d[1])
         item["default"] = expression(e, lambda w: board.value(w, const))
     for k in ("minimum", "maximum"):
@@ -393,6 +400,74 @@ def expand(root, patterns):
     for p in patterns:
         out += sorted(glob.glob(os.path.join(root, p), recursive=True))
     return out
+
+
+# ----------------------------------------------- the first start (C code)
+
+class Driver:
+    """What the drivers store in a setup variable that does not exist yet:
+    PcdSet*S (PcdX, value) or SetVariable (L"X", ..., &value)."""
+
+    def __init__(self, files, const):
+        self.const = const
+        self.texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", read(f), flags=re.S) for f in files]
+
+    def values(self, board, name, member):
+        """All of them, as far as they can be read; [] when none is found."""
+        out = []
+        pcd = board.dsc.hii.get(name)
+        for text in self.texts:
+            if pcd:
+                for m in re.finditer(r"\bPcdSet(\w+?)S?\s*\(\s*%s\s*,([^;]*)\)\s*;" % pcd, text):
+                    out.append(self.argument(board, text, m.start(), m[2].split(",")[-1] if m[1] == "Ptr" else m[2], member))
+                if re.search(r'\b\w+\s*\(\s*L"%s"\s*,\s*%s\s*\)' % (name, pcd), text):
+                    out.append(self.pcd(board, pcd))        # a macro that sets the PCD to itself
+            for m in re.finditer(r"\bSetVariable\s*\(\s*([^,]+?)\s*,([^;]*)\)\s*;", text):
+                if name in self.names(text, m.start(), m[1]):
+                    out.append(self.argument(board, text, m.start(), m[2].split(",")[-1], member))
+        out = [v for v in out if v is not None]
+        if not out and pcd:
+            v = self.pcd(board, pcd)
+            out = [] if v is None else [v]
+        return out
+
+    def names(self, text, pos, arg):
+        """The variable names an argument of SetVariable stands for."""
+        if arg.startswith("L"):
+            return re.findall(r'^L"(\w+)"$', arg)
+        if self.const.text(arg):
+            return [self.const.text(arg)]
+        fn = re.findall(r"^(\w+)\s*\([^;{}()]*\b%s\b[^;{}()]*\)\s*\{" % re.escape(arg), text[:pos], re.M)
+        return re.findall(r'\b%s\s*\(\s*L"(\w+)"' % fn[-1], text) if fn else []
+
+    def pcd(self, board, name):
+        raw = board.pcd(name)
+        if raw is None:
+            return None
+        if re.fullmatch(r'L?""', raw):
+            return ""
+        return expression(raw, lambda w: board.value(w, self.const))
+
+    def argument(self, board, text, pos, arg, member, depth=0):
+        arg = re.sub(r"\(\s*(?:UINTN|UINT\d+|BOOLEAN|VOID|CHAR\d+)\s*\**\s*\)", "", arg).strip().lstrip("&").strip()
+        m = re.fullmatch(r"(?:Fixed)?PcdGet\w+\s*\(\s*(Pcd\w+)\s*\)", arg)
+        if m:
+            v = field(board, m[1], member, self.const) if (board.pcd(m[1]) or "").startswith("{") else None
+            return self.pcd(board, m[1]) if v is None else v
+        if not re.fullmatch(r"\w+", arg):
+            return expression(arg, lambda w: board.value(w, self.const))
+        v = board.value(arg, self.const)
+        if v is None and arg.isdigit():
+            v = int(arg)
+        if v is not None or depth:      # not through a second local variable
+            return v
+        before = text[:pos]
+        found = [(m.start(), m[1]) for m in re.finditer(r"\b%s\s*(?:\.\s*%s\s*)?=\s*([^;=]+);" % (arg, member or "\\w+"), before)]
+        for at, e in reversed(found):
+            v = self.argument(board, text, at, e, member, depth + 1)
+            if v is not None:
+                return v
+        return "" if re.search(r"ZeroMem\s*\(\s*&%s\b" % arg, before) else None
 
 
 # ----------------------------------------------------------------- guide
@@ -473,6 +548,7 @@ class Guide:
                 if code not in s:
                     errors.append("%s: %s has no %s text" % (sec["uni"][0], t, code))
         per = [vfr(path, b, self.const) for b in self.boards]
+        self.first_start(sec, per, strings)
 
         for fs in per:
             for it in (i for f in fs for i in f["items"]):
@@ -532,6 +608,34 @@ class Guide:
             out.append({"title": title, "rows": rows, "intro": sec.get("intro") if fid == order[0] else None, "form": fid})
         return out
 
+    def first_start(self, sec, per, strings):
+        """F9 sets what the .vfr calls the default; the board starts with
+        what the driver writes.  Both must be the same."""
+        files = expand(self.root, sec.get("driver", []))
+        driver = Driver(files, self.const) if files else None
+        for b, forms in zip(self.boards, per):
+            for it in (i for f in forms for i in f["items"]):
+                if it["kind"] not in ("oneof", "checkbox", "numeric", "string", "orderedlist"):
+                    continue
+                name, _, member = it["id"].partition(".")
+                name = sec.get("variables", {}).get(it["id"], name)
+                if it["kind"] == "orderedlist":     # the driver copies PcdDisplayConnectors; F9 takes the order of the .vfr
+                    start = [self.const(c) for c in re.findall(r"VOP_OUTPUT_IF_\w+", b.pcd("PcdDisplayConnectors") or "")]
+                    f9, first = [v for _, v in it["choices"] if v in start], [start]
+                else:
+                    f9 = it.get("default")
+                    if it["kind"] == "string":
+                        f9 = strings.get(it.get("default_token"), {}).get("en-US")
+                    first = driver.values(b, name, member) if driver else []
+                if not first:
+                    errors.append("%s: cannot find in the driver what %s is on the first start" % (b.name, it["id"]))
+                for v in first:
+                    if f9 is None or v != f9:
+                        errors.append("%s: %s starts as %r, but F9 %s" % (
+                            b.name, it["id"], v, "leaves it as it is" if f9 is None else "sets %r" % (f9,)))
+                        break
+                self.compared = getattr(self, "compared", 0) + 1
+
     @staticmethod
     def check_strings(uni, strings, it):
         """A help line left behind another string ends up in the wrong text:
@@ -582,10 +686,6 @@ class Guide:
             v = self.value(b, it, row, l)
             if v is None:
                 errors.append("%s: no default found for %s; give default_en and default_zh" % (b.name, row["key"]))
-            first = b.dsc.hii.get((it["id"] or "").split(".")[0]) if self.conf.get("created_from_hii_pcds") else None
-            if first is not None and expression(first, lambda w: None) != it.get("default"):
-                v = {"en": "%s (F9 in this menu sets %s)", "zh": "%s（在菜单里按 F9 会变成 %s）"}[l] % (
-                    self.value(b, {**it, "default": expression(first, lambda w: None)}, row, l), v)
             if it["grey"]:
                 v = "%s%s" % (v, {"en": " (fixed)", "zh": "（不能改）"}[l])
             got.setdefault(v, []).append(b.name)
@@ -687,7 +787,7 @@ def main():
     for e in dict.fromkeys(errors):
         print("error:", e, file=sys.stderr)
     if not errors and a.check:
-        print("the settings guide matches the menu")
+        print("the settings guide matches the menu; F9 and the first start agree for %d options" % g.compared)
     return bool(errors)
 
 

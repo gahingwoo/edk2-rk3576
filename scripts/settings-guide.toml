@@ -51,6 +51,8 @@ items = [
 title = { en = "Boot Settings", zh = "启动设置" }
 vfr = "Silicon/Rockchip/Library/PlatformBootManagerLib/BootSettingsVfr.vfr"
 uni = ["Silicon/Rockchip/Library/PlatformBootManagerLib/PlatformBmStrings.uni"]
+driver = ["Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/*.c"]
+variables = { "BootSettings.BootStyle" = "BootStyle", "BootSettings.PickerTimeout" = "OsPickerTimeout" }
 [[section.extra]]
 after = "BootSettings.BootStyle"
 key = "DefaultSystem"
@@ -60,6 +62,7 @@ help = "STR_DEFAULT_SYSTEM_HELP"
 title = { en = "Platform Configuration", zh = "平台配置" }
 vfr = "Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/RK3576DxeHii.vfr"
 uni = ["Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/RK3576DxeHii.uni"]
+driver = ["Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/*.c"]
 [[section]]
 title = { en = "Boot Maintenance Manager", zh = "启动维护管理器" }
 items = [
@@ -75,6 +78,7 @@ items = [
 title = { en = "Device Manager > Network Stack Configuration", zh = "设备管理器 > 网络协议栈配置" }
 vfr = "Silicon/Rockchip/Drivers/NetworkStackConfigDxe/NetworkStackConfigDxeHii.vfr"
 uni = ["Silicon/Rockchip/Drivers/NetworkStackConfigDxe/NetworkStackConfigDxeHii.uni"]
+driver = ["Silicon/Rockchip/Drivers/NetworkStackConfigDxe/*.c"]
 [[section]]
 title = { en = "Device Manager > Debug Report", zh = "设备管理器 > 调试报告" }
 vfr = "Silicon/Rockchip/Drivers/DebugReportDxe/DebugReport.vfr"
@@ -207,14 +211,14 @@ when_zh = "用 `efibootmgr` 或 `bcdedit` 改的启动项重启后丢失时启�
 [text.DisplayModePreset]
 what_en = "The resolution of the menu. **Native Mode (Monitor Preferred)** asks the monitor."
 what_zh = "菜单的分辨率。**原生模式（显示器首选）**由显示器决定。"
-when_en = "The menu is blurred, cut off or missing on your monitor: try **1920x1080 @ 60 Hz (1080p)**."
-when_zh = "菜单在显示器上模糊、显示不全或没有画面时，试试 **1920x1080 @ 60 Hz (1080p)**。"
+when_en = "The menu is blurred, cut off or missing on your monitor: try **1920x1080 @ 60 Hz (1080p)**. At present the choice does not last: the firmware goes back to **Native Mode (Monitor Preferred)** at the next start."
+when_zh = "菜单在显示器上模糊、显示不全或没有画面时，试试 **1920x1080 @ 60 Hz (1080p)**。目前这个选择不能保留：下次启动时固件会改回**原生模式（显示器首选）**。"
 
 [text.DisplayModeCustom]
 what_en = "The timing used by **Custom Mode**; shown only then."
 what_zh = "**自定义模式**使用的时序，只在选了它时出现。"
-when_en = "Only when no listed mode works and you know the monitor's timing."
-when_zh = "只有列表里的模式都不行、并且知道显示器的时序时。"
+when_en = "Only when no listed mode works and you know the monitor's timing. At present it has no effect, for the same reason."
+when_zh = "只有列表里的模式都不行、并且知道显示器的时序时。目前不起作用，原因同上。"
 
 [text.DisplayConnectorsPriority]
 what_en = "The order in which the firmware looks for a screen. The first one found shows the menu."

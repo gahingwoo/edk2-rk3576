@@ -687,6 +687,7 @@ formset
               flags   = INTERACTIVE | RESET_REQUIRED,
               minsize = 0,
               maxsize = FDT_OVERRIDE_PATH_MAX_LEN,
+              default = STRING_TOKEN(STR_NULL_STRING),
             endstring;
 
             string varid = FdtOverrideOverlayPath.Path,
@@ -695,6 +696,7 @@ formset
               flags   = INTERACTIVE | RESET_REQUIRED,
               minsize = 0,
               maxsize = FDT_OVERRIDE_PATH_MAX_LEN,
+              default = STRING_TOKEN(STR_NULL_STRING),
             endstring;
           endif;
         endif;
@@ -850,12 +852,19 @@ formset
 
         //
         // Output priority (orderedlist): display all connector slots, hidden by
-        // suppressif when not present in ConnectorsMask.
+        // suppressif when not present in ConnectorsMask.  F9 sets the order in which
+        // they stand here: the DSI screen first, as in PcdDisplayConnectors.
         //
         orderedlist varid = DisplayConnectorsPriority.Order,
           prompt      = STRING_TOKEN(STR_DISPLAY_CONNECTORS_PRIORITY_PROMPT),
           help        = STRING_TOKEN(STR_DISPLAY_CONNECTORS_PRIORITY_HELP),
           flags       = RESET_REQUIRED,
+        suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_MIPI0) == 0;
+          option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_MIPI0), value = VOP_OUTPUT_IF_MIPI0, flags = 0;
+        endif;
+        suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_MIPI1) == 0;
+          option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_MIPI1), value = VOP_OUTPUT_IF_MIPI1, flags = 0;
+        endif;
         suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_HDMI0) == 0;
           option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_HDMI0), value = VOP_OUTPUT_IF_HDMI0, flags = 0;
         endif;
@@ -873,12 +882,6 @@ formset
         endif;
         suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_DP1) == 0;
           option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_DP1),   value = VOP_OUTPUT_IF_DP1,   flags = 0;
-        endif;
-        suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_MIPI0) == 0;
-          option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_MIPI0), value = VOP_OUTPUT_IF_MIPI0, flags = 0;
-        endif;
-        suppressif (get(DisplayConnectorsMask) & VOP_OUTPUT_IF_MIPI1) == 0;
-          option text = STRING_TOKEN(STR_DISPLAY_CONNECTOR_MIPI1), value = VOP_OUTPUT_IF_MIPI1, flags = 0;
         endif;
         endlist;
 
