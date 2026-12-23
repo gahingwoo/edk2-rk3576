@@ -42,18 +42,19 @@ A compile never installs packages or writes outside the tree; only
 | Tree | Where it comes from |
 |---|---|
 | `third_party/edk2` | Submodule, pinned by `setup-host.sh` to edk2-stable202602 (`b7a715f`). |
-| `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi) |
-| `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms) |
-| `edk2-rockchip-non-osi` | A directory inside [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588), sparse-checked out. Its AMD GOP drivers end up in the image, so it is not optional. |
+| `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi), pinned |
+| `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms), pinned |
+| `edk2-rockchip-non-osi` | A directory inside [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588), sparse-checked out, pinned. Its AMD GOP drivers end up in the image, so it is not optional. |
 
-`setup-host.sh` clones the last three into `third_party/`. Set `DEPS_DIR` to
+`setup-host.sh` fetches the last three into `third_party/`, at the commits
+named in it. Set `DEPS_DIR` to
 keep them somewhere else; `build.sh` reads the same variable.
 
 ### EDK2 core patches
 
 The patches to the EDK2 core live in
 [`patches/`](https://github.com/gahingwoo/edk2-rk3576/tree/main/patches) and
-`setup-host.sh` applies them. There are 19: fixes the firmware needs (the FD
+`setup-host.sh` applies them. There are 25: fixes the firmware needs (the FD
 flush before decompression, ESR/FAR on RELEASE-build faults, the SD/MMC
 timeouts), the Simplified Chinese strings and the front-page and popup
 changes, and two UART tracing patches that are applied only with
@@ -68,17 +69,10 @@ them modifies the submodule, so a built image reports its version with a
 
 Compiling the board DTS needs the upstream kernel's `dt-bindings` headers and
 Rockchip DTS sources at `devicetree/mainline/upstream/`. `setup-host.sh` does
-not fetch them. The recipe CI uses:
+not fetch them; this does, at the kernel commit named in the script:
 
 ```bash
-git clone --depth=1 --filter=blob:none --sparse \
-    https://github.com/torvalds/linux /tmp/linux
-git -C /tmp/linux sparse-checkout set \
-    include/dt-bindings arch/arm64/boot/dts/rockchip include/uapi/linux
-mkdir -p devicetree/mainline/upstream/src/arm64
-ln -sfn /tmp/linux/include devicetree/mainline/upstream/include
-ln -sfn /tmp/linux/arch/arm64/boot/dts/rockchip \
-        devicetree/mainline/upstream/src/arm64/rockchip
+scripts/fetch-linux-dt.sh
 ```
 
 `RockchipPkg.dec` lists both directories in `[Includes]`, so the build fails

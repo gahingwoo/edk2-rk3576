@@ -95,7 +95,7 @@ Standby (AoAc = 0) and no S1-S3: the sleep timeout does nothing and an idle
 screen only turns the display off. Reasons are in `Fadt.aslc`.
 
 When a board resets on its own, read the first `Rk806PowerOff: last power
-event` line of the next boot on serial, or `tools/powerevent` in Windows.
+event` line of the next boot on serial.
 Compare its ON_SOURCE/OFF_SOURCE with a known Restart, a power-button
 shutdown, a watchdog reset (`tools/wdthang`) and a power cut: the bits are
 not documented. `Rk3576Tsadc: CRU_GLBRST_ST_NCLR` on the same boot shows a

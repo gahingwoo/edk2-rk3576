@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
 # FdtPlatformDxe's device tree fix-ups and the EFI_DT_FIXUP_PROTOCOL buffer
 # handling (FdtPlatformFixups.h) on the host, against the firmware's own
 # trees and mainline kernel DTBs.

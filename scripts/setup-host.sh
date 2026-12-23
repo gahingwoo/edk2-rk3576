@@ -108,18 +108,40 @@ ok "edk2-extras at $EXTRAS"
 DEPS_ROOT="${DEPS_DIR:-$ROOT/third_party}"
 mkdir -p "$DEPS_ROOT"
 
-fetch_dep() {
-    local name="$1" url="$2"
-    if [ -e "$DEPS_ROOT/$name" ]; then
-        ok "$name present"
-        return
-    fi
-    info "cloning $name"
-    git clone --depth=1 "$url" "$DEPS_ROOT/$name"
+# At fixed commits, like EDK2 itself: with the newest of each day, two builds
+# of the same source differed.
+NON_OSI_COMMIT=f12bc46aea4d3e3535ed995893c2e413bd2c1e6a            # 2026-12-15
+PLATFORMS_COMMIT=ebbff00c9f57fd4763deca956976f4c460ec8c13          # 2026-12-23
+RK3588_COMMIT=2f3f8265590f77901ac6a1af5c963f957a844158             # 2026-10-25
+
+fetch_commit() {
+    local dir="$1" url="$2" commit="$3"
+    git init -q "$dir"
+    git -C "$dir" fetch -q --depth=1 "$url" "$commit"
+    git -C "$dir" checkout -q --detach "$commit"
 }
 
-fetch_dep edk2-non-osi   https://github.com/tianocore/edk2-non-osi.git
-fetch_dep edk2-platforms https://github.com/tianocore/edk2-platforms.git
+fetch_dep() {
+    local name="$1" url="$2" commit="$3" have
+    if [ -e "$DEPS_ROOT/$name" ]; then
+        have="$(git -C "$DEPS_ROOT/$name" rev-parse HEAD 2>/dev/null || true)"
+        if [ "$have" = "$commit" ]; then
+            ok "$name present"
+        else
+            warn "$name is there, but not at $commit: left as it is"
+        fi
+        return
+    fi
+    info "fetching $name"
+    # Under another name until it is complete, so that a broken download is
+    # not taken for the tree next time.
+    rm -rf "${DEPS_ROOT:?}/.$name.part"
+    fetch_commit "$DEPS_ROOT/.$name.part" "$url" "$commit"
+    mv "$DEPS_ROOT/.$name.part" "$DEPS_ROOT/$name"
+}
+
+fetch_dep edk2-non-osi   https://github.com/tianocore/edk2-non-osi.git   "$NON_OSI_COMMIT"
+fetch_dep edk2-platforms https://github.com/tianocore/edk2-platforms.git "$PLATFORMS_COMMIT"
 
 # edk2-rockchip-non-osi is a directory inside edk2-porting/edk2-rk3588, not a
 # repository of its own (github.com/edk2-porting/edk2-rockchip-non-osi is a
@@ -131,9 +153,11 @@ if [ -e "$DEPS_ROOT/edk2-rockchip-non-osi" ]; then
 else
     info "sparse-checking out edk2-rockchip-non-osi from edk2-porting/edk2-rk3588"
     rm -rf "$DEPS_ROOT/.rk3588-sparse"
-    git clone --depth=1 --filter=blob:none --sparse \
+    git clone --depth=1 --filter=blob:none --no-checkout \
         https://github.com/edk2-porting/edk2-rk3588.git "$DEPS_ROOT/.rk3588-sparse"
     git -C "$DEPS_ROOT/.rk3588-sparse" sparse-checkout set edk2-rockchip-non-osi
+    git -C "$DEPS_ROOT/.rk3588-sparse" fetch -q --depth=1 --filter=blob:none origin "$RK3588_COMMIT"
+    git -C "$DEPS_ROOT/.rk3588-sparse" checkout -q --detach "$RK3588_COMMIT"
     mv "$DEPS_ROOT/.rk3588-sparse/edk2-rockchip-non-osi" "$DEPS_ROOT/edk2-rockchip-non-osi"
     rm -rf "$DEPS_ROOT/.rk3588-sparse"
 fi

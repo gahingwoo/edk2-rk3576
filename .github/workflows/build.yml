@@ -34,16 +34,12 @@ jobs:
         run: make -C scripts/tests/osid-host run
       - name: Device tree fix-ups on the firmware's and mainline trees (FdtPlatformFixups.h)
         # The mainline DTBs are the ones stubble (Ubuntu 25.10+) hands to
-        # EFI_DT_FIXUP_PROTOCOL; built from torvalds/linux master each run.
+        # EFI_DT_FIXUP_PROTOCOL.
         run: |
           set -eux
           sudo apt-get update -qq
           sudo apt-get install -y libfdt-dev device-tree-compiler
-          git clone --depth=1 --filter=blob:none --sparse \
-            https://github.com/torvalds/linux /tmp/linux
-          git -C /tmp/linux sparse-checkout set \
-            include/dt-bindings arch/arm64/boot/dts/rockchip \
-            include/uapi/linux
+          scripts/fetch-linux-dt.sh /tmp/linux
           make -C scripts/tests/dtfixup-host run LINUX=/tmp/linux
 
   firmware:
@@ -86,30 +82,14 @@ jobs:
         # Compiling the board DTS needs the upstream kernel dt-bindings
         # headers; RockchipPkg.dec puts them on the include path.
         #
-        # This used to try github.com/rockchip-linux/rockchip-devicetree first
-        # and fall back to a sparse checkout of torvalds/linux.  That repo does
-        # not exist (404), and the attempt was silenced with 2>/dev/null, so the
-        # "fallback" was always the only path, and it looked like a safety net
-        # that had never once run.  Only the sparse checkout is left.
-        run: |
-          set -eux
-          git clone --depth=1 --filter=blob:none --sparse \
-            https://github.com/torvalds/linux /tmp/linux
-          git -C /tmp/linux sparse-checkout set \
-            include/dt-bindings arch/arm64/boot/dts/rockchip \
-            include/uapi/linux
-          # dt-bindings/input/input.h includes linux-event-codes.h, a symlink
-          # into include/uapi/linux.  The TaishanPi 3M DTS is the first one
-          # here to use it (adc-keys).
-          test -f /tmp/linux/include/uapi/linux/input-event-codes.h
-          mkdir -p devicetree/mainline/upstream/src/arm64
-          ln -sfn /tmp/linux/include devicetree/mainline/upstream/include
-          ln -sfn /tmp/linux/arch/arm64/boot/dts/rockchip \
-                  devicetree/mainline/upstream/src/arm64/rockchip
-          test -d devicetree/mainline/upstream/include/dt-bindings
+        # The script has the kernel commit.
+        run: scripts/fetch-linux-dt.sh /tmp/linux
 
       - name: Set up host (EDK2, BaseTools, core patches)
         run: yes | scripts/setup-host.sh
+
+      - name: eMMC reads and writes that fail (patches/0024)
+        run: make -C scripts/tests/emmc-host run
 
       - name: Check zh-Hans strings and glyphs
         # A zh-Hans string whose glyph is missing from ZhHansFontDxe, or

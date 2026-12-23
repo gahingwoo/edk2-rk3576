@@ -34,31 +34,24 @@ scripts/package.sh cm5io       # -> out/CM5IO/CM5IO-sdcard.img
 | 代码树 | 来源 |
 |---|---|
 | `third_party/edk2` | 子模块，由 `setup-host.sh` 固定到 edk2-stable202602（`b7a715f`）。 |
-| `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi) |
-| `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms) |
+| `edk2-non-osi` | [tianocore/edk2-non-osi](https://github.com/tianocore/edk2-non-osi)，固定提交 |
+| `edk2-platforms` | [tianocore/edk2-platforms](https://github.com/tianocore/edk2-platforms)，固定提交 |
 | `edk2-rockchip-non-osi` | [edk2-porting/edk2-rk3588](https://github.com/edk2-porting/edk2-rk3588) 里的一个目录，用稀疏检出获取。其中的 AMD GOP 驱动会进入映像，所以它不是可选的。 |
 
 `setup-host.sh` 把后三个克隆到 `third_party/`。想放在别处，设置 `DEPS_DIR` 即可；`build.sh` 读取同一个变量。
 
 ### EDK2 核心补丁
 
-EDK2 核心的补丁放在 [`patches/`](https://github.com/gahingwoo/edk2-rk3576/tree/main/patches) 里，由 `setup-host.sh` 打上。一共 19 个：固件需要的修复（解压前刷新 FD、RELEASE 构建出错时打印 ESR/FAR、SD/MMC 超时），简体中文字符串以及首页和弹窗的改动，还有两个 UART 跟踪补丁，只在设置 `EDK2_CORE_DEBUG_PATCHES=1` 时才打上。每个补丁的说明见 [patches/README.md](https://github.com/gahingwoo/edk2-rk3576/blob/main/patches/README.zh-CN.md)。
+EDK2 核心的补丁放在 [`patches/`](https://github.com/gahingwoo/edk2-rk3576/tree/main/patches) 里，由 `setup-host.sh` 打上。一共 25 个：固件需要的修复（解压前刷新 FD、RELEASE 构建出错时打印 ESR/FAR、SD/MMC 超时），简体中文字符串以及首页和弹窗的改动，还有两个 UART 跟踪补丁，只在设置 `EDK2_CORE_DEBUG_PATCHES=1` 时才打上。每个补丁的说明见 [patches/README.md](https://github.com/gahingwoo/edk2-rk3576/blob/main/patches/README.zh-CN.md)。
 
 不打这些补丁，构建照样能产出映像，但映像会出问题。打补丁会修改子模块，所以构建出的映像在报告版本时带 `-dirty` 后缀。
 
 ### 设备树头文件镜像
 
-编译板级 DTS 需要上游内核的 `dt-bindings` 头文件和 Rockchip DTS 源文件，放在 `devicetree/mainline/upstream/`。`setup-host.sh` 不会获取它们。CI 用的方法是：
+编译板级 DTS 需要上游内核的 `dt-bindings` 头文件和 Rockchip DTS 源文件，放在 `devicetree/mainline/upstream/`。`setup-host.sh` 不会获取它们，用下面的脚本获取，内核提交固定写在脚本里：
 
 ```bash
-git clone --depth=1 --filter=blob:none --sparse \
-    https://github.com/torvalds/linux /tmp/linux
-git -C /tmp/linux sparse-checkout set \
-    include/dt-bindings arch/arm64/boot/dts/rockchip include/uapi/linux
-mkdir -p devicetree/mainline/upstream/src/arm64
-ln -sfn /tmp/linux/include devicetree/mainline/upstream/include
-ln -sfn /tmp/linux/arch/arm64/boot/dts/rockchip \
-        devicetree/mainline/upstream/src/arm64/rockchip
+scripts/fetch-linux-dt.sh
 ```
 
 `RockchipPkg.dec` 在 `[Includes]` 里列出了这两个目录，所以缺了它们时，构建会很早就失败，并给出清楚的错误。
