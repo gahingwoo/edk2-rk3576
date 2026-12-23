@@ -1,0 +1,423 @@
+From: gahingwoo <gahing@gahingwoo.com>
+Subject: [PATCH] rockchip: spl: enter download mode when a key is held
+
+A board without a MaskROM button needs a wire on two pads when its firmware
+does not start.  Most have a Recovery key on the SARADC, but only a working
+U-Boot proper looks at it (rockchip_dnl_key_pressed()), and boards that
+start another firmware from the SPL have none.
+
+Read the key in the SPL, at the place where it already looks at the boot
+mode register, and return to the boot ROM the same way.  No reset and no
+flag is involved.  The key has to be down for a second.  A conversion that
+does not end, or a converter that reads 0 V on a channel where that cannot
+be, means a normal start.
+
+The way back works on an RK3588 board, the LCKFB TaishanPi 4M.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+diff --git a/arch/arm/mach-rockchip/Kconfig b/arch/arm/mach-rockchip/Kconfig
+--- a/arch/arm/mach-rockchip/Kconfig
++++ b/arch/arm/mach-rockchip/Kconfig
+@@ -659,4 +659,48 @@
+ 	  according to the value from this register.
+ 
++config SPL_ROCKCHIP_DNL_KEY
++	bool "Enter the boot ROM's download mode when a key is held at power on"
++	depends on SPL_ROCKCHIP_COMMON_BOARD && DEBUG_UART
++	depends on ROCKCHIP_RK3568 || ROCKCHIP_RK3576 || ROCKCHIP_RK3588
++	select ROCKCHIP_BROM_HELPER
++	help
++	  The SPL reads a key on the SARADC, the Recovery key of most boards,
++	  before it does anything else.  Held for one second, it returns to
++	  the boot ROM, which then waits on USB as a MaskROM device.  This
++	  works whatever is wrong with the rest of the boot chain.  A start
++	  without the key costs one conversion.
++
++if SPL_ROCKCHIP_DNL_KEY
++
++config SPL_ROCKCHIP_DNL_KEY_CHANNEL
++	int "SARADC channel of the key"
++	default 0 if ROCKCHIP_RK3568
++	default 1
++
++config SPL_ROCKCHIP_DNL_KEY_REF_CHANNEL
++	int "SARADC channel that is never at 0 V when the SPL runs"
++	default 1 if ROCKCHIP_RK3568
++	default 0
++	help
++	  Read once before the key is believed.  If it is at 0 V too, the
++	  converter does not work and the board starts as always.  On RK3576
++	  and RK3588 channel 0 is the boot strap, where 0 V means MaskROM:
++	  the SPL would not be running.
++
++config SPL_ROCKCHIP_DNL_KEY_LED_BASE
++	hex "Register base of the GPIO bank with an LED, 0 for none"
++	default 0x0
++	help
++	  The LED blinks while the key is held, and stays on in download mode.
++
++config SPL_ROCKCHIP_DNL_KEY_LED_PIN
++	int "Pin of the LED in its bank, 0 to 31"
++	default 0
++
++config SPL_ROCKCHIP_DNL_KEY_LED_ACTIVE_LOW
++	bool "The LED is on when the pin is low"
++
++endif
++
+ config ROCKCHIP_RK8XX_DISABLE_BOOT_ON_POWERON
+ 	bool "Disable device boot on power plug-in"
+diff --git a/arch/arm/mach-rockchip/Makefile b/arch/arm/mach-rockchip/Makefile
+--- a/arch/arm/mach-rockchip/Makefile
++++ b/arch/arm/mach-rockchip/Makefile
+@@ -8,4 +8,5 @@
+ # inaccessible/protected memory (and the bootrom-helper assumes that
+ # the stack-pointer is valid before switching to the U-Boot stack).
++obj-spl-$(CONFIG_SPL_ROCKCHIP_DNL_KEY) += spl-dnl-key.o
+ obj-spl-$(CONFIG_ROCKCHIP_BROM_HELPER) += bootrom.o
+ obj-spl-$(CONFIG_SPL_ROCKCHIP_COMMON_BOARD) += spl.o spl-boot-order.o spl_common.o
+diff --git a/arch/arm/mach-rockchip/bootrom.c b/arch/arm/mach-rockchip/bootrom.c
+--- a/arch/arm/mach-rockchip/bootrom.c
++++ b/arch/arm/mach-rockchip/bootrom.c
+@@ -44,4 +44,6 @@
+  * itself.
+  */
++bool rockchip_spl_dnl_key(void);	/* spl-dnl-key.c */
++
+ static bool check_back_to_brom_dnl_flag(void)
+ {
+@@ -72,4 +74,6 @@
+ 		if (check_back_to_brom_dnl_flag())
+ 			_back_to_bootrom(BROM_BOOT_ENTER_DNL);
++		if (CONFIG_IS_ENABLED(ROCKCHIP_DNL_KEY) && rockchip_spl_dnl_key())
++			_back_to_bootrom(BROM_BOOT_ENTER_DNL);
+ 		/*
+ 		 * This is the initial pass through this function
+diff --git a/arch/arm/mach-rockchip/dnl-key.h b/arch/arm/mach-rockchip/dnl-key.h
+new file mode 100644
+--- /dev/null
++++ b/arch/arm/mach-rockchip/dnl-key.h
+@@ -0,0 +1,98 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * What spl-dnl-key.c decides from the readings of the download key.
++ * No register access here, so that it can be tested on a PC.
++ */
++
++#ifndef _MACH_ROCKCHIP_DNL_KEY_H
++#define _MACH_ROCKCHIP_DNL_KEY_H
++
++#define DNL_HOLD_MS	1000	/* the key has to be down this long */
++#define DNL_POLL_MS	10
++#define DNL_UP_POLLS	5	/* so many high readings in a row: it is up */
++#define DNL_POLLS_MAX	300	/* in case the counter does not run */
++
++enum dnl_event {
++	DNL_DOWN,	/* the key is down, the hold time begins */
++	DNL_UP,		/* let go too early; arg: ms */
++	DNL_GOING,	/* held long enough */
++	DNL_STOPPED,	/* a conversion did not end, or the counter stands still */
++	DNL_DOUBT,	/* the other channel is at 0 V too; arg: its reading */
++};
++
++struct dnl_ops {
++	/* One conversion: 0 to full scale, or negative when it did not end. */
++	int (*read)(int channel);
++	/* Milliseconds since any start. */
++	unsigned int (*now)(void);
++	/* Wait DNL_POLL_MS, or not at all when the counter does not run. */
++	void (*wait)(void);
++	void (*led)(int on);
++	void (*say)(enum dnl_event event, int arg);
++	int full_scale;
++	int key;			/* channel */
++	int ref;			/* a channel that is not at 0 V when we run */
++};
++
++/* 1/64 of the reference: 28 mV of 1.8 V.  A pressed key shorts to ground. */
++static inline int dnl_low(const struct dnl_ops *ops, int value)
++{
++	return value >= 0 && value <= ops->full_scale / 64;
++}
++
++/* The LED blinks fast while the key counts, and stays on once it did. */
++static inline int dnl_key_held(const struct dnl_ops *ops)
++{
++	unsigned int start, t = 0, down = 0;
++	int value, up = 0, n;
++
++	value = ops->read(ops->key);
++	if (!dnl_low(ops, value))
++		return 0;		/* a normal start: one conversion */
++
++	ops->say(DNL_DOWN, value);
++	start = ops->now();
++
++	for (n = 0; n < DNL_POLLS_MAX; n++) {
++		ops->led((t / 100) % 2 == 0);
++		ops->wait();
++
++		value = ops->read(ops->key);
++		t = ops->now() - start;
++		if (value < 0)
++			break;
++
++		if (dnl_low(ops, value)) {
++			up = 0;
++			down = t;
++			if (t >= DNL_HOLD_MS)
++				goto held;
++		} else if (++up == DNL_UP_POLLS) {
++			ops->led(0);
++			ops->say(DNL_UP, down);
++			return 0;
++		}
++	}
++
++	ops->led(0);
++	ops->say(DNL_STOPPED, value);
++	return 0;
++
++held:
++	/*
++	 * A converter without its supply could read 0 V on every channel, and
++	 * the board would never start again.  The other channel tells.
++	 */
++	value = ops->read(ops->ref);
++	if (value < 0 || dnl_low(ops, value)) {
++		ops->led(0);
++		ops->say(DNL_DOUBT, value);
++		return 0;
++	}
++
++	ops->led(1);
++	ops->say(DNL_GOING, 0);
++	return 1;
++}
++
++#endif
+diff --git a/arch/arm/mach-rockchip/spl-dnl-key.c b/arch/arm/mach-rockchip/spl-dnl-key.c
+new file mode 100644
+--- /dev/null
++++ b/arch/arm/mach-rockchip/spl-dnl-key.c
+@@ -0,0 +1,219 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Enter the boot ROM's USB download mode (MaskROM) when a key on the SARADC
++ * is held while the board starts.
++ *
++ * rockchip_spl_dnl_key() is called from save_boot_params(), the first thing
++ * the SPL does: no console, no device model, no clocks touched, and nothing
++ * changed yet that the boot ROM's download mode relies on.  That is the
++ * reason for the plain register accesses here instead of the ADC driver.
++ *
++ * How the boot ROM gets there: it calls the stages of the idblock, the DDR
++ * init blob and this SPL, and goes to its download mode when one of them does
++ * not return 0.  Rockchip's DDR init blobs do that, before anything else,
++ * when BOOT_BROM_DOWNLOAD is in the boot mode register; they do not clear it,
++ * and do not look when they were loaded over USB themselves.  Returning from
++ * here is the same thing one stage later, and needs no reset and no flag, so
++ * there is nothing that could be left behind: the next start is a normal one,
++ * or comes here again if the key is still down.
++ *
++ * The registers are in the TRMs and in clk-rk35xx.c, rst-rk35xx.c and
++ * rockchip_saradc.c of Linux.  They differ between the SoCs: the bit that
++ * resets the SARADC on one resets a bus on another.
++ */
++
++#include <config.h>
++#include <debug_uart.h>
++#include <asm/io.h>
++#include <asm/system.h>
++#include <linux/bitops.h>
++#include <linux/kconfig.h>
++#include <linux/types.h>
++#include "dnl-key.h"
++
++#define WM(mask, value)		(((mask) << 16) | (value))
++
++#if IS_ENABLED(CONFIG_ROCKCHIP_RK3576)
++/* rk3576.dtsi adc@2ae00000; TRM: CRU_CLKSEL_CON58, CRU_SOFTRST_CON13 bit 6 presetn_saradc */
++#define SARADC_V2
++#define SARADC_BASE		0x2ae00000UL
++#define SARADC_CLKSEL		0x272003e8UL
++#define SARADC_CLK_MASK		0x1ff0		/* [12] xin24m, [11:4] div - 1 */
++#define SARADC_CLK_1MHZ		(BIT(12) | (23 << 4))
++#define SARADC_SOFTRST		0x27200a34UL
++#define SARADC_SOFTRST_BIT	BIT(6)
++#elif IS_ENABLED(CONFIG_ROCKCHIP_RK3588)
++/* rk3588-base.dtsi adc@fec10000; clk_rk3588.c clksel_con[40]; rst-rk3588.c (11, 14) */
++#define SARADC_V2
++#define SARADC_BASE		0xfec10000UL
++#define SARADC_CLKSEL		0xfd7c03a0UL
++#define SARADC_CLK_MASK		0x7fc0		/* [14] xin24m, [13:6] div - 1 */
++#define SARADC_CLK_1MHZ		(BIT(14) | (23 << 6))
++#define SARADC_SOFTRST		0xfd7c0a2cUL
++#define SARADC_SOFTRST_BIT	BIT(14)
++#elif IS_ENABLED(CONFIG_ROCKCHIP_RK3568)
++/* rk356x-base.dtsi saradc@fe720000, clocked by xin24m through a gate only */
++#define SARADC_BASE		0xfe720000UL
++#endif
++
++#define TICKS_PER_MS		24000	/* the arm64 counter is xin24m on all of them */
++
++static u64 dnl_ticks(void)
++{
++	u64 ticks;
++
++	asm volatile("isb; mrs %0, cntpct_el0" : "=r" (ticks));
++
++	return ticks;
++}
++
++/* Bounded, so that a counter that stands still cannot hang the board. */
++static void dnl_delay(u32 ticks)
++{
++	u64 start = dnl_ticks();
++	u32 n;
++
++	for (n = 0; n < 2 * ticks && dnl_ticks() - start < ticks; n++)
++		;
++}
++
++static unsigned int dnl_now(void)
++{
++	return dnl_ticks() / TICKS_PER_MS;
++}
++
++static void dnl_wait(void)
++{
++	dnl_delay(DNL_POLL_MS * TICKS_PER_MS);
++}
++
++#ifdef SARADC_V2
++
++#define SARADC_FULL_SCALE	0xfff
++#define SARADC_CONV_CON		(SARADC_BASE + 0x000)
++#define SARADC_T_PD_SOC		(SARADC_BASE + 0x004)
++#define SARADC_T_DAS_SOC	(SARADC_BASE + 0x00c)
++#define SARADC_END_INT_ST	(SARADC_BASE + 0x110)
++#define SARADC_DATA(n)		(SARADC_BASE + 0x120 + (n) * 4)
++
++/* The same steps as rockchip-saradc.c. */
++static int dnl_read(int channel)
++{
++	u32 clksel = readl(SARADC_CLKSEL) & SARADC_CLK_MASK;
++	int value = -1, n;
++
++	writel(WM(SARADC_CLK_MASK, SARADC_CLK_1MHZ), SARADC_CLKSEL);
++
++	writel(WM(SARADC_SOFTRST_BIT, SARADC_SOFTRST_BIT), SARADC_SOFTRST);
++	dnl_delay(10 * TICKS_PER_MS / 1000);
++	writel(WM(SARADC_SOFTRST_BIT, 0), SARADC_SOFTRST);
++
++	writel(0x0c, SARADC_T_DAS_SOC);
++	writel(0x20, SARADC_T_PD_SOC);
++	writel(BIT(0), SARADC_END_INT_ST);
++	writel(WM(BIT(5) | BIT(4) | 0xf, BIT(5) | BIT(4) | channel), SARADC_CONV_CON);
++
++	/* About 60 us; 5 ms is the end of our patience. */
++	for (n = 0; n < 500; n++) {
++		if (readl(SARADC_END_INT_ST) & BIT(0)) {
++			value = readl(SARADC_DATA(channel)) & SARADC_FULL_SCALE;
++			writel(BIT(0), SARADC_END_INT_ST);
++			break;
++		}
++		dnl_delay(10 * TICKS_PER_MS / 1000);
++	}
++
++	writel(WM(SARADC_CLK_MASK, clksel), SARADC_CLKSEL);
++
++	return value;
++}
++
++#else
++
++#define SARADC_FULL_SCALE	0x3ff
++#define SARADC_DATA		(SARADC_BASE + 0x0)
++#define SARADC_CTRL		(SARADC_BASE + 0x8)
++#define SARADC_DLY_PU_SOC	(SARADC_BASE + 0xc)
++
++static int dnl_read(int channel)
++{
++	int value = -1, n;
++
++	writel(8, SARADC_DLY_PU_SOC);
++	writel(BIT(5) | BIT(3) | channel, SARADC_CTRL);
++
++	for (n = 0; n < 500; n++) {
++		if (readl(SARADC_CTRL) & BIT(6)) {
++			value = readl(SARADC_DATA) & SARADC_FULL_SCALE;
++			break;
++		}
++		dnl_delay(10 * TICKS_PER_MS / 1000);
++	}
++
++	writel(0, SARADC_CTRL);
++
++	return value;
++}
++
++#endif
++
++/* A GPIO bank of version 2: data at 0x0 and 0x4, direction at 0x8 and 0xc. */
++static void dnl_led_set(int on)
++{
++	unsigned long base = CONFIG_SPL_ROCKCHIP_DNL_KEY_LED_BASE;
++	u32 pin = CONFIG_SPL_ROCKCHIP_DNL_KEY_LED_PIN;
++	u32 bit = BIT(pin % 16);
++
++	if (!base)
++		return;
++
++	base += pin / 16 * 4;
++	if (IS_ENABLED(CONFIG_SPL_ROCKCHIP_DNL_KEY_LED_ACTIVE_LOW))
++		on = !on;
++	writel(WM(bit, on ? bit : 0), base);
++	writel(WM(bit, bit), base + 8);
++}
++
++static void dnl_say(enum dnl_event event, int arg)
++{
++	printascii("\nRecoveryKey/1: ");
++	switch (event) {
++	case DNL_DOWN:
++		printascii("key is down, hold it for one second for MaskROM");
++		break;
++	case DNL_UP:
++		printascii("let go after ");
++		printdec(arg);
++		printascii(" ms, starting as always");
++		break;
++	case DNL_GOING:
++		printascii("returning to the boot ROM for MaskROM, let go now");
++		break;
++	case DNL_STOPPED:
++		printascii("the converter or the counter stands still, starting as always");
++		break;
++	case DNL_DOUBT:
++		printascii("the other channel is low too (");
++		printhex4(arg);
++		printascii("), not believing it, starting as always");
++		break;
++	}
++	printascii("\n");
++}
++
++/* true: return to the boot ROM for its download mode */
++bool rockchip_spl_dnl_key(void)
++{
++	const struct dnl_ops ops = {
++		.read = dnl_read,
++		.now = dnl_now,
++		.wait = dnl_wait,
++		.led = dnl_led_set,
++		.say = dnl_say,
++		.full_scale = SARADC_FULL_SCALE,
++		.key = CONFIG_SPL_ROCKCHIP_DNL_KEY_CHANNEL,
++		.ref = CONFIG_SPL_ROCKCHIP_DNL_KEY_REF_CHANNEL,
++	};
++
++	return dnl_key_held(&ops);
++}

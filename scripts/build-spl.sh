@@ -132,6 +132,18 @@ if grep -qx 'CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE=y' "$WORK/build/.config"; then
     grep -qa 'ArmbianOnce/1' "$IDB" || die "SPL_ROCKCHIP_ARMBIAN_ONCE is on but its tag is not in the SPL"
 fi
 
+# What the option promises: the way back to the boot ROM is in the SPL, and
+# what calls it.  Without ROCKCHIP_BROM_HELPER it would build and do nothing.
+SPL_BIN="$WORK/build/spl/u-boot-spl.bin"
+info "u-boot-spl.bin: $(stat -c%s "$SPL_BIN") bytes, $(grep '^CONFIG_SPL_MAX_SIZE' "$WORK/build/.config")"
+if grep -qx 'CONFIG_SPL_ROCKCHIP_DNL_KEY=y' "$WORK/build/.config"; then
+    grep -qa 'RecoveryKey/1' "$IDB" || die "SPL_ROCKCHIP_DNL_KEY is on but its text is not in the SPL"
+    for sym in rockchip_spl_dnl_key longjmp; do
+        grep -qw "$sym" "$WORK/build/spl/u-boot-spl.sym" || die "$sym is not in the SPL"
+    done
+    grep -w 'save_boot_params\|rockchip_spl_dnl_key' "$WORK/build/spl/u-boot-spl.sym"
+fi
+
 cp "$IDB" "$OUTDIR/idbloader.img"
 cp "$WORK/build/.config" "$OUTDIR/spl.config"
 ok "$OUTDIR/idbloader.img  ($(stat -c%s "$IDB") bytes, ${SPL_VER:-no version string})"
