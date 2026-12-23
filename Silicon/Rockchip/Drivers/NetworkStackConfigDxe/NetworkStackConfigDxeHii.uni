@@ -12,10 +12,10 @@
 #string STR_NULL                                           #language en-US ""
 
 #string STR_FORM_SET_TITLE                                 #language en-US "Network Stack Configuration"
-#string STR_FORM_SET_TITLE_HELP                            #language en-US "Configure the network stack support."
+#string STR_FORM_SET_TITLE_HELP                            #language en-US "The network inside the firmware, for starting from the network. Windows and Linux are not affected."
 
 #string STR_NETWORK_STACK_STATE_PROMPT                     #language en-US "Network Stack"
-#string STR_NETWORK_STACK_STATE_HELP                       #language en-US "Enable or disable the UEFI network stack."
+#string STR_NETWORK_STACK_STATE_HELP                       #language en-US "Enable or disable the network inside the firmware. Without it the board cannot start from the network or set the clock from it. Windows and Linux are not affected."
 #string STR_NETWORK_STACK_IPV4_STATE_PROMPT                #language en-US " IPv4 Stack"
 #string STR_NETWORK_STACK_IPV4_STATE_HELP                  #language en-US "Enable or disable the UEFI IPv4 network stack."
 #string STR_NETWORK_STACK_IPV6_STATE_PROMPT                #language en-US " IPv6 Stack"
@@ -39,9 +39,9 @@
 
 #string STR_NULL                                           #language zh-Hans ""
 #string STR_FORM_SET_TITLE                                 #language zh-Hans "\wide网络协议栈配置\narrow"
-#string STR_FORM_SET_TITLE_HELP                            #language zh-Hans "\wide配置网络协议栈支持。\narrow"
+#string STR_FORM_SET_TITLE_HELP                            #language zh-Hans "\wide固件自带的网络功能，用于从网络启动。不影响\narrow Windows \wide和\narrow Linux\wide。\narrow"
 #string STR_NETWORK_STACK_STATE_PROMPT                     #language zh-Hans "\wide网络协议栈\narrow"
-#string STR_NETWORK_STACK_STATE_HELP                       #language zh-Hans "\wide启用或禁用\narrow UEFI \wide网络协议栈。\narrow"
+#string STR_NETWORK_STACK_STATE_HELP                       #language zh-Hans "\wide启用或禁用固件自带的网络功能。禁用后不能从网络启动，也不能从网络校准时钟。不影响\narrow Windows \wide和\narrow Linux\wide。\narrow"
 #string STR_NETWORK_STACK_IPV4_STATE_PROMPT                #language zh-Hans " IPv4 \wide协议栈\narrow"
 #string STR_NETWORK_STACK_IPV4_STATE_HELP                  #language zh-Hans "\wide启用或禁用\narrow UEFI IPv4 \wide网络协议栈。\narrow"
 #string STR_NETWORK_STACK_IPV6_STATE_PROMPT                #language zh-Hans " IPv6 \wide协议栈\narrow"
