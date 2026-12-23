@@ -103,6 +103,52 @@ def boot_settings(m):
 
 # ---- screens: the picker, the setup pages and an OS loader on each ----
 
+def need(right, fault):
+    if not right:
+        raise qemuboot.Failed(fault)
+
+
+def lit(m, x, y, w, h):
+    """How much of a part of the screen, as the panel scans it, is not black."""
+    width, height, data = m.pixels()
+    need(x >= 0 and y >= 0 and x + w <= width and y + h <= height, "outside of %dx%d" % (width, height))
+    points = [(i, j) for j in range(y, y + h, 2) for i in range(x, x + w, 2)]
+    return sum(max(data[3 * (j * width + i):3 * (j * width + i) + 3]) > 32 for i, j in points) / len(points)
+
+
+def logo_above_list(m, turned):
+    """The logo of ArmVirtQemu, 193x58, above the list."""
+    w, h, x, y = map(int, m.expect(r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+)").groups())
+    m.quiet(0.3)
+    if not turned:
+        need(lit(m, x, y, w, h) > 0.5, "no logo above the list")
+
+
+def logo(m, turned):
+    """Above the list, and in its own place when the system starts."""
+    m.start()
+    logo_above_list(m, turned)
+    m.screenshot("picker")
+    m.send(ENTER)
+    if turned:
+        x, y = map(int, m.expect(r"BgrtDrawNative: BGRT status 1, logo at (\d+),(\d+)").groups())
+    width, height = map(int, m.expect(r"TESTLOADER: screen (\d+)x(\d+)").groups())
+    share = lit(m, width // 2 - 90, height // 2 - 24, 180, 48)
+    m._shot("loader")
+    need(share > 0.5, "no logo for the OS loader")
+    if turned:
+        need(abs(2 * x + 193 - width) <= 2 and abs(2 * y + 58 - height) <= 2, "BGRT at %d,%d" % (x, y))
+    m.expect("came back")
+
+
+for shown, turned, setup in (
+        ("hdmi", False, dict()),
+        ("hdmi-640x480", False, dict(hdmi=(640, 480))),
+        ("hdmi-r90", True, dict(rotation=90)),
+        ("panel", True, dict(attached=True))):
+    add_case(lambda m, turned=turned: logo(m, turned), "logo-" + shown, systems=2, **setup)
+
+
 def tour(m, systems=2):
     m.start()
     m.expect(SHOWN % systems)
