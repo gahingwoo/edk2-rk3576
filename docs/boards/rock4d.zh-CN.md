@@ -37,8 +37,8 @@ Windows：2026-11-26 的 `main`，12 GB 板。
 - 用 [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) 安装（把 Windows 装到 NVMe）。它还能在 Windows
   之外把 Armbian 装到 SD 卡上。
 - "CPU Idle States" 保持 Disabled（默认），否则 Windows 启动时蓝屏 0x5C。
-- 已构建、还没跑过：LED、EEPROM、40-pin 排针（默认关）、J16 风扇控制、Maskrom 键和耳机插孔检测（SARADC）、
-  775 mV GPU 选项。详见[板子功能对照](../BOARD-FEATURES.zh-CN.md)、[Windows](../windows.zh-CN.md)。
+- LED、EEPROM、40-pin 排针（默认关）和 Maskrom 键配合 woa-rockchip 的驱动可用。
+- 已构建、还没跑过：J16 风扇控制、耳机插孔检测（SARADC）、775 mV GPU 选项。详见[板子功能对照](../BOARD-FEATURES.zh-CN.md)、[Windows](../windows.zh-CN.md)。
 
 ## 硬件细节
 

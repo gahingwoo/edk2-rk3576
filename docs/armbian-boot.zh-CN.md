@@ -22,11 +22,11 @@ Armbian。这一次启动不经过 UEFI 固件。
 
 | 板子 | 固件 | Armbian 可以放在哪 | 测试情况 |
 |---|---|---|---|
-| JLCLab (LCKFB) TaishanPi 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡：在一块板上测过。eMMC 分区和 USB 盘：还没测 |
+| JLCLab (LCKFB) TaishanPi 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡和 eMMC 分区：各在一块板上测过。USB 盘：还没测 |
 | ArmSoM CM5-IO | 0.5.0 或更新 | SD 卡，固件在 eMMC 上 | SD 卡：在一块板上测过 |
 | Radxa ROCK 4D | 0.5.0 或更新 | 只能是 SD 卡 | SD 卡：在一块板上测过 |
 
-需要一个给你这块板子做的 Armbian 映像，而且要用 Armbian 的主线 U-Boot。TaishanPi 3M 上测的是 Armbian edge。
+需要一个给你这块板子做的 Armbian 映像，而且要用 Armbian 的主线 U-Boot。TaishanPi 3M 上测过 Armbian 的 edge 和 vendor 内核。
 用 Rockchip 厂商 U-Boot 的映像（比如板厂自己的 Debian 或 Ubuntu）不支持。CM5-IO 请用 edge 映像。
 
 TaishanPi 3M 上已经装了 Windows 的话，用 0.5.0 映像按

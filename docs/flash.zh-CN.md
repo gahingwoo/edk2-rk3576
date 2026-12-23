@@ -40,12 +40,15 @@
 
 之后电脑上会出现 USB 设备 `2207:350e`。请用 Linux 或 macOS，不需要驱动。
 
-**Windows：** 暂不支持用下面的工具通过 MaskROM 写入。如果换过这块开发板的驱动，请换回瑞芯微官方驱动：
+**Windows（x64）：** 下面的工具暂时都不能单独写固件。用
+[Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) 0.4.1 或更新版本，可以把两种完整的系统写到
+TaishanPi 3M 的 eMMC：Windows 11，以及由本固件启动的 Armbian，两种都会同时写入固件。应用需要瑞芯微自己的驱动，
+用 DriverAssistant 安装（[方法](https://github.com/gahingwoo/maskrom-studio/blob/main/docs/zh-CN/install.md#windows)）。如果换过这块开发板的驱动，请换回瑞芯微官方驱动：
 在设备管理器里卸载该设备（USB ID 2207），勾选删除驱动程序，拔下开发板，再安装瑞芯微的 DriverAssistant。
 
 ## 三种写入方法
 
-1. [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：Windows、macOS、Linux
+1. [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)：Windows（限制见上文）、macOS、Linux
    桌面程序，也能不用 U 盘直接装 Windows。
 2. 用 Chrome 或 Edge 打开 [flash.gahingwoo.com](https://flash.gahingwoo.com/)：选板子和固件，
    点 **Connect and write**，选 Rockchip 设备；引导程序发送后在 **Choose the board** 里再选一次。

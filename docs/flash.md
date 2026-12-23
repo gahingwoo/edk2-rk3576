@@ -48,15 +48,20 @@ change that is not released yet, and keep the release image to go back to.
 The computer then sees USB device `2207:350e`. Use Linux or macOS, which need
 no driver.
 
-**Windows:** writing through MaskROM with the tools below is not supported for
-now. If you replaced the board's driver, go back to Rockchip's: in Device
+**Windows (x64):** the firmware cannot be written on its own yet, with any of
+the tools below. Two complete systems can, onto the TaishanPi 3M's eMMC, with
+[Maskrom Studio](https://github.com/gahingwoo/maskrom-studio) 0.4.1 or later:
+Windows 11, and Armbian behind this firmware. Both write the firmware too. The
+app needs Rockchip's own driver, installed with DriverAssistant
+([how](https://github.com/gahingwoo/maskrom-studio/blob/main/docs/install.md#windows)).
+If you replaced the board's driver, go back to Rockchip's: in Device
 Manager, uninstall the board (USB ID 2207) with the box that deletes the driver
 ticked, unplug it, then install Rockchip's DriverAssistant.
 
 ## Three ways to write it
 
 1. [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio): desktop app
-   for Windows, macOS and Linux; can also install Windows without a USB
+   for Windows (limits above), macOS and Linux; can also install Windows without a USB
    stick.
 2. [flash.gahingwoo.com](https://flash.gahingwoo.com/) in Chrome or Edge:
    pick the board and the firmware choice, click **Connect and write**, pick
