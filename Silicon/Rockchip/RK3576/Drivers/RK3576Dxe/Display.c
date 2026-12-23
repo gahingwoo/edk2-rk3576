@@ -103,7 +103,7 @@ InitializeDisplayVariables (
                              &Size,
                              &ModePreset
                              ) : EFI_NOT_FOUND;
-    if (EFI_ERROR (Status) ||
+    if (EFI_ERROR (Status) || (Size != sizeof (ModePreset)) ||
         (ModePreset.Preset == DISPLAY_MODE_NATIVE &&
          ((DISPLAY_MODE_PRESET_VARSTORE_DATA *)PcdData)->Preset != DISPLAY_MODE_NATIVE) ||
         /*
@@ -183,7 +183,12 @@ InitializeDisplayVariables (
                              &Size,
                              &ModeCustom
                              ) : EFI_NOT_FOUND;
-    if (EFI_ERROR (Status)) {
+    //
+    // GetVariable sets Size to the saved variable's.  One of another size is
+    // no mode, and its size must not be the one the default is written with.
+    //
+    if (EFI_ERROR (Status) || (Size != sizeof (ModeCustom))) {
+      Size   = sizeof (ModeCustom);
       Status = PcdSetPtrS (PcdDisplayModeCustom, &Size, PcdData);
       ASSERT_EFI_ERROR (Status);
     }
@@ -206,6 +211,11 @@ InitializeDisplayVariables (
   // name, so a board that gains one (the TaishanPi 3M's DSI screen) would
   // never use it.  Seed again when the saved order misses a connector.
   //
+  if (!EFI_ERROR (Status) && (Size != sizeof (ConnectorsPriority))) {
+    DEBUG ((DEBUG_WARN, "Display: saved connector order has %u bytes, seeding again\n", (UINT32)Size));
+    Status = EFI_NOT_FOUND;
+  }
+
   if (!EFI_ERROR (Status)) {
     for (Index = 0; Index < ConnectorsCount; Index++) {
       UINTN  Slot;
@@ -228,6 +238,7 @@ InitializeDisplayVariables (
     ZeroMem (&ConnectorsPriority, sizeof (ConnectorsPriority));
     CopyMem (&ConnectorsPriority.Order, Connectors, ConnectorsCount * sizeof (*Connectors));
 
+    Size   = sizeof (ConnectorsPriority);
     Status = PcdSetPtrS (PcdDisplayConnectorsPriority, &Size, &ConnectorsPriority);
     ASSERT_EFI_ERROR (Status);
   }
