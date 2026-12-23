@@ -10,6 +10,9 @@
  *    - the DSI panel and its Goodix touch controller on I2C0, whose touches
  *      come from the test through the mailbox.
  *
+ *    - the firmware's own disk, for a request of an installer: the NVMe one
+ *      stands in for the eMMC (edk2-extras docs/USB-DISK-AUTO.md).
+ *
  *  What is plugged in comes from fw_cfg, "opt/qemutest/display"
  *  (QEMU_BOARD_DISPLAY) and "opt/qemutest/edid".
  *
@@ -23,17 +26,20 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/DevicePathLib.h>
 #include <Library/DrmModes.h>
 #include <Library/PcdLib.h>
 #include <Library/QemuFwCfgLib.h>
 #include <Library/RockchipDisplayLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/DevicePath.h>
+#include <Protocol/DiskHandover.h>
 #include <Protocol/I2cMaster.h>
 #include <Protocol/QemuTestMailbox.h>
 #include <Protocol/RockchipConnectorProtocol.h>
 #include <Protocol/RockchipCrtcProtocol.h>
 #include <Protocol/RockchipDsiPanel.h>
+#include <Protocol/UsbDiskAuto.h>
 
 VOID
 EFIAPI
@@ -413,6 +419,48 @@ STATIC I2C_BUS_PATH  mI2cPath = {
   { END_DEVICE_PATH_TYPE, END_ENTIRE_DEVICE_PATH_SUBTYPE, { sizeof (EFI_DEVICE_PATH_PROTOCOL), 0 } }
 };
 
+//
+// USB disk mode asked for by an installer.
+//
+
+STATIC CONST EXTRAS_USB_DISK_REGION  mRegions[] = {
+  { 34 * 512, 64 * 512 }
+};
+
+STATIC EXTRAS_USB_DISK_PLATFORM_PROTOCOL  mUsbDisk = {
+  EXTRAS_USB_DISK_PLATFORM_REVISION,
+  0x35760001,
+  "QEMU test",
+  ARRAY_SIZE (mRegions),
+  mRegions,
+  NULL,
+  NULL                                   // on a disk, as on the eMMC boards
+};
+
+/**
+  As RkFvbDxe on a board: which disk the firmware came from.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+BoardHandoverQuery (
+  IN  EXTRAS_DISK_HANDOVER_PROTOCOL  *This,
+  IN  EFI_HANDLE                     Disk,
+  OUT UINT32                         *Flags
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Path;
+
+  *Flags = 0;
+  for (Path = DevicePathFromHandle (Disk); (Path != NULL) && !IsDevicePathEnd (Path); Path = NextDevicePathNode (Path)) {
+    if ((DevicePathType (Path) == MESSAGING_DEVICE_PATH) && (DevicePathSubType (Path) == MSG_NVME_NAMESPACE_DP)) {
+      *Flags = EXTRAS_DISK_RUNNING_FIRMWARE | EXTRAS_DISK_SETTINGS;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
 EFI_STATUS
 EFIAPI
 QemuBoardEntry (
@@ -420,11 +468,13 @@ QemuBoardEntry (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS    Status;
-  EFI_HANDLE    Hdmi;
-  EFI_HANDLE    Dsi;
-  EFI_HANDLE    I2c;
-  DISPLAY_MODE  *Mode;
+  EFI_STATUS                     Status;
+  EFI_HANDLE                     Hdmi;
+  EFI_HANDLE                     Dsi;
+  EFI_HANDLE                     I2c;
+  EFI_HANDLE                     UsbDisk;
+  DISPLAY_MODE                   *Mode;
+  EXTRAS_DISK_HANDOVER_PROTOCOL  *Handover;
 
   Status = gBS->LocateProtocol (&gQemuTestMailboxProtocolGuid, NULL, (VOID **)&mMailbox);
   if (EFI_ERROR (Status)) {
@@ -499,5 +549,21 @@ QemuBoardEntry (
                   NULL
                   );
   ASSERT_EFI_ERROR (Status);
+
+  //
+  // QemuTestDxe has the port and knows no disk of the firmware.
+  //
+  if (!EFI_ERROR (gBS->LocateProtocol (&gExtrasDiskHandoverProtocolGuid, NULL, (VOID **)&Handover))) {
+    Handover->Query = BoardHandoverQuery;
+    UsbDisk         = NULL;
+    Status          = gBS->InstallProtocolInterface (
+                             &UsbDisk,
+                             &gExtrasUsbDiskPlatformProtocolGuid,
+                             EFI_NATIVE_INTERFACE,
+                             &mUsbDisk
+                             );
+    ASSERT_EFI_ERROR (Status);
+  }
+
   return EFI_SUCCESS;
 }

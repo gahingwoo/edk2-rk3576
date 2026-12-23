@@ -12,6 +12,7 @@ import random
 import struct
 import sys
 import uuid
+import zlib
 
 import qemuboot
 from qemuboot import (BASIC, DOWN, ENTER, ESC, F1, F2, F10, NV_BS, UP, Disk, Partition, add_case, bcd, case, choose,
@@ -569,6 +570,73 @@ def usb_disk(m):
     m.send(ENTER, gap=1)
     m.expect("Show to the PC")
     m.screenshot("confirm")
+
+
+# ---- an installer on a PC asks for the disk (edk2-extras docs/USB-DISK-AUTO.md) ----
+
+TAKEN = "UsbDiskMode: request, storage"
+
+
+def sealed(data):
+    data = data.ljust(508, b"\0")
+    return data + struct.pack("<I", zlib.crc32(data))
+
+
+def usb_request(timeout=30, version=1):
+    """NVMe, the PC can write, a plain restart at the timeout."""
+    return sealed(struct.pack("<8sIIII16s", b"USBDAUTO", version, 3, 1, timeout, bytes(range(16, 32))))
+
+
+USB_CARD = sealed(b"USBDINFO" + struct.pack("<III", 1, 0x35760001, 1))
+
+
+class FirmwareDisk(Disk):
+    """The disk the firmware came from, with these sectors on it."""
+
+    def __init__(self, partitions, sectors):
+        super().__init__("nvme", partitions)
+        self.sectors = sectors
+
+    def write(self, path, scratch):
+        super().write(path, scratch)
+        with open(path, "r+b") as f:
+            for lba, data in self.sectors.items():
+                f.seek(lba * 512)
+                f.write(data)
+
+
+def firmware_disk(sectors):
+    """Two Windows: the list of systems would come, and must not be in the way."""
+    return lambda m: [FirmwareDisk([windows(m, "Windows 1"), windows(m, "Windows 2")], sectors)]
+
+
+@case("usb-disk-request", disks=firmware_disk({56: usb_request(), 60: USB_CARD}), limit=150)
+def usb_disk_request(m):
+    """Before the list, once; nobody comes, so the next start is a normal one."""
+    m.start()
+    m.expect(TAKEN + " 3, flags 0x1, 30 s", refuse=PICKER)
+    m.expect("QEMUTEST: disk handed over")
+    m.expect("UsbDiskMode: NVMe, 131072 blocks of 512 bytes, the PC can write")
+    m.expect("QEMUTEST: USB port taken from the host stack")
+    m.screenshot("session")
+    m.expect(r"UsbDiskMode: over, reason \d+, flush Success", timeout=60)
+    m.expect(r"UsbDiskMode: not asked for: no request at sector 56 \(the card", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-card-alone", disks=firmware_disk({60: USB_CARD}))
+def usb_disk_card(m):
+    """2026-12-24, TaishanPi 3M: the card was written and no request."""
+    m.start()
+    m.expect(r"UsbDiskMode: not asked for: no request at sector 56 \(the card", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-bad-request", disks=firmware_disk({56: usb_request(version=9), 60: USB_CARD}))
+def usb_disk_bad_request(m):
+    m.start()
+    m.expect("UsbDiskMode: not asked for: the request at sector 56 is damaged", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
 
 
 # ---- saved variables that are damaged ----
