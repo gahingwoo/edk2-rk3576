@@ -157,6 +157,11 @@
   # a device already plugged in added 3 s more.
   gRK3576TokenSpaceGuid.PcdUsbCDeviceWaitMs|0
 
+  # USB disk mode on that upper port, with a USB-A to USB-A cable
+  # (docs/usb-disk-mode.md).
+  gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|2
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0x35760003
+
   # FDT + ACPI both installed (0x3), as on the CM5-IO and the TaishanPi 3M.
   # Linux keeps booting from the mainline device tree: with a real DTB
   # present, arm64 Linux only uses ACPI when told to (acpi=force), so its

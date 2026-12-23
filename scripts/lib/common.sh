@@ -14,6 +14,12 @@ edk2_dir() {
     echo "${EDK2_DIR:-$ROOT/third_party/edk2}"
 }
 
+# Board-independent drivers shared with the other ports.  A submodule, used
+# here for USB disk mode only (docs/usb-disk-mode.md).
+extras_dir() {
+    echo "${EXTRAS_DIR:-$ROOT/third_party/edk2-extras}"
+}
+
 # The other upstream trees the build needs on PACKAGES_PATH.
 deps_packages_path() {
     local base="${DEPS_DIR:-$ROOT/third_party}"

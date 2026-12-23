@@ -8,13 +8,14 @@
 #
 # Boot chain:  BootROM -> SPL (idbloader) -> TF-A BL31 -> EDK2 (BL33) -> OS
 #
-# Usage:  scripts/package.sh <board>
+# Usage:  [BUILD_TARGET=DEBUG] scripts/package.sh <board>
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
 
+BUILD_TARGET="${BUILD_TARGET:-RELEASE}"
 BOARD="${1:-}"
 [ -n "$BOARD" ] || die "usage: $0 <board>"
 CONF="$ROOT/boards/$BOARD.conf"
@@ -24,7 +25,7 @@ CONF="$ROOT/boards/$BOARD.conf"
 : "${PLATFORM_NAME:?}" "${DEVICE_TREE_NAME:?}"
 BOOT_MEDIUM="${BOOT_MEDIUM:-spi}"
 
-FV="$ROOT/Build/$PLATFORM_NAME/RELEASE_GCC/FV/BL33_AP_UEFI.Fv"
+FV="$ROOT/Build/$PLATFORM_NAME/${BUILD_TARGET}_GCC/FV/BL33_AP_UEFI.Fv"
 [ -f "$FV" ] || die "no firmware volume at $FV; run scripts/build.sh $BOARD first"
 
 OUTDIR="$ROOT/out/$PLATFORM_NAME"
@@ -289,7 +290,7 @@ else
     # This was count=3 once, which left Working and Spare as zeros from the
     # dd above.  The FTW driver reads that as corrupt, not erased, and the
     # store never initialises ("Both working and spare block are invalid").
-    FD="$ROOT/Build/$PLATFORM_NAME/RELEASE_GCC/FV/NOR_FLASH_IMAGE.fd"
+    FD="$ROOT/Build/$PLATFORM_NAME/${BUILD_TARGET}_GCC/FV/NOR_FLASH_IMAGE.fd"
     if [ -f "$FD" ]; then
         dd if="$FD" of="$OUT_IMG" bs=4K skip=4032 count=48 seek=4032 conv=notrunc status=none
         ok "NV store: 0xFC0000..0xFEFFFF (3 x 64 KB, erased state)"
@@ -303,6 +304,14 @@ else
   rkdeveloptool wl 0 out/$PLATFORM_NAME/$PLATFORM_NAME-spi.img
   rkdeveloptool rd"
 fi
+
+# The card that tells an installer on a PC that this firmware can show the
+# storage as a USB disk on request (edk2-extras docs/USB-DISK-AUTO.md).
+for IMG in "$OUT_IMG" ${EMMC_IMG:+"$EMMC_IMG"}; do
+    python3 "$(extras_dir)/scripts/usb-disk-auto.py" stamp --board "$BOARD" "$IMG" >/dev/null \
+        || die "could not put the USB disk card into $IMG"
+done
+ok "USB disk card at sector 60"
 
 echo
 ok "$OUT_IMG  ($(du -h "$OUT_IMG" | cut -f1))"

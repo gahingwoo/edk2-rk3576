@@ -108,6 +108,34 @@ Rk3576Fusb302GetOrientation (
   IN CONST RK3576_FUSB302_BUS  *Bus
   );
 
+/**
+  Reset the chip and leave it presenting Rd on both CC lines, a USB device's
+  end of the cable, with its measuring block powered for
+  Rk3576Fusb302SinkState.  The caller has turned its own VBUS off.
+
+  @retval FALSE  No answer from the chip.
+**/
+BOOLEAN
+EFIAPI
+Rk3576Fusb302SinkEnter (
+  IN CONST RK3576_FUSB302_BUS  *Bus
+  );
+
+/**
+  After Rk3576Fusb302SinkEnter: whether the far end supplies VBUS and shows
+  Rp, and on which line.  Takes about 3 ms.  Changes nothing the far end
+  can see.
+
+  @retval FALSE  An I2C error; nothing is known.
+**/
+BOOLEAN
+EFIAPI
+Rk3576Fusb302SinkState (
+  IN  CONST RK3576_FUSB302_BUS  *Bus,
+  OUT BOOLEAN                   *Attached,
+  OUT USB_TYPEC_ORIENTATION     *Orientation
+  );
+
 //
 // DisplayPort Alt Mode, entered by the firmware (Rk3576Fusb302Pd.c).
 //

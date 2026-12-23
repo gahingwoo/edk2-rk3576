@@ -48,6 +48,11 @@ typedef struct {
   EFI_DEVICE_PATH_PROTOCOL               *DiskDevice;
   UINT32                                 DiskMediaId;
   BOOLEAN                                DiskDataInvalidated;
+  //
+  // A PC owns the disk (USB disk mode): nothing is written to it any more
+  // until the reset, see FvbHandoverRelease().
+  //
+  BOOLEAN                                DiskHandedOver;
 
   EFI_HANDLE                             Handle;
 

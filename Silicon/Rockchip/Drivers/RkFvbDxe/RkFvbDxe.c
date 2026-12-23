@@ -28,6 +28,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeLib.h>
+#include <Protocol/DiskHandover.h>
 #include <Protocol/DiskIo.h>
 #include <Protocol/LoadedImage.h>
 #include <Protocol/NonDiscoverableDevice.h>
@@ -59,6 +60,7 @@ STATIC CONST FVB_DEVICE  mRkFvbFlashInstanceTemplate = {
   NULL,  // DiskDevice ... NEED TO BE FILLED
   0,     // DiskMediaId ... NEED TO BE FILLED
   FALSE, // DiskDataInvalidated ... NEED TO BE FILLED
+  FALSE, // DiskHandedOver
 
   NULL, // Handle ... NEED TO BE FILLED
 
@@ -2165,6 +2167,11 @@ FvbDiskNvDumpHandler (
     return;
   }
 
+  if (mFvbDevice->DiskHandedOver) {
+    DEBUG ((DEBUG_INFO, "%a: a PC owns the disk, variables of this boot are not saved\n", __FUNCTION__));
+    return;
+  }
+
   Status = FvbDiskDumpNvData (mFvbDevice->DiskDevice, mFvbDevice->DiskMediaId);
   if (EFI_ERROR (Status)) {
     CHAR16  *DevicePathText = ConvertDevicePathToText (mFvbDevice->DiskDevice, FALSE, FALSE);
@@ -2233,7 +2240,11 @@ FvbDiskNvDumpResetHandler (
   // the runtime store, exactly as for a reset an OS makes: the next boot
   // applies them on top of the same store, or drops them by the same rules.
   //
-  if (mFvbDevice->DiskDataInvalidated && (mFvbDevice->RuntimeStoreBase != 0)) {
+  // Not after a PC owned the disk: what it wrote there wins.
+  //
+  if (  mFvbDevice->DiskDataInvalidated && (mFvbDevice->RuntimeStoreBase != 0)
+     && !mFvbDevice->DiskHandedOver)
+  {
     FvbRuntimeStoreUpdate (mFvbDevice);
   }
 
@@ -2696,6 +2707,108 @@ NotifyEndOfDxeEvent (
   FvbFindBootDiskDevice ();
 }
 
+//
+// ExtrasPkg Protocol/DiskHandover.h: USB disk mode asks what is on a disk,
+// and has the writes to it stop.
+//
+
+/**
+  Whether Disk is the one the variables are dumped to, which is the one the
+  firmware was loaded from.
+**/
+STATIC
+BOOLEAN
+FvbIsBootDisk (
+  IN EFI_HANDLE  Disk
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Path;
+  UINTN                     Size;
+
+  Path = DevicePathFromHandle (Disk);
+  if ((Path == NULL) || (mFvbDevice->DiskDevice == NULL)) {
+    return FALSE;
+  }
+
+  Size = GetDevicePathSize (Path);
+  return (BOOLEAN)(  (Size == GetDevicePathSize (mFvbDevice->DiskDevice))
+                  && (CompareMem (Path, mFvbDevice->DiskDevice, Size) == 0));
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+FvbHandoverQuery (
+  IN  EXTRAS_DISK_HANDOVER_PROTOCOL  *This,
+  IN  EFI_HANDLE                     Disk,
+  OUT UINT32                         *Flags
+  )
+{
+  EFI_STATUS             Status;
+  EFI_BLOCK_IO_PROTOCOL  *BlkIo;
+  UINT8                  *Buffer;
+
+  *Flags = 0;
+  if (FvbIsBootDisk (Disk)) {
+    *Flags |= EXTRAS_DISK_RUNNING_FIRMWARE | EXTRAS_DISK_SETTINGS;
+  }
+
+  Status = gBS->HandleProtocol (Disk, &gEfiBlockIoProtocolGuid, (VOID **)&BlkIo);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  //
+  // What the BootROM looks for: an ID block at 32 KiB, "RKNS".
+  //
+  Buffer = AllocatePages (1);
+  if (Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = BlkIo->ReadBlocks (
+                    BlkIo,
+                    BlkIo->Media->MediaId,
+                    SIZE_32KB / BlkIo->Media->BlockSize,
+                    SIZE_4KB,
+                    Buffer
+                    );
+  if (!EFI_ERROR (Status) && (CompareMem (Buffer, "RKNS", 4) == 0)) {
+    *Flags |= EXTRAS_DISK_BOOT_LOADER;
+  }
+
+  FreePages (Buffer, 1);
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+FvbHandoverRelease (
+  IN EXTRAS_DISK_HANDOVER_PROTOCOL  *This,
+  IN EFI_HANDLE                     Disk
+  )
+{
+  if (!FvbIsBootDisk (Disk)) {
+    return EFI_SUCCESS;                  // the store is elsewhere and stays in use
+  }
+
+  FvbDiskNvDumpHandler ();
+  if (mFvbDevice->DiskDataInvalidated) {
+    return EFI_DEVICE_ERROR;             // the dump failed; the log says why
+  }
+
+  mFvbDevice->DiskHandedOver = TRUE;
+  DEBUG ((DEBUG_INFO, "%a: variables saved, no more writes to the boot disk until the reset\n", __FUNCTION__));
+  return EFI_SUCCESS;
+}
+
+STATIC EXTRAS_DISK_HANDOVER_PROTOCOL  mFvbHandover = {
+  EXTRAS_DISK_HANDOVER_REVISION,
+  FvbHandoverQuery,
+  FvbHandoverRelease
+};
+
 STATIC
 VOID
 FvbInstallDiskNvDumpEventHandlers (
@@ -2835,6 +2948,16 @@ RkFvbEntryPoint (
     FvbInstallDiskNotifyHandler ();
     FvbInstallDiskNvDumpEventHandlers ();
   }
+
+  //
+  // On SPI NOR too, where it says that no disk has the variables.
+  //
+  gBS->InstallProtocolInterface (
+         &mFvbDevice->Handle,
+         &gExtrasDiskHandoverProtocolGuid,
+         EFI_NATIVE_INTERFACE,
+         &mFvbHandover
+         );
 
   return Status;
 ErrorSetMemAttr:

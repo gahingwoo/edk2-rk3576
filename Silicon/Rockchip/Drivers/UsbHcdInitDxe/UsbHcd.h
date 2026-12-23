@@ -9,7 +9,8 @@
 #ifndef USB_HCD_H_
 #define USB_HCD_H_
 
-#include <Base.h>
+#include <Uefi.h>
+#include <Library/RockchipPlatformLib.h>
 
 /* Global constants */
 #define DWC3_GSNPSID_MASK  0xffff0000
@@ -22,6 +23,7 @@
 #define DWC3_GCTL_U2RSTECN  BIT16
 #define DWC3_GCTL_PRTCAPDIR(N)  ((N) << 12)
 #define DWC3_GCTL_PRTCAP_HOST    1
+#define DWC3_GCTL_PRTCAP_DEVICE  2
 #define DWC3_GCTL_PRTCAP_OTG     3
 #define DWC3_GCTL_CORESOFTRESET  BIT11
 #define DWC3_GCTL_SCALEDOWN(N)  ((N) << 4)
@@ -168,5 +170,32 @@ typedef struct {
   UINT32            BcEvt;
   UINT32            BcEvten;
 } DWC3;
+
+/**
+  Set DRD0 up as a USB device (UsbDevicePort.c): the USBDP PHY if SuperSpeed
+  is wanted, then the core, reset and in device mode.  VBUS valid is the
+  caller's.
+
+  @param  SuperSpeed  Wanted, on input; whether the PHY's PLL locked, on
+                      output.
+**/
+EFI_STATUS
+UsbHcdDeviceModeInit (
+  IN     USB_TYPEC_ORIENTATION  Orientation,
+  IN OUT BOOLEAN                *SuperSpeed
+  );
+
+/**
+  The U3 port of DRD0 off again, before the PHY behind it goes.
+**/
+VOID
+UsbHcdDeviceModeOff (
+  VOID
+  );
+
+EFI_STATUS
+UsbDevicePortInstall (
+  VOID
+  );
 
 #endif

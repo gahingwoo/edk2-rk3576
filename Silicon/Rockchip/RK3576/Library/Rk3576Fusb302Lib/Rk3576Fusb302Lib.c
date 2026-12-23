@@ -103,6 +103,7 @@
 #define FUSB302_RESET           0x0C
 #define FUSB302_RESET_SW        BIT0
 #define FUSB302_STATUS0         0x40
+#define FUSB302_STATUS0_VBUSOK  BIT7
 #define FUSB302_STATUS0_COMP    BIT5
 #define FUSB302_STATUS0_BC_LVL  (BIT1 | BIT0)
 
@@ -590,6 +591,60 @@ Restore:
   MmioWrite32 (Base + RKI2C_IPD, RKI2C_IPD_ALL);
   MmioWrite32 (Base + RKI2C_CLKDIV, SavedDiv);
   MmioWrite32 (Bus->ClkSelReg, (FieldMask << 16) | SavedSel);
+}
+
+BOOLEAN
+EFIAPI
+Rk3576Fusb302SinkEnter (
+  IN CONST RK3576_FUSB302_BUS  *Bus
+  )
+{
+  FUSB302_BUS_SAVED  Saved;
+  BOOLEAN            Ok;
+
+  Fusb302BusOpen (Bus, &Saved);
+  Ok = Fusb302SoftReset (Bus->I2cBase) &&
+       Fusb302Write (Bus->I2cBase, FUSB302_POWER, FUSB302_POWER_ALL) &&
+       Fusb302Write (Bus->I2cBase, FUSB302_SWITCHES0, FUSB302_SW0_PDWN1 | FUSB302_SW0_PDWN2);
+  Fusb302BusClose (Bus, &Saved);
+
+  DEBUG ((Ok ? DEBUG_INFO : DEBUG_ERROR, "%a TypeC: Rd on both lines, as a USB device: %a\n", Bus->Name, Ok ? "ok" : "i2c error"));
+  return Ok;
+}
+
+BOOLEAN
+EFIAPI
+Rk3576Fusb302SinkState (
+  IN  CONST RK3576_FUSB302_BUS  *Bus,
+  OUT BOOLEAN                   *Attached,
+  OUT USB_TYPEC_ORIENTATION     *Orientation
+  )
+{
+  FUSB302_BUS_SAVED  Saved;
+  UINT8              Status0;
+  UINT8              Cc1;
+  UINT8              Cc2;
+  BOOLEAN            Ok;
+  BOOLEAN            Ok1;
+  BOOLEAN            Ok2;
+
+  Status0 = 0;
+  Fusb302BusOpen (Bus, &Saved);
+  Cc1 = Fusb302SinkBcLvl (Bus->I2cBase, FUSB302_SW0_MEAS_CC1, &Ok1);
+  Cc2 = Fusb302SinkBcLvl (Bus->I2cBase, FUSB302_SW0_MEAS_CC2, &Ok2);
+  Ok  = Ok1 && Ok2 && Fusb302Read (Bus->I2cBase, FUSB302_STATUS0, &Status0);
+  Fusb302BusClose (Bus, &Saved);
+  if (!Ok) {
+    return FALSE;
+  }
+
+  //
+  // The plug has one CC wire: Rp shows on one line only.
+  //
+  *Attached    = (BOOLEAN)((Status0 & FUSB302_STATUS0_VBUSOK) != 0);
+  *Orientation = (Cc1 > Cc2) ? UsbTypeCOrientationNormal :
+                 (Cc2 > Cc1) ? UsbTypeCOrientationReverse : UsbTypeCOrientationUnknown;
+  return TRUE;
 }
 
 USB_TYPEC_ORIENTATION

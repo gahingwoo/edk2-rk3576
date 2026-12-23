@@ -35,6 +35,7 @@
   PlatformBm.h
   BootProgress.h
   PlatformBmStrings.uni
+  UsbDiskAuto.c
   WindowsBcd.h
   WindowsBootPlan.h
   WindowsBoot.c
@@ -46,6 +47,7 @@
   ShellPkg/ShellPkg.dec
   Silicon/Rockchip/RockchipPkg.dec
   Silicon/Rockchip/RK3576/RK3576.dec
+  ExtrasPkg/ExtrasPkg.dec
 
 [LibraryClasses]
   ArmbianOnceLib
@@ -112,6 +114,7 @@
   gEfiIfrBootMaintenanceGuid            ## formset class: listed in Boot Maintenance Manager
 
 [Protocols]
+  gExtrasUsbDiskAutoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
   gEdkiiPlatformSpecificResetFilterProtocolGuid

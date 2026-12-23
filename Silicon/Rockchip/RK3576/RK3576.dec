@@ -306,6 +306,18 @@
   gRK3576TokenSpaceGuid.PcdUsbcDpDefault|0|UINT8|0x0001070A
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|FALSE|BOOLEAN|0x0001070B
 
+  # USB disk mode (ExtrasPkg UsbDiskModeDxe, docs/usb-disk-mode.md): what kind
+  # of connector DRD0, the port MaskROM uses, has on this board.  0: none that
+  # can be a USB device, no menu entry; 1: USB-C; 2: USB-A, the upper of two.
+  # The board library must have UsbDevicePortPrepare and
+  # UsbDevicePortAttached for it.  The marking is what the board has printed
+  # next to a USB-C port, shown in the menu; empty when there is none.
+  gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|0|UINT8|0x00010712
+  gRK3576TokenSpaceGuid.PcdUsbDevicePortMarking|L""|VOID*|0x00010713
+  # The board's ID in edk2-extras docs/USB-DISK-AUTO.md, for an installer on
+  # the PC that asks for the mode.  0: it cannot.
+  gRK3576TokenSpaceGuid.PcdUsbDiskBoardId|0|UINT32|0x00010714
+
 [PcdsFixedAtBuild, PcdsPatchableInModule, PcdsDynamic, PcdsDynamicEx]
   # Runtime dynamic PCDs (set by RK3576Dxe at DXE phase from *Default FixedAtBuild values)
   gRK3576TokenSpaceGuid.PcdComboPhy0Mode|0|UINT32|0x00000101
