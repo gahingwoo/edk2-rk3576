@@ -22,6 +22,8 @@ jobs:
         run: make -C scripts/tests/bootprogress-host run
       - name: On-screen keyboard toggle in the corner (ToggleLayout.h)
         run: make -C scripts/tests/osk-toggle-host run
+      - name: Connector and mode for the picture (DisplayPolicy.h, HdmiHpd.h)
+        run: make -C scripts/tests/display-policy-host run
       - name: Recovery key in the SPL (dnl-key.h of the U-Boot patch)
         run: make -C scripts/tests/dnl-key-host run
       - name: Settings read from the setup forms (features.py)
