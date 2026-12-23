@@ -113,7 +113,7 @@ diff --git a/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c b/MdeModulePkg/Bus/Sd/Emm
 index 61fa740..dd37ec2 100644
 --- a/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c
 +++ b/MdeModulePkg/Bus/Sd/EmmcDxe/EmmcBlockIo.c
-@@ -776,6 +776,142 @@ Error:
+@@ -776,6 +776,153 @@ Error:
    return Status;
  }
  
@@ -133,6 +133,13 @@ index 61fa740..dd37ec2 100644
 +#define EMMC_RW_RETRIES          3
 +#define EMMC_RECOVERY_POLL_US    1000
 +#define EMMC_RECOVERY_POLL_MAX   2000
++//
++// CMD13 attempts without an answer before the device counts as gone.  A
++// device that works answers in every state but sleep, and one attempt can
++// take all of EMMC_GENERIC_TIMEOUT, 2.5 seconds, when the controller itself
++// is stuck: POLL_MAX of those would hold the boot for more than an hour.
++//
++#define EMMC_RECOVERY_NO_ANSWER  3
 +
 +/**
 +  Send CMD12 STOP_TRANSMISSION.
@@ -205,9 +212,11 @@ index 61fa740..dd37ec2 100644
 +  UINT32      DevStatus;
 +  UINT32      State;
 +  UINTN       Poll;
++  UINTN       NoAnswer;
 +  BOOLEAN     StopSent;
 +
 +  StopSent  = FALSE;
++  NoAnswer  = 0;
 +  DevStatus = 0;
 +  State     = 0;
 +
@@ -224,6 +233,8 @@ index 61fa740..dd37ec2 100644
 +          ));
 +        return EFI_SUCCESS;
 +      }
++    } else if (++NoAnswer >= EMMC_RECOVERY_NO_ANSWER) {
++      break;
 +    }
 +
 +    if (!StopSent &&
@@ -256,7 +267,7 @@ index 61fa740..dd37ec2 100644
  /**
    This function transfers data from/to EMMC device.
  
-@@ -820,11 +956,14 @@ EmmcReadWrite (
+@@ -820,11 +967,14 @@ EmmcReadWrite (
    UINTN               Remaining;
    UINT32              MaxBlock;
    BOOLEAN             LastRw;
@@ -275,7 +286,7 @@ index 61fa740..dd37ec2 100644
  
    if (MediaId != Media->MediaId) {
      return EFI_MEDIA_CHANGED;
-@@ -898,13 +1037,50 @@ EmmcReadWrite (
+@@ -898,13 +1048,50 @@ EmmcReadWrite (
        BlockNum = MaxBlock;
      }
  
