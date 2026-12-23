@@ -70,7 +70,9 @@ scripts/build.sh   cm5io      # 或 rock4d、tspi3m
 scripts/package.sh cm5io      # 输出到 out/CM5IO/
 ```
 
-开发文档：[编译](docs/dev/building.zh-CN.md)、[架构](docs/dev/architecture.zh-CN.md)、[映像布局](docs/dev/image-layout.zh-CN.md)、
+想改点什么？看[参与进来](CONTRIBUTING.zh-CN.md)：一个晚上就能编译、测试、刷写并提交。
+
+开发文档：[总览](docs/dev/overview.md)（英文）、[编译](docs/dev/building.zh-CN.md)、[架构](docs/dev/architecture.zh-CN.md)、[映像布局](docs/dev/image-layout.zh-CN.md)、
 [硬件](docs/dev/hardware.zh-CN.md)、[ACPI](docs/dev/acpi.zh-CN.md)、[测试](docs/dev/testing.zh-CN.md)、[发布](docs/dev/releasing.zh-CN.md)、
 [核心补丁](patches/README.zh-CN.md)。
 

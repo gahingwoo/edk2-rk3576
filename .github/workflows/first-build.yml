@@ -1,0 +1,50 @@
+name: first build
+
+# What CONTRIBUTING.md tells somebody new to type, on the computer most of them
+# have: a plain clone on x86-64, no submodules, nothing prepared.  build.yml
+# runs on ARM64 with the submodules there, and did not notice when a plain
+# clone could not be built.
+
+on:
+  push:
+    paths:
+      - 'CONTRIBUTING.md'
+      - 'scripts/setup-host.sh'
+      - 'scripts/fetch-linux-dt.sh'
+      - 'scripts/build.sh'
+      - 'scripts/package.sh'
+      - 'patches/apply.sh'
+      - '.github/workflows/first-build.yml'
+  pull_request:
+    paths:
+      - 'CONTRIBUTING.md'
+      - 'scripts/setup-host.sh'
+      - 'scripts/fetch-linux-dt.sh'
+      - 'scripts/build.sh'
+      - 'scripts/package.sh'
+      - 'patches/apply.sh'
+      - '.github/workflows/first-build.yml'
+  schedule:
+    - cron: '37 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  x86-64:
+    name: Plain clone, x86-64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: yes | scripts/setup-host.sh
+      - name: A second time, as after a git pull
+        run: scripts/setup-host.sh < /dev/null
+      - run: scripts/build.sh tspi3m
+      - run: scripts/package.sh tspi3m
+      - run: ls -l out/TaishanPi3M/TaishanPi3M-emmc.img

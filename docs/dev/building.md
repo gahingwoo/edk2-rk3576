@@ -7,10 +7,10 @@ How to build the firmware images from source. For writing them to a board, see
 [image layout](image-layout.md).
 
 ```bash
-git clone --recurse-submodules https://github.com/gahingwoo/edk2-rk3576
+git clone https://github.com/gahingwoo/edk2-rk3576
 cd edk2-rk3576
 
-scripts/setup-host.sh          # once: packages, EDK2, dependency trees, BaseTools
+scripts/setup-host.sh          # once, and after a git pull: packages, EDK2, patches, BaseTools
 scripts/build.sh   cm5io       # compile
 scripts/package.sh cm5io       # -> out/CM5IO/CM5IO-sdcard.img
 ```
@@ -22,8 +22,7 @@ TaishanPi 3M).
 
 `scripts/build.sh <board> clean` wipes `Build/` and `Conf/` first.
 
-CI runs these three scripts for every board on every push, after fetching
-the device-tree include mirror described below. The workflow is
+CI runs these three scripts for every board on every push. The workflow is
 [`.github/workflows/build.yml`](https://github.com/gahingwoo/edk2-rk3576/blob/main/.github/workflows/build.yml).
 
 ## What each script does
@@ -67,18 +66,11 @@ them modifies the submodule, so a built image reports its version with a
 ### The device-tree include mirror
 
 Compiling the board DTS needs the upstream kernel's `dt-bindings` headers and
-Rockchip DTS sources at `devicetree/mainline/upstream/`. `setup-host.sh` does
-not fetch them. The recipe CI uses:
+Rockchip DTS sources at `devicetree/mainline/upstream/`. `setup-host.sh`
+fetches them with this, at the kernel commit named in the script:
 
 ```bash
-git clone --depth=1 --filter=blob:none --sparse \
-    https://github.com/torvalds/linux /tmp/linux
-git -C /tmp/linux sparse-checkout set \
-    include/dt-bindings arch/arm64/boot/dts/rockchip include/uapi/linux
-mkdir -p devicetree/mainline/upstream/src/arm64
-ln -sfn /tmp/linux/include devicetree/mainline/upstream/include
-ln -sfn /tmp/linux/arch/arm64/boot/dts/rockchip \
-        devicetree/mainline/upstream/src/arm64/rockchip
+scripts/fetch-linux-dt.sh
 ```
 
 `RockchipPkg.dec` lists both directories in `[Includes]`, so the build fails
