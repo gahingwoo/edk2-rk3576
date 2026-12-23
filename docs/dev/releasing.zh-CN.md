@@ -6,14 +6,11 @@
 
 正式版用 `gh release create` 手动发布；没有工作流负责发布。
 
-1. 给 `main` 上选定的提交打标签，推送标签，再构建这个标签，这样固件才会自称 `rk3576-<Board>-<tag>`。标签之前的构建只有 `ci-...` 这样的名字。
+1. 用正式版的版本号构建选定的提交。上板测的和发布的都是这一次构建的文件：再构建一次，日期会不同，设备树也可能不同，因为它的源码取自最新的 Linux。
 
    ```sh
-   git tag -a 0.5.0 -m 0.5.0 <commit> && git push origin 0.5.0
-   gh workflow run build.yml -R gahingwoo/edk2-rk3576 --ref 0.5.0
+   gh workflow run build.yml -R gahingwoo/edk2-rk3576 --ref <branch> -f version=0.5.0
    ```
-
-   构建时设备树源码取自最新的 Linux，另有三个 EDK2 源码树取自它们的最新提交，所以要和板子上跑过的那次构建对比。
 2. 下载这次运行的工件，或者自己构建每块板子（对 `rock4d`、`cm5io`、`tspi3m` 运行 `scripts/build.sh`、`scripts/build-spl.sh`、`scripts/package.sh` 和 `scripts/features.py board`）。
 
    ```sh
@@ -26,7 +23,7 @@
    - `TaishanPi3M-msk-pads.png`：取自上一个正式版。没有它，网页刷写工具的部署会失败。
    - `OFL-1.1.txt`：内置中文字体的许可证，在 `Silicon/Rockchip/Drivers/ZhHansFontDxe/`。
 3. 写发布说明：改了什么、文件表、`features-notes.md` 里的功能表，以及每块板子的 "How it was tested"（怎样测试的），写明哪块板子跑了哪个映像。
-4. 发布：`gh release create <tag> rel/* --verify-tag ...`。
+4. 给构建的那个提交（`FEATURES.json` 里的 `commit`）打标签，推送标签，然后发布：`gh release create <tag> rel/* --verify-tag ...`。
 
 `FEATURES.json` 是 Maskrom Studio 用来知道每个映像能做什么的文件（[features-json.md](features-json.md)）。每块板子都要有同一个提交的 `features.json`，所以不能沿用旧正式版的映像。
 

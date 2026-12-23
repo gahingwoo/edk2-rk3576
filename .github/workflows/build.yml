@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version string of a release build, for example 0.6.3; empty: git describe"
+        default: ""
 
 jobs:
   # Code that can be checked without a board: the USB PD and DisplayPort
@@ -98,6 +102,8 @@ jobs:
         run: python3 scripts/gen-zh-hans-font.py check
 
       - name: Build ${{ matrix.board }}
+        env:
+          FW_VERSION: ${{ inputs.version }}
         run: scripts/build.sh ${{ matrix.board }}
 
       - name: Build the SPL for ${{ matrix.board }}

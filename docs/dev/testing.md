@@ -43,9 +43,8 @@ b41cc20, ran on the TaishanPi 3M: written with the settings and partitions kept,
 into Armbian, the RECOVERY key held at power on (MaskROM, then an eMMC read),
 and the key let go after 353 ms (a normal start). It started without a
 monitor and with one, and stopped once when HDMI was plugged in while it
-started, which is what b41cc20 fixes. Not run: that fix, the list of systems
-next to a Windows installer card, Windows on the TaishanPi 3M, the CM5-IO and
-the ROCK 4D.
+started, which is what b41cc20 fixes. The release notes say what ran with the final
+files. Not run: Windows on the TaishanPi 3M, the CM5-IO and the ROCK 4D.
 
 ## Run on the TaishanPi 3M only
 

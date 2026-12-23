@@ -7,18 +7,14 @@ English | [简体中文](releasing.zh-CN.md)
 Releases are made by hand with `gh release create`; no workflow publishes
 them.
 
-1. Tag the commit on `main`, push the tag and build the tag, so that the
-   firmware calls itself `rk3576-<Board>-<tag>`. A build made before the tag
-   existed keeps a `ci-...` name.
+1. Build the commit with the release's version string. These files are what
+   runs on the boards and what is published; a second build would differ in
+   its dates, and could differ in the device trees, whose sources come from
+   the newest Linux.
 
    ```sh
-   git tag -a 0.5.0 -m 0.5.0 <commit> && git push origin 0.5.0
-   gh workflow run build.yml -R gahingwoo/edk2-rk3576 --ref 0.5.0
+   gh workflow run build.yml -R gahingwoo/edk2-rk3576 --ref <branch> -f version=0.5.0
    ```
-
-   The build takes the device tree sources from the newest Linux and three
-   EDK2 trees from their newest commit, so compare it with the build that ran
-   on the boards.
 2. Download the artifacts of that run, or build every board yourself
    (`scripts/build.sh`, `scripts/build-spl.sh`, `scripts/package.sh` and
    `scripts/features.py board` for `rock4d`, `cm5io`, `tspi3m`).
@@ -43,7 +39,8 @@ them.
 3. Write the notes: what changed, a file table, the feature table from
    `features-notes.md`, and "How it was tested" per board, saying which
    board ran which image.
-4. Publish: `gh release create <tag> rel/* --verify-tag ...`.
+4. Tag the very commit that was built (`commit` in `FEATURES.json`), push the
+   tag and publish: `gh release create <tag> rel/* --verify-tag ...`.
 
 `FEATURES.json` is what Maskrom Studio reads to know what each image can do
 ([features-json.md](features-json.md)). Every board needs a
