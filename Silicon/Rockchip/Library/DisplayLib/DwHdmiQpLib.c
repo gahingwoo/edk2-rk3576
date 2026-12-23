@@ -639,6 +639,13 @@ DwHdmiReadHpd (
   }
 }
 
+//
+// Tries per DDC byte.  When HPD stayed low for the whole wait, there is most
+// likely nothing on the cable: a sink that does have DDC then answers within
+// the first tries, and fifty of them only cost half a second (11 ms each).
+//
+#define DDC_RETRIES(Hdmi)  ((Hdmi)->HpdTimeoutFlag ? 5 : 50)
+
 STATIC
 EFI_STATUS
 DwHdmiI2cRead (
@@ -667,7 +674,7 @@ DwHdmiI2cRead (
   while (Length--) {
     DwHdmiQpRegMod (Hdmi, I2c->SlaveReg << 12, I2CM_ADDR, I2CM_INTERFACE_CONTROL0);
 
-    for (Retry = 50; Retry > 0;) {
+    for (Retry = DDC_RETRIES (Hdmi); Retry > 0;) {
       if (!DwHdmiReadHpd (Hdmi)) {
         DEBUG ((DEBUG_ERROR, "%a: Disconnected! Abort.\n", __func__));
         return EFI_DEVICE_ERROR;
@@ -777,7 +784,7 @@ DwHdmiI2cWrite (
   }
 
   while (Length--) {
-    for (Retry = 50; Retry > 0;) {
+    for (Retry = DDC_RETRIES (Hdmi); Retry > 0;) {
       if (!DwHdmiReadHpd (Hdmi)) {
         DEBUG ((DEBUG_ERROR, "%a: Disconnected! Abort.\n", __func__));
         return EFI_DEVICE_ERROR;
