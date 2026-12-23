@@ -1,0 +1,43 @@
+name: qemu-boot
+
+# The board independent parts of the firmware, booted in QEMU:
+# scripts/tests/qemu-boot/README.md.
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qemu-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential uuid-dev python3-setuptools acpica-tools qemu-system-arm dosfstools mtools
+          sudo ln -sfn "$PWD/third_party/edk2/BaseTools/Scripts" /Scripts
+      - name: Build
+        run: scripts/tests/qemu-boot/run.sh build >build.log 2>&1 || { tail -80 build.log; exit 1; }
+      - name: Boot
+        run: scripts/tests/qemu-boot/run.sh test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemu-boot
+          path: |
+            out/qemu-boot
+            build.log
+          if-no-files-found: ignore
