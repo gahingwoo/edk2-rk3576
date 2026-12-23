@@ -44,6 +44,7 @@ FRONT_PAGE_CLASS = 'e58809f8-fbc1-48e2-883a-a30fdc4b441e'       # gEfiIfrFrontPa
 # (key, label for the notes table)
 FEATURES = [
     ('windows', 'Windows (ACPI tables)'),
+    ('windowsGpuSwitch', 'Windows graphics driver switch'),
     ('armbianOnce', 'Armbian (U-Boot) once'),
     ('hdmi', 'HDMI output'),
     ('dsi', 'MIPI DSI screen'),
@@ -881,6 +882,8 @@ def board(args):
             'acpiTables': has('AcpiTables'),
             'configTableDefault': {1: 'acpi', 2: 'fdt', 3: 'acpi+fdt'}.get(table_mode, table_mode),
         },
+        'windowsGpuSwitch': {'built': has('RK3576AcpiPlatformDxe') and pcd('PcdAcpiGpuDefault') is not None,
+                             'default': on_off(pcd('PcdAcpiGpuDefault'))},
         'armbianOnce': {
             'built': has('ArmbianOnce') and once_spl and spl_in_image,
             'uefiApp': has('ArmbianOnce'),

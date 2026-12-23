@@ -39,7 +39,7 @@ unless noted.
 | XHC2, SATA | | C | CM5-IO only |
 | EEPROM BL24C16F (`\_SB.I2C6.EEP0`) | `RKCP2416`, `_CID` `PRP0001` | R | board DSDT; read only, for rkeeprom |
 | PCIe | | C R T | on T and R, hidden when the link does not train in UEFI (on T usual with a USB modem) |
-| GPU (Mali-G52) | `RKCP7402` | C R T | always; firmware powers `PD_GPU` |
+| GPU (Mali-G52) | `RKCP7402` | C R T | always; firmware powers `PD_GPU`. "Windows graphics driver" off: `_STA` 0 for Windows, at ExitBootServices, with `DSP0` |
 | Display (VOP2) | `RKCP7403` | C R T | always; monitor EDID in `\_SB.GPU0.EDID` and on the GOP handle |
 | HDMI audio (SAI6) | `RKCP3004` | C R T | `PcdHdmiAudioPreset` (TRUE on all three) |
 | ES8388 codec, SAI1 | `RKCP8388`, `RKCP3004` | R T | `PcdAnalogAudioPreset` |
@@ -109,6 +109,7 @@ thermal (TSHUT) reset when the chip kept its record.
 | `GpuRail` (volatile) | `GpuRail.c`: BUCK5 voltage, GPU OTP bytes | wddm-mali, to allow 702 MHz |
 | `RkPowerEvent` (volatile, GUID `6954c8b6-778f-4603-aeea-ccaf87d97db0`) | `Rk806I2cPowerOffDxe`: RK806 ON/OFF_SOURCE, SYS_STS, INT_STS0/1 and CRU_GLBRST_ST_NCLR as found at power-up, 24 bytes | UEFI Shell `dmpstore RkPowerEvent` |
 | `AcpiNpu` | the setup option, or `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` in the UEFI Shell | the firmware at the next boot |
+| `AcpiGpu` | the setup option "Windows graphics driver": 0 off, 1 on, 2 off for the next start | `RK3576AcpiPlatformDxe`, at ReadyToBoot (2 becomes 1) and ExitBootServices |
 
 ## Where to look
 

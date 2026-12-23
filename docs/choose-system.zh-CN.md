@@ -15,12 +15,14 @@ Choose the system to start
 
   > 1. Windows 10 (eMMC)          (default)
     2. Armbian (U-Boot)
+    3. Windows 10 (eMMC)，不使用显卡驱动（仅一次）
 
-    3. Continue normal boot
-    4. Enter Setup
+    4. Continue normal boot
+    5. Enter Setup
 ```
 
 - 上下键（触摸屏上滑动）选择，Enter（轻点）启动。数字键 1 到 9 直接启动对应的系统。按任意键会停止倒计时。
+- “不使用显卡驱动（仅一次）”（0.6.4 之后的版本才有）用于因显卡驱动停止响应的 Windows：这次启动用 Windows 自带的基本显示驱动，下次又用显卡驱动。只有一个 Windows、没有列表时，在 RK3576 平台配置 > ACPI / 设备树 里把“Windows 使用显卡驱动”设为“仅下次启动关闭”。
 - Esc（双指）打开设置和启动管理器，和平时开机一样。
 - 继续常规启动：先是标志倒计时，然后按启动顺序启动。进入固件设置：打开设置首页。
 - 什么都不按就启动默认系统。

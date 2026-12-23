@@ -20,13 +20,19 @@ Choose the system to start
 
   > 1. Windows 10 (eMMC)          (default)
     2. Armbian (U-Boot)
+    3. Windows 10 (eMMC), no graphics driver (once)
 
-    3. Continue normal boot
-    4. Enter Setup
+    4. Continue normal boot
+    5. Enter Setup
 ```
 
 - Up/Down (drag on a touchscreen) and Enter (tap) start a system. The keys
   1 to 9 start that one directly. Any key stops the countdown.
+- "no graphics driver (once)" (after 0.6.4) is for a Windows that hangs
+  because of its graphics driver: this start uses the basic display driver of
+  Windows, the next one the graphics driver again. With one Windows and no
+  list, set "Windows graphics driver" to "Off, next start only" in RK3576
+  Platform Configuration > ACPI / Device Tree.
 - Esc (two fingers) opens Setup and the Boot Manager, as on a normal boot.
 - Continue normal boot: the logo countdown, then the boot order. Enter
   Setup: the setup front page.

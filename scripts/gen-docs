@@ -441,7 +441,8 @@ def feature_labels():
 
 
 FEATURE_ZH = {
-    "windows": "Windows（ACPI 表）", "armbianOnce": "Armbian (U-Boot) 一次启动", "hdmi": "HDMI 输出",
+    "windows": "Windows（ACPI 表）", "windowsGpuSwitch": "Windows 显卡驱动开关",
+    "armbianOnce": "Armbian (U-Boot) 一次启动", "hdmi": "HDMI 输出",
     "dsi": "MIPI DSI 屏", "usbcDp": "USB-C DisplayPort", "cpuIdle": "CPU 空闲状态",
     "fanControl": "风扇控制", "networkBoot": "网络启动（PXE）", "httpBoot": "HTTP 启动",
     "secureBoot": "安全启动",

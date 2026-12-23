@@ -86,6 +86,9 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
   gRockchipTokenSpaceGuid.PcdDefaultBootOs
   gRockchipTokenSpaceGuid.PcdOsPickerTimeout
+  gRK3576TokenSpaceGuid.PcdAcpiGpu
+  gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce
+  gRK3576TokenSpaceGuid.PcdConfigTableMode
 
 [Guids]
   gEfiGlobalVariableGuid

@@ -44,6 +44,7 @@ Every feature has `built` (true or false). A runtime option also has
 | Feature | `built` when | Extra fields |
 |---|---|---|
 | `windows` | FV has `AcpiTables` (FILE_GUID 7E374E25) and `RK3576AcpiPlatformDxe`, and `PcdConfigTableModeDefault` has the ACPI bit | `acpiTables`, `configTableDefault` (`acpi`, `fdt`, `acpi+fdt`) |
+| `windowsGpuSwitch` | FV has `RK3576AcpiPlatformDxe` and a module has `PcdAcpiGpuDefault`: "Windows graphics driver" (`AcpiGpu`: 0 off, 1 on, 2 off for the next start) | `default` from `PcdAcpiGpuDefault` |
 | `armbianOnce` | FV has `ArmbianOnce`, the SPL has the one-shot (`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE`, plus `..._SD_REQUEST` where `PcdArmbianOnceRequestOnSd`), and the image contains `ArmbianOnce/1` | `uefiApp`, `splBuilt`, `splTagInImage`, `requestOn` (`emmc`, `sd`), `splSdRequest` |
 | `hdmi` | FV has `Vop2Dxe` and `DwHdmiQpLib` | |
 | `dsi` | FV has `Vop2Dxe` and `DwMipiDsi2Lib` | |

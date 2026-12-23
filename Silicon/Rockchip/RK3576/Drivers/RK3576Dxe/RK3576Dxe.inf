@@ -104,6 +104,7 @@
   gRK3576TokenSpaceGuid.PcdGpuRailReport
   gRK3576TokenSpaceGuid.PcdGpuRail775Supported
   gRK3576TokenSpaceGuid.PcdGpuRail775Default
+  gRK3576TokenSpaceGuid.PcdAcpiGpuDefault
   gRK3576TokenSpaceGuid.PcdTsadcEnable
   gRK3576TokenSpaceGuid.PcdTsadcTshutEnable
   gRK3576TokenSpaceGuid.PcdTsadcTshutTemp
@@ -169,6 +170,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStates
   gRK3576TokenSpaceGuid.PcdCpuMaxFreq
   gRK3576TokenSpaceGuid.PcdGpuRail775
+  gRK3576TokenSpaceGuid.PcdAcpiGpu
   gRK3576TokenSpaceGuid.PcdAcpiNpu
   gRK3576TokenSpaceGuid.PcdAcpiVdec
   gRK3576TokenSpaceGuid.PcdUsbcDp
