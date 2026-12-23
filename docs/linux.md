@@ -47,7 +47,8 @@ modem, and the GPU (disabled). Checked: headphones (ALSA), touch, backlight
   current Armbian images: the service does nothing on a UEFI boot, and the
   profile is found whatever the card's long name
   ([armbian/build#11486](https://github.com/armbian/build/pull/11486)).
-- HDMI with "Force UEFI GOP Display" off has not been tried.
+- The results above are from the DSI screen. For HDMI start Armbian through
+  its own U-Boot ([Armbian (U-Boot)](armbian-boot.md)).
 - USB-C did not enumerate a disk (the kernel's tcpm takes the port); USB-A
   works.
 - An installer does not know that Windows shares the eMMC. The install above

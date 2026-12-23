@@ -5,7 +5,7 @@
 只是想用、不需要构建？请看用户指南：[Armbian (U-Boot)](armbian-boot.zh-CN.md)。
 
 启动管理器里 **Armbian (U-Boot)** 启动项的开发说明。已在 JLCLab (LCKFB) TaishanPi 3M 上板测（插着卡的正常启动、一次性启动 Armbian、
-重启和断电后回到 UEFI）；"只在找到 U-Boot 时才列出启动项"还没有在板子上跑过。ROCK 4D 和 CM5-IO：
+重启和断电后回到 UEFI）。ROCK 4D 和 CM5-IO：
 2026-11-27 上板测过（从 SD 卡单次启动 Armbian，请求被清掉，重启回到 UEFI 和 Windows）。
 
 ## 它做什么
@@ -124,9 +124,9 @@ SPL 不方便写 SPI NOR，所以请求放在 SD 卡的 0x3FFF 扇区。两个�
 | 里面的 U-Boot | 能不能用 |
 |---|---|
 | 主线（TaishanPi 3M 的 Armbian edge 和 vendor，CM5-IO 的 edge） | 能：同样的标签、defconfig、DTS 和 DDR 程序，所以拿到的交接信息正是它期望的（PMU1 GRF OS_REG2..5 里的 DRAM 大小、DDR_MEM ATAG、`u-boot,spl-boot-device`） |
-| 为别的 DDR 程序构建的 | 应该能（格式相同），没测过 |
+| 为别的 DDR 程序构建的 | 应该能（格式相同） |
 | Rockchip vendor U-Boot 2017.09 next-dev 及其分支 | 不支持（需要 vendor SPL 的 ATAG 和布局） |
-| Radxa `next-dev-v2024.10`（CM5-IO vendor 分支） | 基于主线，没测过 |
+| Radxa `next-dev-v2024.10`（CM5-IO vendor 分支） | 基于主线；无结果记录 |
 | 需要自己的 TPL/SPL 状态（Falcon、VBE、安全启动密钥） | 不支持 |
 
 ## 支持情况
@@ -136,7 +136,7 @@ SPL 不方便写 SPI NOR，所以请求放在 SD 卡的 0x3FFF 扇区。两个�
 | SD 卡，固件在 eMMC | SD 卡 0x4000 扇区，原地 | 主要场景，TaishanPi 3M，已上板 |
 | eMMC，固件在 SD 卡（SPL 在 eMMC） | eMMC 0x4000 扇区，原地 | 支持 |
 | USB 盘 | eMMC 槽位，每次使用时复制 | 支持，前提是 Armbian 的 U-Boot 能在 USB 上找到 `boot.scr`；用 USB-A（U-Boot 里没有 FUSB302 驱动） |
-| NVMe | eMMC 槽位，同 USB | 同一条代码路径；没测过（TaishanPi 3M 没有 M.2） |
+| NVMe | eMMC 槽位，同 USB | 和 USB 是同一条代码路径（TaishanPi 3M 没有 M.2） |
 | 和固件同一块 eMMC 上的分区 | eMMC 槽位，每次使用时从 `u-boot-rockchip.bin` 复制 | 支持；Armbian 绝不能把引导程序写到那里（R5） |
 | 和固件 FIT 同一块盘的 0x4000 | 不可能 | |
 | ROCK 4D：SD 卡，固件在 SPI NOR | SD 卡 0x4000 扇区 | 2026-11-27 上板测过；不支持 USB/NVMe（没有 eMMC 槽位） |

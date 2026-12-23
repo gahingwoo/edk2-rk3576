@@ -7,21 +7,22 @@ HDMI. Results are from one board, sponsored by JLC (嘉立创).
 
 ## What works
 
-Board-tested with `main` builds through 2026-11-24. Touch, Bluetooth, audio
+Board-tested with `main` builds through 2026-11-24, and with release 0.6.3 on
+2026-12-24 ([what ran](../dev/testing.md#release-063)). Touch, Bluetooth, audio
 and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later.
 
 | | In the firmware | Windows 11 23H2 | Linux (Armbian edge) |
 |---|---|---|---|
-| HDMI | works, mode from EDID | works; hot-plug and HDMI audio with [wddm-mali](https://github.com/gahingwoo/wddm-mali) | not tried with "Force UEFI GOP Display" off |
+| HDMI | works, mode from EDID | works; hot-plug and HDMI audio with [wddm-mali](https://github.com/gahingwoo/wddm-mali) | not recorded |
 | DSI screen (LCKFB 800x1280) | works, with touch | works, landscape and touch with wddm-mali and gt9271 | works (Armbian's panel driver) |
 | eMMC | works, settings saved | works, boot disk | works |
-| SD card | works | works | not tried |
+| SD card | works | works | not recorded |
 | USB-A (4 ports) | works | works | works |
 | USB-C | VBUS only for a device attached at power-on | the same | a disk did not enumerate |
 | Ethernet | works | works | works |
 | Headphone jack | not used | playback and microphone | playback through ALSA; desktop sound not set up |
-| Bluetooth | not used | pairing, file transfer; no voice | not tried |
-| WiFi | not used | works, 2.4 and 5 GHz; one router on channel 36 fails (woa-rockchip) | not tried |
+| Bluetooth | not used | pairing, file transfer; no voice | not recorded |
+| WiFi | not used | works, 2.4 and 5 GHz; one router on channel 36 fails (woa-rockchip) | not recorded |
 | GPU | powered for the OS | wddm-mali, up to 702 MHz | disabled in the firmware's device tree |
 | NPU | powered when the setup option is on | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | disabled in the firmware's device tree |
 | Fan | 100% | 100%, or by temperature with the setup option | 100% |
@@ -29,10 +30,10 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 ## Before you start
 
 - Serial console (optional): 1500000 8N1.
-- MaskROM: with firmware 0.6.3 or later, hold the RECOVERY key while powering
-  on and let go after two seconds. Otherwise short the two `MSK` pads directly under the `RK3576`
-  silkscreen while powering on, with the USB-C port marked `OTG+DP` connected
-  to the computer. A board running this firmware also enters MaskROM with F4
+- MaskROM: connect the USB-C port marked `OTG+DP` to the computer. With
+  firmware 0.6.3 or later, hold the RECOVERY key, connect the power and count
+  to three. Without it, short the two `MSK` pads directly under the `RK3576`
+  silkscreen instead ([photo](https://flash.gahingwoo.com/tspi3m-msk-pads.png)). A board running this firmware also enters MaskROM with F4
   during the boot countdown.
 - The BootROM boots only from the eMMC, never from an SD card alone.
 
@@ -76,7 +77,7 @@ on when power is applied.
 
 | Button | Before the OS | Under Windows (ACPI) | Under Linux (device tree) |
 |---|---|---|---|
-| RECOVERY | held for one second at power on: MaskROM (0.6.3 or later) | power button: does what Windows' Power Options say | `KEY_VENDOR` |
+| RECOVERY | held while the power is connected, for a count of three: MaskROM (0.6.3 or later) | power button: does what Windows' Power Options say | `KEY_VENDOR` |
 | RESET | resets the board | resets the board | resets the board |
 
 RECOVERY as the power button needs the woa-rockchip driver rk3xsaradc and the

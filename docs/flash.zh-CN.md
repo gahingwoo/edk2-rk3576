@@ -27,18 +27,20 @@
 
 预发布版 [`ci`](https://github.com/gahingwoo/edk2-rk3576/releases/tag/ci) 是 `main`
 最近一次成功构建的映像（`<板子>-emmc-edk2-ci-<sha>.img` 等）。`main` 每次构建都会替换它，
-它整体没有在板子上跑过。只在需要还没发布的改动时才用，并留着正式版映像以便退回。
+只在需要还没发布的改动时才用，并留着正式版映像以便退回。
 
 ## 让板子进入 MaskROM
 
 - **Radxa ROCK 4D：** 用 USB-A 对 USB-A 线把上方的 USB 3.0 口接到电脑（USB-C 口只供电），
   按住 MaskROM 键再插电源。
 - **ArmSoM CM5-IO：** 按住 MaskROM 键再上电。MaskROM 口就是 USB-C 口，先拔掉上面接的其他东西。
-- **JLCLab (LCKFB) TaishanPi 3M：** eMMC 上是 0.6.3 或更新的固件时，把标着 `OTG+DP` 的 USB-C 口接到电脑，
-  按住 RECOVERY 键再上电，两秒后松开。只要 eMMC 上的 SPL 还在就行，UEFI 坏了也能用。
-  固件更旧，或者按键没有反应时：断电，短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
-  （照片见正式版附件 `TaishanPi3M-msk-pads.png`），把标着 `OTG+DP` 的 USB-C 口接到电脑，上电。
+- **JLCLab (LCKFB) TaishanPi 3M：** 先拔掉电源，把标着 `OTG+DP` 的 USB-C 口接到电脑。然后：
+  - eMMC 上是 0.6.3 或更新的固件：按住 RECOVERY 键，接上电源，数到三再松开。UEFI 启动不了时也能用。
+  - 新板子、固件更旧、装的是别的系统或 SPL 坏了：短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘
+    （[照片](https://flash.gahingwoo.com/tspi3m-msk-pads.png)），接上电源，数到三再松开。
 - 已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
+
+进入 MaskROM 后屏幕是黑的。
 
 之后电脑上会出现 USB 设备 `2207:350e`。请用 Linux 或 macOS，不需要驱动。
 
@@ -60,10 +62,16 @@ TaishanPi 3M 的 eMMC：Windows 11，以及由本固件启动的 Armbian，两�
 2. 用 Chrome 或 Edge 打开 [flash.gahingwoo.com](https://flash.gahingwoo.com/)：选板子和固件，
    点 **Connect and write**，选 Rockchip 设备；引导程序发送后在 **Choose the board** 里再选一次。
 3. `rkdeveloptool`：
-   - `db` 需要以 `LDR ` 开头的 Rockchip loader，比如 rkbin 里的 `rk3576_spl_loader_*.bin`（本仓库不带）。
+   - 安装：Debian 和 Ubuntu 上运行 `sudo apt install rkdeveloptool`。打不开设备时，在下面每条
+     `rkdeveloptool` 命令前加 `sudo`。`rkdeveloptool ld` 会列出板子。
+   - `db` 需要 Rockchip 的 loader（以 `LDR ` 开头）。下载网页刷机工具用的那个：
+     `curl -LO https://flash.gahingwoo.com/rk3576_spl_loader.bin`。
      `binaries/rk3576_ddr.bin` 只是 DDR 初始化程序，会报 `Opening loader failed`。
    - `db` 之后等几秒；紧接着的 `wl` 可能报 `Write LBA failed`。
    - `rd` 之前确认 `wl` 到了 100%。写入失败时板子照样重启，跑的还是旧固件。
+
+下面的命令里，把 `<板子>-emmc-edk2-<版本>.img` 换成你下载的文件名，例如 `TaishanPi3M-emmc-edk2-0.6.3.img`；
+把 `/dev/sdX` 换成 SD 卡的设备名（用 `lsblk` 查；`dd` 会覆盖你写的那个设备）。
 
 ## 写入完整映像
 
@@ -127,7 +135,7 @@ Maskrom Studio 也能保留设置写入。从 SD 卡启动的 Linux 里用 `flas
 固件放在 eMMC 或 SD 卡上（底板的 64 KB SPI NOR 太小）。
 
 - eMMC：按上面两节操作，用 `CM5IO-emmc` 文件。
-- SD 卡：`dd if=CM5IO-sdcard-edk2-<版本>.img of=/dev/sdX bs=1M status=progress conv=fsync`。
+- SD 卡：`sudo dd if=CM5IO-sdcard-edk2-<版本>.img of=/dev/sdX bs=1M status=progress conv=fsync`。
   设置保存在卡上。BootROM 先试 eMMC，所以只要 eMMC 上有引导程序，SD 卡就会被忽略。
 
 ## JLCLab (LCKFB) TaishanPi 3M
@@ -143,7 +151,7 @@ BootROM 只读 eMMC，所以 eMMC 上至少要有 SPL。
    （`sudo dd if=TaishanPi3M-spl-<版本>.bin of=/dev/mmcblk0 bs=512 seek=64 conv=fsync`），
    或在 MaskROM 下 `db` 之后 `rkdeveloptool wl 64 TaishanPi3M-spl-<版本>.bin`。
 2. 把固件写到卡上：
-   `dd if=TaishanPi3M-sdcard-edk2-<版本>.img of=/dev/sdX bs=1M status=progress conv=fsync`。
+   `sudo dd if=TaishanPi3M-sdcard-edk2-<版本>.img of=/dev/sdX bs=1M status=progress conv=fsync`。
 
 ## 恢复
 

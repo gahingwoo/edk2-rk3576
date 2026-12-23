@@ -66,7 +66,7 @@ the RK806 power-off, the LEDs and the EEPROM. Windows 11 23H2 ran on it on
 |---|---|
 | BootROM boot order | eMMC, then USB, never the SD card (set by the divider on `SARADC_IN0_BOOT`). |
 | Firmware lives on | SPL on the eMMC at sector 64. The FIT (BL31 + EDK2) on an SD card or the eMMC; the SPL tries SD first. |
-| MaskROM | `MSK` pads under the `RK3576` silkscreen, USB-C port `OTG+DP`, or F4 in the boot countdown. |
+| MaskROM | USB-C port `OTG+DP`. RECOVERY key held at power-on (firmware 0.6.3 or later), F4 in the boot countdown, or the `MSK` pads under the `RK3576` silkscreen. |
 | Storage | 32, 64 or 128 GB eMMC (the board tested here: 64 GB, Kioxia, 121110528 sectors), microSD. The mini-PCIe slot carries PCIe, SATA or a USB modem. |
 | Ethernet PHY | Maxio MAE0621A-Q3C, ID `7b74.4412`, at MDIO address 1 and answering address 0. Delays are set by straps: RX delay in the PHY, TX delay `0x24` in the MAC. The firmware writes nothing to it. |
 | USB-A | Four ports behind an onboard hub on DRD1. The firmware's device tree marks their VBUS supplies always-on; in the mainline tree nothing owns them and Linux switches them off. |

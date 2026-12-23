@@ -33,7 +33,7 @@ ACPI / Device Tree 页的 "Force UEFI GOP Display"：
 
 - 固件设备树里关掉了 GPU：打开后 panfrost 能探测到，但 GPU 任务超时时内核会因 SError 崩溃。原因不明。
 - 现在的 Armbian 映像在 UEFI 下屏幕服务和 ES8388 声卡配置都能用：UEFI 启动时屏幕服务什么都不做，声卡配置不管声卡长名是什么都能找到（[armbian/build#11486](https://github.com/armbian/build/pull/11486)）。
-- 关掉 "Force UEFI GOP Display" 时的 HDMI 还没试过。
+- 上面的结果来自 DSI 屏。用 HDMI 时，请通过 Armbian 自己的 U-Boot 启动（[Armbian (U-Boot)](armbian-boot.zh-CN.md)）。
 - USB-C 没能枚举硬盘（内核的 tcpm 接管了这个口）；USB-A 正常。
 - 安装程序不知道 Windows 也在这块 eMMC 上。上面的安装是手动写进 Windows 腾出来的分区的。
 - `rtc-hym8563: no valid clock/calendar values` 是正常的；时间来自网络。

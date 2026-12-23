@@ -2,7 +2,7 @@
 
 [English](usbc-dp.md) | 简体中文
 
-已在 `main` 上，默认关闭。JLCLab (LCKFB) TaishanPi 3M 或 CM5-IO 的 USB-C 口通过 DisplayPort Alt Mode 接显示器，在 Windows 下作为 HDMI 旁边的第二块屏。这里写固件这一半；Windows 显示驱动那一半见 wddm-mali 的 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)。**还没有在板子上跑过。** 选项关着时启动流程没有任何变化。
+已在 `main` 上，默认关闭。JLCLab (LCKFB) TaishanPi 3M 或 CM5-IO 的 USB-C 口通过 DisplayPort Alt Mode 接显示器，在 Windows 下作为 HDMI 旁边的第二块屏。这里写固件这一半；Windows 显示驱动那一半见 wddm-mali 的 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)。这是实验性功能。选项关着时启动流程没有任何变化。
 
 ## 用法
 

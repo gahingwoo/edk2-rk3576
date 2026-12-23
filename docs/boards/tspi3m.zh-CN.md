@@ -6,21 +6,21 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 ## 能用什么
 
-用截至 2026-11-24 的 `main` 构建在板子上测过。Windows 下的触摸、蓝牙、音频和 USB-C 需要
+用截至 2026-11-24 的 `main` 构建，以及 2026-12-24 的 0.6.3 正式版在板子上测过（[跑过什么](../dev/testing.zh-CN.md#063-正式版)）。Windows 下的触摸、蓝牙、音频和 USB-C 需要
 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的固件。
 
 | | 固件里 | Windows 11 23H2 | Linux（Armbian edge） |
 |---|---|---|---|
-| HDMI | 可用，分辨率取自 EDID | 可用；配合 [wddm-mali](https://github.com/gahingwoo/wddm-mali) 支持热插拔和 HDMI 音频 | 关掉"Force UEFI GOP Display"时未试过 |
+| HDMI | 可用，分辨率取自 EDID | 可用；配合 [wddm-mali](https://github.com/gahingwoo/wddm-mali) 支持热插拔和 HDMI 音频 | 无记录 |
 | DSI 屏（立创 800x1280） | 可用，带触摸 | 配合 wddm-mali 和 gt9271 可横屏、可触摸 | 可用（Armbian 的屏驱动） |
 | eMMC | 可用，设置能保存 | 可用，作为系统盘 | 可用 |
-| SD 卡 | 可用 | 可用 | 未试过 |
+| SD 卡 | 可用 | 可用 | 无记录 |
 | USB-A（4 个） | 可用 | 可用 | 可用 |
 | USB-C | 只给上电时插着的设备供 VBUS | 同左 | 硬盘没能枚举 |
 | 以太网 | 可用 | 可用 | 可用 |
 | 耳机孔 | 不用 | 播放和麦克风 | ALSA 可以播放；桌面声音还没调通 |
-| 蓝牙 | 不用 | 配对、传文件；不能通话 | 未试过 |
-| WiFi | 不用 | 可用，2.4 和 5 GHz；有一台用 36 信道的路由器连不上（woa-rockchip） | 未试过 |
+| 蓝牙 | 不用 | 配对、传文件；不能通话 | 无记录 |
+| WiFi | 不用 | 可用，2.4 和 5 GHz；有一台用 36 信道的路由器连不上（woa-rockchip） | 无记录 |
 | GPU | 为系统上电 | wddm-mali，最高 702 MHz | 固件设备树里关掉了 |
 | NPU | 打开设置项时上电 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | 固件设备树里关掉了 |
 | 风扇 | 100% | 100%，或打开设置项后按温度调速 | 100% |
@@ -28,9 +28,8 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 ## 开始之前
 
 - 串口（可选）：1500000 8N1。
-- MaskROM：把标着 `OTG+DP` 的 USB-C 口接到电脑。固件是 0.6.3 或更新时，按住 RECOVERY 键再上电，两秒后松开。
-  否则短接 `RK3576` 丝印正下方标着 `MSK`
-  的两个焊盘再上电。已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
+- MaskROM：把标着 `OTG+DP` 的 USB-C 口接到电脑。固件是 0.6.3 或更新时，按住 RECOVERY 键，接上电源，数到三再松开。
+  没有这个固件时，改为短接 `RK3576` 丝印正下方标着 `MSK` 的两个焊盘（[照片](https://flash.gahingwoo.com/tspi3m-msk-pads.png)）。已经在跑本固件的板子，也可以在启动倒计时按 F4 进入 MaskROM。
 - BootROM 只从 eMMC 启动，单独一张 SD 卡启动不了。
 
 ## 安装固件
@@ -58,7 +57,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 | 按键 | 进入操作系统之前 | Windows 下（ACPI） | Linux 下（设备树） |
 |---|---|---|---|
-| RECOVERY | 上电时按住一秒：进入 MaskROM（0.6.3 或更新） | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
+| RECOVERY | 按住它接上电源，数到三：进入 MaskROM（0.6.3 或更新） | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
 | RESET | 复位开发板 | 复位开发板 | 复位开发板 |
 
 RECOVERY 作为电源按钮，需要 woa-rockchip 的 rk3xsaradc 驱动和设置项 "ADC keys (experimental)"（这块板子默认打开）。

@@ -29,8 +29,8 @@ own (eMMC sector 64).
 The pre-release [`ci`](https://github.com/gahingwoo/edk2-rk3576/releases/tag/ci)
 holds the images of the latest successful build of `main`
 (`<Board>-emmc-edk2-ci-<sha>.img` and so on). Each build of `main` replaces
-it, and nothing in it has been run on a board as a whole. Use it only for a
-change that is not released yet, and keep the release image to go back to.
+it. Use it only for a change that is not released yet, and keep the release
+image to go back to.
 
 ## Put the board in MaskROM
 
@@ -39,14 +39,18 @@ change that is not released yet, and keep the release image to go back to.
   while plugging in the power supply.
 - **ArmSoM CM5-IO:** hold the MaskROM button while powering on. The MaskROM
   port is the USB-C port; unplug anything else from it.
-- **JLCLab (LCKFB) TaishanPi 3M:** with firmware 0.6.3 or later on the eMMC,
-  connect the USB-C port marked `OTG+DP` to the computer, hold the RECOVERY key
-  and power on; let go after two seconds. This needs only the SPL on the eMMC,
-  no working UEFI. With older firmware, or when the key does nothing: power off, short the two `MSK` pads
-  directly under the `RK3576` silkscreen (photo: `TaishanPi3M-msk-pads.png`
-  in the release), connect the USB-C port marked `OTG+DP` and power on.
+- **JLCLab (LCKFB) TaishanPi 3M:** unplug the power and connect the
+  USB-C port marked `OTG+DP` to the computer. Then:
+  - firmware 0.6.3 or later on the eMMC: hold the RECOVERY key, connect the
+    power, count to three, let go. This works even when UEFI does not start.
+  - a new board, older firmware, another system or a damaged SPL: short the two `MSK` pads
+    directly under the `RK3576` silkscreen
+    ([photo](https://flash.gahingwoo.com/tspi3m-msk-pads.png)), connect the
+    power, count to three, let go.
 - A board running this firmware also enters MaskROM with F4 during the boot
   countdown.
+
+The screen stays dark in MaskROM.
 
 The computer then sees USB device `2207:350e`. Use Linux or macOS, which need
 no driver.
@@ -78,14 +82,23 @@ does not write. Remove it:
    the Rockchip device, and after the loader is sent pick it again under
    **Choose the board**.
 3. `rkdeveloptool`:
-   - `db` needs a Rockchip loader starting with `LDR `, such as rkbin's
-     `rk3576_spl_loader_*.bin` (not in this repository).
+   - Install it: `sudo apt install rkdeveloptool` on Debian and Ubuntu. Put
+     `sudo` before each `rkdeveloptool` command below if it cannot open the
+     device. `rkdeveloptool ld` lists the board.
+   - `db` needs a Rockchip loader (it starts with `LDR `). Get the one the web
+     flasher uses:
+     `curl -LO https://flash.gahingwoo.com/rk3576_spl_loader.bin`.
      `binaries/rk3576_ddr.bin` is a raw DDR blob and fails with
      `Opening loader failed`.
    - Wait a few seconds after `db`; a `wl` right after it can fail with
      `Write LBA failed`.
    - Check that `wl` reached 100% before `rd`. A failed write still reboots
      into the old firmware.
+
+In the commands below, put the name of the file you downloaded in place of
+`<Board>-emmc-edk2-<ver>.img`, for example `TaishanPi3M-emmc-edk2-0.6.3.img`,
+and the SD card's device in place of `/dev/sdX` (find it with `lsblk`; `dd`
+overwrites whatever you name).
 
 ## Writing the whole image
 
@@ -159,7 +172,7 @@ The firmware goes on the eMMC or an SD card (the carrier's 64 KB SPI NOR is
 too small).
 
 - eMMC: the two sections above, with the `CM5IO-emmc` file.
-- SD card: `dd if=CM5IO-sdcard-edk2-<ver>.img of=/dev/sdX bs=1M status=progress conv=fsync`.
+- SD card: `sudo dd if=CM5IO-sdcard-edk2-<ver>.img of=/dev/sdX bs=1M status=progress conv=fsync`.
   The settings are stored on the card. The BootROM tries the eMMC first, so
   the card is ignored while the eMMC holds a bootloader.
 
@@ -179,7 +192,7 @@ it is the way back from a bad SPL write.
    (`sudo dd if=TaishanPi3M-spl-<ver>.bin of=/dev/mmcblk0 bs=512 seek=64 conv=fsync`)
    or from MaskROM (`rkdeveloptool wl 64 TaishanPi3M-spl-<ver>.bin` after `db`).
 2. Firmware to the card:
-   `dd if=TaishanPi3M-sdcard-edk2-<ver>.img of=/dev/sdX bs=1M status=progress conv=fsync`.
+   `sudo dd if=TaishanPi3M-sdcard-edk2-<ver>.img of=/dev/sdX bs=1M status=progress conv=fsync`.
 
 ## Recovery
 

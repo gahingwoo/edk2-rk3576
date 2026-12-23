@@ -9,6 +9,7 @@
 | Windows | 11 24H2 及以后跑不了（RK3576 是 ARMv8.0），请用 23H2。 |
 | Windows | 打开 "CPU Idle States" 后启动时蓝屏 0x5C（HAL_INITIALIZATION_FAILED）。保持 Disabled，即默认值。 |
 | Windows | ROCK 4D：没有 Wi-Fi 和蓝牙（它的 USB AIC8800D80 没有驱动）。JLCLab (LCKFB) TaishanPi 3M 和 CM5-IO 装上 woa-rockchip 的驱动后 Wi-Fi 和蓝牙都能用；5 GHz 在某个 36 信道的路由器上连不上。 |
+| Windows，TaishanPi 3M | 用 0.8.1 驱动包时，23H2 首次开机设置可能停在白屏。原因在显卡驱动，不在固件；需要比 0.8.1 新的 woa-rockchip 驱动包。 |
 | USB-C，TaishanPi 3M | 只给上电时插着的设备供 VBUS。接充电器或电脑前先重启。 |
 | USB-C，ROCK 4D 和 CM5-IO | 在 Linux 以外只有 USB 2.0：SuperSpeed 建立不了链路（DRD0 一直停在 Rx.Detect）。 |
 | 显示模式 | 在设置里选的分辨率，下次启动就变回 Native，不会生效。 |

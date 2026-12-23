@@ -22,7 +22,7 @@ column was seen with firmware 0.2.0 and woa-rockchip 0.1.0.
 | Ethernet | works | works | works |
 | GPU | powered for the OS | works (wddm-mali) | works (Panfrost) |
 | HDMI audio | declared in ACPI | works, with wddm-mali | not recorded |
-| WiFi, Bluetooth | not used | Wi-Fi works on 2.4 GHz; Bluetooth radio starts, pairing not tried (woa-rockchip 0.6.1 and later) | not recorded |
+| WiFi, Bluetooth | not used | Wi-Fi works on 2.4 GHz; Bluetooth radio starts, pairing not recorded (woa-rockchip 0.6.1 and later) | not recorded |
 
 ## Before you start
 
