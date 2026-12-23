@@ -63,6 +63,10 @@
   $(RK_COMMON_ACPI_DIR)/Npu.asl
   # Video decoder SSDT, installed only when enabled in setup (PcdAcpiVdec).
   $(RK_COMMON_ACPI_DIR)/Vdec.asl
+  # Board test of woa-rockchip parity-rk3576, no setup option yet: the video
+  # encoder (rkvenc) and the USB-C port's 5 V (rkusbcpd).
+  $(RK_COMMON_ACPI_DIR)/Venc.asl
+  UsbC.asl
   # Hardware watchdog WDAT, installed only when enabled in setup
   # (PcdHwWatchdog).
   $(RK_COMMON_ACPI_DIR)/Wdat.aslc

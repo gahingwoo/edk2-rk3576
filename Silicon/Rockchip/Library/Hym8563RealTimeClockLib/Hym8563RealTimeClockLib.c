@@ -514,7 +514,11 @@ RtcUsable (
     return TRUE;
   }
 
-  return mOsType == ExitBootServicesOsWindows;
+  //
+  // TEST BUILD: rkusbcpd polls the FUSB302 on this bus under Windows, and two
+  // masters on one controller corrupt each other.  The virtual clock is used.
+  //
+  return FALSE;
 }
 
 /**

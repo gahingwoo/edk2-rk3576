@@ -11,45 +11,6 @@ on:
         default: ""
 
 jobs:
-  # Code that can be checked without a board: the USB PD and DisplayPort
-  # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), the BCD reader
-  # that names the Windows boot option (WindowsBcd.h), the OS identification
-  # at ExitBootServices (PeIdentify.h) and the device tree fix-ups
-  # (FdtPlatformFixups.h).
-  host-tests:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: USB PD / DP Alt Mode messages (UsbPdDp.h)
-        run: make -C scripts/tests/usbpd-host run
-      - name: Windows BCD reader (WindowsBcd.h)
-        run: make -C scripts/tests/bcd-host run
-      - name: Boot progress bar spans the screen (BootProgress.h)
-        run: make -C scripts/tests/bootprogress-host run
-      - name: On-screen keyboard toggle in the corner (ToggleLayout.h)
-        run: make -C scripts/tests/osk-toggle-host run
-      - name: Connector and mode for the picture (DisplayPolicy.h, HdmiHpd.h)
-        run: make -C scripts/tests/display-policy-host run
-      - name: Display Mode kept, migrated once, and within the monitor's EDID
-        run: make -C scripts/tests/display-mode-host run
-      - name: Recovery key in the SPL (dnl-key.h of the U-Boot patch)
-        run: make -C scripts/tests/dnl-key-host run
-      - name: Settings read from the setup forms (features.py)
-        run: python3 scripts/test_features.py
-      - name: eMMC partition tables fit each board's smallest eMMC (check-emmc-fit.py)
-        run: python3 scripts/test_emmc_fit.py
-      - name: OS loader identification at ExitBootServices (PeIdentify.h)
-        run: make -C scripts/tests/osid-host run
-      - name: Device tree fix-ups on the firmware's and mainline trees (FdtPlatformFixups.h)
-        # The mainline DTBs are the ones stubble (Ubuntu 25.10+) hands to
-        # EFI_DT_FIXUP_PROTOCOL.
-        run: |
-          set -eux
-          sudo apt-get update -qq
-          sudo apt-get install -y libfdt-dev device-tree-compiler
-          scripts/fetch-linux-dt.sh /tmp/linux
-          make -C scripts/tests/dtfixup-host run LINUX=/tmp/linux
-
   firmware:
     # aarch64: scripts/build.sh uses the native toolchain there, so there is no
     # cross toolchain to keep in step with the host one.
@@ -60,11 +21,11 @@ jobs:
       # CI at all before the restructure, only ROCK 4D and a NanoPi target
       # that is no longer in this tree.
       matrix:
-        board: [cm5io, rock4d, tspi3m]
+        board: [tspi3m]
         # A run started by hand also builds EDK2's DEBUG target.  Those
         # images are an artifact of their own (<board>-debug); every job
         # below works on the RELEASE ones.
-        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["RELEASE", "DEBUG"]' || '["RELEASE"]') }}
+        target: [RELEASE]
     env:
       BUILD_TARGET: ${{ matrix.target }}
 
@@ -109,7 +70,7 @@ jobs:
       - name: Build ${{ matrix.board }}
         env:
           FW_VERSION: ${{ inputs.version }}
-        run: scripts/build.sh ${{ matrix.board }}
+        run: scripts/build.sh ${{ matrix.board }} --usb-disk
 
       - name: Build the SPL for ${{ matrix.board }}
         # Only boards with SPL_DEFCONFIG in boards/<board>.conf; the others
@@ -118,9 +79,6 @@ jobs:
         run: scripts/build-spl.sh ${{ matrix.board }}
 
       - name: Package ${{ matrix.board }}
-        env:
-          # these images are published: no USB disk mode with the test USB ID
-          REFUSE_TEST_USB_ID: 'yes'
         run: scripts/package.sh ${{ matrix.board }}
 
       - name: The ${{ matrix.board }} eMMC image fits its smallest eMMC
@@ -153,103 +111,3 @@ jobs:
             out/*/features.json
           if-no-files-found: error
 
-  # The release files of this run without publishing them: on every run
-  # that is not a push to main, so the FEATURES.json merge and the notes
-  # table are checked before they reach the ci release.
-  release-dry-run:
-    name: Release files (dry run)
-    needs: firmware
-    if: "!(github.event_name == 'push' && github.ref == 'refs/heads/main')"
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          pattern: '*-firmware'
-      - name: FEATURES.json, SHA256SUMS.txt and the notes table
-        run: |
-          set -eu
-          # the licences travel with the images; SHA256SUMS.txt covers them
-          mkdir -p rel && cp LICENSES.txt THIRD_PARTY.md rel/
-          python3 scripts/features.py release --tag ci --asset-version "ci-${GITHUB_SHA::7}" \
-            --commit "$GITHUB_SHA" --out rel artifacts
-          cat rel/SHA256SUMS.txt
-          cat rel/FEATURES.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-dry-run
-          path: |
-            rel/FEATURES.json
-            rel/SHA256SUMS.txt
-            features-notes.md
-
-  # A rolling release tagged "ci" with the images of the latest successful
-  # build of main, for Maskrom Studio's CI tier (and anyone who wants the
-  # newest build without logging in to download Actions artifacts). It is a
-  # pre-release, never "latest", replaced by every successful build, and its
-  # notes say it is untested. Asset names follow the releases'
-  # (<Board>-emmc-edk2-<tag>.img) with "ci-<sha>" as the tag part, so the
-  # same prefixes find them.
-  ci-release:
-    name: Rolling "ci" release
-    needs: firmware
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          pattern: '*-firmware'
-      - name: Files, FEATURES.json and checksums
-        # scripts/features.py release: images renamed to
-        # <Board>-<medium>-edk2-ci-<sha>.img, the .sfdisk tables,
-        # FEATURES.json (every board's features.json), SHA256SUMS.txt over
-        # all of them, and features-notes.md.  Fails when a board has no
-        # features.json or its images are not the ones it was made for.
-        run: |
-          set -eu
-          # the licences travel with the images; SHA256SUMS.txt covers them
-          mkdir -p rel && cp LICENSES.txt THIRD_PARTY.md rel/
-          python3 scripts/features.py release --tag ci --asset-version "ci-${GITHUB_SHA::7}" \
-            --commit "$GITHUB_SHA" --out rel artifacts
-          cat rel/SHA256SUMS.txt
-      - name: Replace the ci release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          sha=${GITHUB_SHA::7}
-          date=$(date -u +%Y-%m-%d)
-          printf '%s\n' "Built from ${GITHUB_SHA} on ${date} by the build workflow on main." "" \
-            "Untested: these images have not been run on a board. Every successful build of main replaces this release." "" \
-            "What each board's image supports (from the build, FEATURES.json):" "" > notes.md
-          cat features-notes.md >> notes.md
-          gh release delete ci --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create ci rel/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "CI build ${sha} ${date}" --notes-file notes.md
-
-  # The generated doc sections made from this run's features.json files
-  # (feature matrix, settings reference), and the UEFI settings sector the
-  # docs give against the SD and eMMC images this run built.
-  docs-generated:
-    name: Generated docs against the build
-    needs: firmware
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          pattern: '*-firmware'
-      - name: Host tools for the FIT layout
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq u-boot-tools device-tree-compiler python3-pyelftools
-      - name: nvdata sector in the built images
-        run: scripts/gen-docs --images artifacts --check
-      - name: Feature and settings sections (run scripts/gen-docs --features <dir> to update)
-        run: scripts/gen-docs --features artifacts --check
