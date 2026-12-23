@@ -6,10 +6,12 @@
  *    Cluster 0: 4x Cortex-A53 (little)
  *    Cluster 1: 4x Cortex-A72 (big)
  *
- *  Cache hierarchy (from ARM TRM):
- *    A53: 32KB/4-way L1D, 32KB/2-way L1I, 256KB L2 (per-cluster shared)
- *    A72: 32KB/2-way L1D, 48KB/3-way L1I, 512KB L2 (per-cluster shared)
+ *  Cache hierarchy (L1 from the ARM TRMs, L2 from mainline rk3576.dtsi):
+ *    A53: 32KB/4-way L1D, 32KB/2-way L1I, 512KB L2 (per-cluster shared)
+ *    A72: 32KB/2-way L1D, 48KB/3-way L1I, 1MB L2 (per-cluster shared)
  *    No L3 cache on RK3576.
+ *  The L2 is a private resource of the cluster node, not of the cores: ACPI
+ *  reads a cache listed by a core as that core's own.
  *  Associativity is not a field; RK3576_PPTT_CACHE_NODE_INIT derives it as
  *  Size / NumberOfSets / 64, so Size and NumberOfSets must both be exact.
  *  The macro does not parenthesise Size, so any Size passed as an expression
@@ -39,13 +41,13 @@ typedef struct {
 
 typedef struct {
   EFI_ACPI_6_2_PPTT_STRUCTURE_PROCESSOR    Cluster;
+  UINT32                                   L2CacheRef;
 } RK3576_PPTT_CLUSTER_NODE;
 
 typedef struct {
   EFI_ACPI_6_2_PPTT_STRUCTURE_PROCESSOR    Core;
   UINT32                                   L1DCacheRef;
   UINT32                                   L1ICacheRef;
-  UINT32                                   L2CacheRef;
 } RK3576_PPTT_CORE_NODE;
 
 typedef struct {
@@ -109,7 +111,7 @@ typedef struct {
     EFI_ACPI_6_2_CACHE_ATTRIBUTES_WRITE_POLICY_WRITE_BACK                         \
   }
 
-#define RK3576_PPTT_CLUSTER_NODE_INIT(ClusterUid)  {                              \
+#define RK3576_PPTT_CLUSTER_NODE_INIT(ClusterUid, L2CacheField)  {                \
   {                                               /* Cluster */                   \
     EFI_ACPI_6_2_PPTT_TYPE_PROCESSOR,             /* Type */                      \
     sizeof (RK3576_PPTT_CLUSTER_NODE),            /* Length */                    \
@@ -123,12 +125,13 @@ typedef struct {
     },                                                                            \
     OFFSET_OF (RK3576_PPTT, Package),             /* Parent */                    \
     ClusterUid,                                   /* AcpiProcessorId */           \
-    0                                             /* NumberOfPrivateResources */  \
-  }                                                                               \
+    1                                             /* NumberOfPrivateResources */  \
+  },                                                                              \
+  OFFSET_OF (RK3576_PPTT, L2CacheField)           /* L2CacheRef */                \
 }
 
 #define RK3576_PPTT_CORE_NODE_INIT(ClusterIndex, CoreUid,                         \
-                                   L1DCacheField, L1ICacheField, L2CacheField)  { \
+                                   L1DCacheField, L1ICacheField)  {               \
   {                                               /* Core */                      \
     EFI_ACPI_6_2_PPTT_TYPE_PROCESSOR,             /* Type */                      \
     sizeof (RK3576_PPTT_CORE_NODE),               /* Length */                    \
@@ -143,23 +146,22 @@ typedef struct {
     OFFSET_OF (RK3576_PPTT,                                                       \
                Clusters[ClusterIndex]),           /* Parent */                    \
     CoreUid,                                      /* AcpiProcessorId */           \
-    3                                             /* NumberOfPrivateResources */  \
+    2                                             /* NumberOfPrivateResources */  \
   },                                                                              \
   OFFSET_OF (RK3576_PPTT, L1DCacheField),         /* L1DCacheRef */               \
-  OFFSET_OF (RK3576_PPTT, L1ICacheField),         /* L1ICacheRef */               \
-  OFFSET_OF (RK3576_PPTT, L2CacheField)           /* L2CacheRef */                \
+  OFFSET_OF (RK3576_PPTT, L1ICacheField)          /* L1ICacheRef */               \
 }
 
 #define RK3576_PPTT_A53_CORE_NODE_INIT(ClusterIndex, CoreUid)                     \
   RK3576_PPTT_CORE_NODE_INIT (                                                    \
     ClusterIndex, CoreUid,                                                        \
-    A53L1DCache, A53L1ICache, A53L2Cache                                          \
+    A53L1DCache, A53L1ICache                                                      \
   )
 
 #define RK3576_PPTT_A72_CORE_NODE_INIT(ClusterIndex, CoreUid)                     \
   RK3576_PPTT_CORE_NODE_INIT (                                                    \
     ClusterIndex, CoreUid,                                                        \
-    A72L1DCache, A72L1ICache, A72L2Cache                                          \
+    A72L1DCache, A72L1ICache                                                      \
   )
 
 #define RK3576_PPTT_CACHE_NODE_INIT(NextLevelOfCache, Size,                       \
@@ -213,8 +215,8 @@ STATIC RK3576_PPTT  Pptt = {
     },
   },
   {                                               /* Clusters: 2 clusters on RK3576 */
-    RK3576_PPTT_CLUSTER_NODE_INIT (9),            /* Cluster 0: 4x A53 (little) */
-    RK3576_PPTT_CLUSTER_NODE_INIT (10),           /* Cluster 1: 4x A72 (big) */
+    RK3576_PPTT_CLUSTER_NODE_INIT (9, A53L2Cache),   /* Cluster 0: 4x A53 (little) */
+    RK3576_PPTT_CLUSTER_NODE_INIT (10, A72L2Cache),  /* Cluster 1: 4x A72 (big) */
   },
   {                                               /* Cores */
     RK3576_PPTT_A53_CORE_NODE_INIT (0, 0),        /* A53-0 */
@@ -244,8 +246,8 @@ STATIC RK3576_PPTT  Pptt = {
   RK3576_PPTT_CACHE_NODE_INIT (
     /* A53L2Cache: per-cluster shared */
     0,                                            /* NextLevelOfCache */
-    SIZE_256KB,                                   /* Size (256KB on RK3576 A53 cluster) */
-    512,                                          /* NumberOfSets */
+    SIZE_512KB,                                   /* Size */
+    512,                                          /* NumberOfSets (16-way) */
     PPTT_UNIFIED_CACHE_ATTRIBUTES                 /* Attributes */
     ),
   /* Cortex-A72 caches (from ARM Cortex-A72 TRM) */
@@ -268,8 +270,8 @@ STATIC RK3576_PPTT  Pptt = {
   RK3576_PPTT_CACHE_NODE_INIT (
     /* A72L2Cache: per-cluster shared */
     0,                                            /* NextLevelOfCache */
-    SIZE_512KB,                                   /* Size */
-    1024,                                         /* NumberOfSets */
+    SIZE_1MB,                                     /* Size */
+    1024,                                         /* NumberOfSets (16-way) */
     PPTT_UNIFIED_CACHE_ATTRIBUTES                 /* Attributes */
     )
 };
