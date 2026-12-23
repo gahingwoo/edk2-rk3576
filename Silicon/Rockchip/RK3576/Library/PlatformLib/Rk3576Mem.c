@@ -189,15 +189,22 @@ ArmPlatformGetVirtualMemoryMap (
      * circular.
      *
      * So the only real test is to map it and use it: flip this to 1, boot,
-     * and read `memmap`. Usable DRAM shows up as ~3838 MB of conventional
-     * memory and the board runs; unbacked space shows up as an external
-     * abort the moment anything touches it.
+     * and read `memmap`. Usable DRAM shows up as conventional memory and the
+     * board runs; unbacked space shows up as an external abort the moment
+     * anything touches it.  Done on 2026-09-17, no abort.
      *
-     * Keep the top 256 MB reserved either way: Rockchip BL31 carves out a
-     * secure pool (OP-TEE TA memory, SCMI mailbox) at the top of DRAM.
+     * Up to the last byte: the top 256 MB used to be left out as "a secure
+     * pool of BL31 (OP-TEE TA memory, SCMI mailbox)".  There is none:
+     *   - TF-A v2.14.0, the BL31 packed here, makes one DDR range secure,
+     *     1024 to 1025 MB, its own TZRAM (plat/rockchip/rk3576/drivers/
+     *     secure/firewall.c, fw_region_init).  The SCMI mailbox is at
+     *     0x4010F000.  No OP-TEE is packed.
+     *   - Under Rockchip's BL31 (binaries/rk3576_bl31_vendor.elf), U-Boot
+     *     hands Linux everything up to 0x140000000 on a 4 GB board, and
+     *     Linux 7.4 puts its first node data there (TaishanPi 3M, serial log
+     *     of 2026-12-23: NODE_DATA(0) at 0x13f6e9700).
      */
     #define RK3576_MAP_FULL_DRAM      1
-    #define RK3576_SECURE_TOP_RESERVE 0x10000000ULL  /* top 256 MB, BL31 */
 
     //
     // SCMI shared memory, one page.
@@ -250,8 +257,7 @@ ArmPlatformGetVirtualMemoryMap (
     // running firmware volume or the variable store.
     {
  #if RK3576_MAP_FULL_DRAM
-      UINT64  DramTop = (RK3576_DRAM_BASE + mSystemMemorySize) -
-                        RK3576_SECURE_TOP_RESERVE;
+      UINT64  DramTop = RK3576_DRAM_BASE + mSystemMemorySize;
  #else
       UINT64  DramTop = MIN (RK3576_DRAM_BASE + mSystemMemorySize,
                              RK3576_LOW_DRAM_TOP);
@@ -273,14 +279,16 @@ ArmPlatformGetVirtualMemoryMap (
       VirtualMemoryInfo[Index].Type          = RK3576_MEM_BASIC_REGION;
       VirtualMemoryInfo[Index++].Name        = L"System RAM (< FV)";
 
-      // Firmware Volume: reserved, because nothing else claims it and the
+      // Firmware Volume: allocated, because nothing else claims it and the
       // DXE allocator would otherwise be free to hand out the pages the
-      // running firmware volume lives in.
+      // running firmware volume lives in.  As boot services data, like
+      // ArmPlatformPkg's MemoryInitPeiLib does it: no runtime driver reads
+      // the volume, so the OS gets the memory back after ExitBootServices.
       VirtualMemoryTable[Index].PhysicalBase = FvBase;
       VirtualMemoryTable[Index].VirtualBase  = VirtualMemoryTable[Index].PhysicalBase;
       VirtualMemoryTable[Index].Length       = FvSize;
       VirtualMemoryTable[Index].Attributes   = ARM_MEMORY_REGION_ATTRIBUTE_WRITE_BACK;
-      VirtualMemoryInfo[Index].Type          = RK3576_MEM_RESERVED_REGION;
+      VirtualMemoryInfo[Index].Type          = RK3576_MEM_BOOT_REGION;
       VirtualMemoryInfo[Index++].Name        = L"UEFI FV";
 
       //

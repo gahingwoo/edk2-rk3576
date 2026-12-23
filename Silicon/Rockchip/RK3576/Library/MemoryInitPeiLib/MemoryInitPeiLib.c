@@ -109,6 +109,21 @@ AddReservedMemoryRegion (
     );
 }
 
+STATIC
+VOID
+AddBootServicesRegion (
+  IN ARM_MEMORY_REGION_DESCRIPTOR  *Desc
+  )
+{
+  AddBasicMemoryRegion (Desc);
+
+  BuildMemoryAllocationHob (
+    Desc->PhysicalBase,
+    Desc->Length,
+    EfiBootServicesData
+    );
+}
+
 void  (*AddRegion[]) (
   IN ARM_MEMORY_REGION_DESCRIPTOR  *Desc
   ) = {
@@ -116,6 +131,7 @@ void  (*AddRegion[]) (
   AddBasicMemoryRegion,
   AddRuntimeServicesRegion,
   AddReservedMemoryRegion,
+  AddBootServicesRegion,
 };
 
 /*++
