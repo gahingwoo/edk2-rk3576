@@ -84,10 +84,6 @@ title = { en = "Device Manager > Debug Report", zh = "设备管理器 > 调试�
 vfr = "Silicon/Rockchip/Drivers/DebugReportDxe/DebugReport.vfr"
 uni = ["Silicon/Rockchip/Drivers/DebugReportDxe/DebugReportStrings.uni"]
 [[section]]
-title = { en = "Device Manager > USB Disk Mode", zh = "设备管理器 > USB 磁盘模式" }
-vfr = "third_party/edk2-extras/ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskMode.vfr"
-uni = ["third_party/edk2-extras/ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeStrings.uni"]
-[[section]]
 title = { en = "Device Manager, other pages", zh = "设备管理器，其他页面" }
 items = [
   { en = "Secure Boot Configuration", zh = "安全启动配置", string = "SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigStrings.uni#STR_SECUREBOOT_TITLE" },
@@ -423,18 +419,6 @@ what_en = "The same without the pictures, at once."
 what_zh = "同样的内容，不含截图，立即完成。"
 when_en = "You report a problem and the pages do not matter."
 when_zh = "报告问题、不需要页面截图时。"
-
-[text.STR_START_READ]
-what_en = "A PC sees the eMMC, NVMe drive or SD card you chose as a USB disk and can only read it."
-what_zh = "电脑把你选的 eMMC、NVMe 硬盘或 SD 卡看成 USB 磁盘，只能读取。"
-when_en = "For a backup."
-when_zh = "备份时。"
-
-[text.STR_START_WRITE]
-what_en = "The same, and the PC can write."
-what_zh = "同上，电脑还可以写入。"
-when_en = "To write a system image. **Start, the PC Can Write** can erase everything on it, this firmware too."
-when_zh = "写入系统镜像时。**开始（电脑可以写入）**可能清除上面的全部内容，包括本固件。"
 
 [text."Advanced Boot Options"]
 what_en = "Add, delete and reorder boot entries."

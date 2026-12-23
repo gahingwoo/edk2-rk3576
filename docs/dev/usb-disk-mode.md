@@ -6,7 +6,9 @@ The board shows its eMMC, NVMe drive or SD card to a PC as an ordinary USB
 disk. Write or copy an OS image with any imaging tool, on Windows (Arm
 included), macOS or Linux. The PC needs no driver. It never starts by itself.
 
-**Not run on a board yet.**
+**Not in the released firmware:** the mode waits for a USB ID of its own.
+Build it with `scripts/build.sh <board> --usb-disk`, for your own boards only.
+Not run on a board yet.
 
 | Board | Port | Cable |
 |---|---|---|
@@ -36,7 +38,7 @@ eject. 2 changes to USB 2.
 - The board starts from its eMMC (TaishanPi 3M, CM5-IO) or SPI flash
   (ROCK 4D). An image without this board's boot loader, written over the
   firmware, leaves a board that does not start; MaskROM still works
-  ([flash.md](flash.md)).
+  ([flash.md](../flash.md)).
 - The firmware saves its settings before the mode starts and writes nothing
   to that storage until the restart. What the PC wrote is what stays.
 - If the cable comes out during a write, what had arrived is on the storage

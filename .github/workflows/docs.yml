@@ -31,8 +31,6 @@ jobs:
       - name: Links, paths, names and dashes
         run: scripts/check-docs --edk2
       - name: Settings guide against the menu (run scripts/gen-settings-guide to update)
-        run: |
-          git submodule update --init --depth 1 third_party/edk2-extras
-          scripts/gen-settings-guide --check
+        run: scripts/gen-settings-guide --check
       - name: Generated sections (run scripts/gen-docs to update)
         run: scripts/gen-docs --check

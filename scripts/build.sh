@@ -10,6 +10,9 @@
 # Usage:
 #   scripts/build.sh <board>          # boards/<board>.conf
 #   scripts/build.sh <board> clean    # wipe Build/ and Conf/ first
+#   scripts/build.sh <board> --usb-disk
+#                                     # with USB disk mode, not for a release
+#                                     # (USB_DISK_ENABLE in Rockchip.dsc.inc)
 #   BUILD_TARGET=DEBUG scripts/build.sh <board>
 #                                     # EDK2's DEBUG target; the default,
 #                                     # RELEASE, logs and asserts here too
@@ -21,7 +24,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUILD_TARGET="${BUILD_TARGET:-RELEASE}"
 BOARD="${1:-}"
-[ -n "$BOARD" ] || die "usage: $0 <board> [clean]   (boards/: $(cd "$ROOT/boards" && ls *.conf | sed 's/\.conf//' | tr '\n' ' '))"
+[ -n "$BOARD" ] || die "usage: $0 <board> [clean] [--usb-disk]   (boards/: $(cd "$ROOT/boards" && ls *.conf | sed 's/\.conf//' | tr '\n' ' '))"
 CONF="$ROOT/boards/$BOARD.conf"
 [ -f "$CONF" ] || die "no such board config: $CONF"
 
@@ -30,7 +33,17 @@ CONF="$ROOT/boards/$BOARD.conf"
 : "${PLATFORM_NAME:?$CONF must set PLATFORM_NAME}"
 : "${DSC_FILE:?$CONF must set DSC_FILE}"
 
-if [ "${2:-}" = "clean" ]; then
+CLEAN=""
+USB_DISK_FLAGS=()
+for ARG in "${@:2}"; do
+    case "$ARG" in
+        clean) CLEAN=yes ;;
+        --usb-disk) USB_DISK_FLAGS=(-D USB_DISK_ENABLE=TRUE) ;;
+        *) die "unknown argument: $ARG" ;;
+    esac
+done
+
+if [ -n "$CLEAN" ]; then
     info "Cleaning Build/ and Conf/"
     rm -rf "$ROOT/Build" "$ROOT/Conf"
 fi
@@ -110,6 +123,7 @@ build -s -n "$(nproc)" -a AARCH64 -t GCC \
       -p "$DSC_FILE" \
       -b "$BUILD_TARGET" \
       -D FIRMWARE_VER="rk3576-${PLATFORM_NAME}-${FW_REV}" \
+      "${USB_DISK_FLAGS[@]}" \
       2>&1 | tee "$LOG"
 rc="${PIPESTATUS[0]}"
 set -e

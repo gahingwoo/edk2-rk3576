@@ -174,8 +174,10 @@
   # USB controllers installer
   INF Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.inf
 
+!if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode (third_party/edk2-extras)
   INF ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeDxe.inf
+!endif
 
   INF MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
   INF MdeModulePkg/Bus/Usb/UsbMassStorageDxe/UsbMassStorageDxe.inf

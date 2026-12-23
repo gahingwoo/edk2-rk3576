@@ -145,13 +145,6 @@ Names and defaults in these tables come from the menu's source, and CI checks th
 | **Save Debug Report with All Setup Pages**<br>保存调试报告（含全部设置页面） | Saves the log, hardware information and a picture of every page to a USB stick. Takes a minute or two. | You report a problem. Do not press anything while it runs. |
 | **Save Debug Report without Setup Pages**<br>保存调试报告（不含设置页面） | The same without the pictures, at once. | You report a problem and the pages do not matter. |
 
-### Device Manager > USB Disk Mode > Show to the PC
-
-| Option | What it does | When to use it |
-|---|---|---|
-| **Start, Read Only**<br>开始（只读） | A PC sees the eMMC, NVMe drive or SD card you chose as a USB disk and can only read it. | For a backup. |
-| **Start, the PC Can Write**<br>开始（电脑可以写入） | The same, and the PC can write. | To write a system image. **Start, the PC Can Write** can erase everything on it, this firmware too. |
-
 ### Device Manager, other pages
 
 | Option | What it does | When to use it |

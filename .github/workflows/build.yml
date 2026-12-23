@@ -112,6 +112,9 @@ jobs:
         run: scripts/build-spl.sh ${{ matrix.board }}
 
       - name: Package ${{ matrix.board }}
+        env:
+          # these images are published: no USB disk mode with the test USB ID
+          REFUSE_TEST_USB_ID: 'yes'
         run: scripts/package.sh ${{ matrix.board }}
 
       - name: The ${{ matrix.board }} eMMC image fits its smallest eMMC
