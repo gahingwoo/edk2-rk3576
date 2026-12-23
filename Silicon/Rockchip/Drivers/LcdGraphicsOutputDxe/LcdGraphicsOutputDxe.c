@@ -25,6 +25,7 @@
 #include <Protocol/RockchipDsiPanel.h>
 
 #include "LcdGraphicsOutputDxe.h"
+#include "DisplayPolicy.h"
 
 STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 
@@ -47,6 +48,8 @@ STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 STATIC LCD_INSTANCE  *mLcdInstance;
 STATIC BOOLEAN       mPrimaryIsDsi;
 STATIC BOOLEAN       mRotationEnded;
+STATIC BOOLEAN       mRotationKnown;
+STATIC UINT16        mRotation;
 STATIC EFI_IMAGE_START  mOriginalStartImage;
 
 STATIC
@@ -63,8 +66,6 @@ LcdGraphicsEffectiveRotation (
   VOID
   )
 {
-  STATIC BOOLEAN               Known;
-  STATIC UINT16                Cached;
   UINT16                       Rotation;
   ROCKCHIP_DSI_PANEL_PROTOCOL  *Panel;
 
@@ -76,25 +77,42 @@ LcdGraphicsEffectiveRotation (
   // Work it out once.  The setting is a variable-backed PCD and the panel
   // is found with LocateProtocol; the rotated Blt asks for every call, and
   // the first version asked for every pixel, which drew the menus a line at
-  // a time.  Neither input changes without a reset.
+  // a time.  Neither input changes without a reset.  GetSupportedDisplayModes
+  // takes the rotation back when the turned picture would be too small.
   //
-  if (Known) {
-    return Cached;
+  if (mRotationKnown) {
+    return mRotation;
   }
 
-  Cached   = 0;
+  mRotation = 0;
   Rotation = PcdGet16 (PcdDisplayRotation);
   if ((Rotation == 90) || (Rotation == 270)) {
-    Cached = Rotation;
+    mRotation = Rotation;
   } else if ((Rotation == 0) && mPrimaryIsDsi &&
              !EFI_ERROR (gBS->LocateProtocol (&gRockchipDsiPanelProtocolGuid, NULL, (VOID **)&Panel)) &&
              ((Panel->Rotation == 90) || (Panel->Rotation == 270)))
   {
-    Cached = Panel->Rotation;
+    mRotation = Panel->Rotation;
   }
 
-  Known = TRUE;
-  return Cached;
+  mRotationKnown = TRUE;
+  return mRotation;
+}
+
+STATIC
+UINT32
+ConnectorKind (
+  IN CONST DISPLAY_STATE  *DisplayState
+  )
+{
+  UINT32  Interface;
+
+  Interface = DisplayState->ConnectorState.OutputInterface;
+  if ((Interface & (VOP_OUTPUT_IF_MIPI0 | VOP_OUTPUT_IF_MIPI1)) != 0) {
+    return DSP_DSI;
+  }
+
+  return ((Interface & (VOP_OUTPUT_IF_HDMI0 | VOP_OUTPUT_IF_HDMI1)) != 0) ? DSP_HDMI : DSP_OTHER;
 }
 
 STATIC LCD_INSTANCE  mLcdTemplate = {
@@ -332,7 +350,7 @@ DetectDisplays (
       if (*PrimaryDisplayState == NULL) {
         *PrimaryDisplayState = DisplayState;
       }
-    } else if (!ForceDetect) {
+    } else if (!DspKeep (ConnectorKind (DisplayState), 0, ForceDetect)) {
       FreePool (DisplayState);
       Instance->DisplayStates[Index] = NULL;
       continue;
@@ -527,9 +545,12 @@ STATIC
 EFI_STATUS
 GetSupportedDisplayModes (
   IN LCD_INSTANCE   *Instance,
-  IN DISPLAY_STATE  *PrimaryDisplayState
+  IN DISPLAY_STATE  *DisplayState
   )
 {
+  UINT32                             Kind;
+  UINT32                             Rotation;
+  UINT32                             Source;
   CONST DISPLAY_MODE                 *Mode;
   DISPLAY_MODE_PRESET_VARSTORE_DATA  *ModePreset;
   DISPLAY_SINK_INFO                  *SinkInfo;
@@ -550,19 +571,21 @@ GetSupportedDisplayModes (
     return EFI_OUT_OF_RESOURCES;
   }
 
-  Mode = NULL;
+  Mode     = NULL;
+  Kind     = ConnectorKind (DisplayState);
+  SinkInfo = &DisplayState->ConnectorState.SinkInfo;
 
   ModePreset = PcdGetPtr (PcdDisplayModePreset);
   ASSERT (ModePreset != NULL);
 
   if (ModePreset != NULL) {
-    if (ModePreset->Preset == DISPLAY_MODE_NATIVE) {
+    //
+    // A DSI panel only has its own mode; the setting is for monitors.
+    //
+    if ((ModePreset->Preset == DISPLAY_MODE_NATIVE) || (Kind == DSP_DSI)) {
       DEBUG ((DEBUG_INFO, "%a: Native\n", __func__));
-      if (PrimaryDisplayState != NULL) {
-        SinkInfo = &PrimaryDisplayState->ConnectorState.SinkInfo;
-        if (SinkInfo->PreferredMode.OscFreq != 0) {
-          Mode = &SinkInfo->PreferredMode;
-        }
+      if (SinkInfo->PreferredMode.OscFreq != 0) {
+        Mode = &SinkInfo->PreferredMode;
       }
     } else if (ModePreset->Preset == DISPLAY_MODE_CUSTOM) {
       DEBUG ((DEBUG_INFO, "%a: Custom:\n", __func__));
@@ -580,7 +603,6 @@ GetSupportedDisplayModes (
         {
           Mode = NULL;
           DEBUG ((DEBUG_ERROR, "%a: Custom mode unsupported!\n", __func__));
-          ASSERT (FALSE);
         }
       }
     } else if (ModePreset->Preset < GetPredefinedDisplayModesCount ()) {
@@ -593,17 +615,39 @@ GetSupportedDisplayModes (
         __func__,
         ModePreset->Preset
         ));
-      ASSERT (FALSE);
     }
   }
 
-  if (Mode == NULL) {
+  //
+  // Never a mode the text console asserts on (DisplayPolicy.h).
+  //
+  Rotation = LcdGraphicsEffectiveRotation ();
+  Source   = DspChooseMode (
+               Kind,
+               (Mode != NULL) ? Mode->HActive : 0,
+               (Mode != NULL) ? Mode->VActive : 0,
+               &Rotation
+               );
+  if (Source == DSP_MODE_NONE) {
+    DEBUG ((DEBUG_ERROR, "%a: the panel has no mode the console can use, no GOP\n", __func__));
+    return EFI_UNSUPPORTED;
+  }
+
+  if (Source == DSP_MODE_FALLBACK) {
+    DEBUG ((DEBUG_WARN, "%a: No usable mode found! Falling back to 1920x1080.\n", __func__));
+    Mode = GetPredefinedDisplayMode (DISPLAY_MODE_1920_1080_60);
+  }
+
+  if (Rotation != mRotation) {
     DEBUG ((
       DEBUG_WARN,
-      "%a: No usable mode found! Falling back to lowest available.\n",
-      __func__
+      "%a: %ux%u is too small to be turned by %u, shown as it is\n",
+      __func__,
+      Mode->HActive,
+      Mode->VActive,
+      mRotation
       ));
-    Mode = GetPredefinedDisplayMode (0);
+    mRotation = (UINT16)Rotation;
   }
 
   CopyMem (&Instance->DisplayModes[0], Mode, sizeof (*Mode));
@@ -683,6 +727,10 @@ LcdGraphicsOutputDestroy (
 
   if (Instance == NULL) {
     return;
+  }
+
+  if (mLcdInstance == Instance) {
+    mLcdInstance = NULL;
   }
 
   if (Instance->Handle != NULL) {
@@ -779,7 +827,22 @@ LcdGraphicsOutputInit (
 
     IdentifyDisplay (PrimaryDisplayState);
   } else if (ForceOutput) {
-    DisplayState = Instance->DisplayStates[0];
+    UINT32  Kinds[VOP_OUTPUT_IF_NUMS];
+    UINTN   Index;
+
+    for (Index = 0; Index < Instance->DisplayStatesCount; Index++) {
+      Kinds[Index] = ConnectorKind (Instance->DisplayStates[Index]);
+    }
+
+    DisplayState = Instance->DisplayStates[DspForced (Kinds, (UINT32)Instance->DisplayStatesCount)];
+
+    //
+    // An HDMI sink may be there by now.  If not, this sets the 1920x1080
+    // HDMI mode that is used for a sink without an EDID.
+    //
+    if (ConnectorKind (DisplayState) == DSP_HDMI) {
+      IdentifyDisplay (DisplayState);
+    }
 
     DuplicateOutput = TRUE;
   }
@@ -816,7 +879,7 @@ LcdGraphicsOutputInit (
   Instance->Gop.Mode  = &Instance->Mode;
   Instance->Mode.Info = &Instance->ModeInfo;
 
-  Status = GetSupportedDisplayModes (Instance, PrimaryDisplayState);
+  Status = GetSupportedDisplayModes (Instance, DisplayState);
   if (EFI_ERROR (Status)) {
     goto Exit;
   }

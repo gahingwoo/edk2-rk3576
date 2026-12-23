@@ -20,6 +20,8 @@
 #include <Protocol/RockchipCrtcProtocol.h>
 #include <Library/DwHdmiQpLib.h>
 
+#include "HdmiHpd.h"
+
 //
 // Heavy debug instrumentation tags for the RK3576 HDMI bring-up.
 // All traces are emitted at DEBUG_INFO so they survive RELEASE builds.
@@ -1186,6 +1188,7 @@ DwHdmiQpConnectorPreInit (
     {
       HpdStatus = MmioRead32 (RK3588_SYS_GRF_BASE + RK3576_IOC_HDMI_HPD_STATUS);
       Hdmi->HpdTimeoutFlag = FALSE;
+      Hdmi->DsiFound       = TRUE;
       DEBUG ((DEBUG_INFO,
         "[RK3576-HDMI] DSI screen attached: no HPD wait, HPD is %a\n",
         ((HpdStatus & RK3576_HDMI_LEVEL_INT) != 0) ? "HIGH" : "LOW"));
@@ -2903,6 +2906,29 @@ DwHdmiQpConnectorDisable (
   return EFI_SUCCESS;
 }
 
+STATIC
+INT32
+HpdLevel (
+  IN VOID  *Context
+  )
+{
+  return DwHdmiReadHpd ((struct DwHdmiQpDevice *)Context) ? 1 : 0;
+}
+
+STATIC
+VOID
+HpdWait (
+  IN VOID    *Context,
+  IN UINT32  Ms
+  )
+{
+  MicroSecondDelay ((UINTN)Ms * 1000);
+}
+
+/**
+  Is a sink there?  One that answered in PreInit may have gone since: a cable
+  being plugged in, a monitor waking up (HdmiHpd.h).
+**/
 EFI_STATUS
 DwHdmiQpConnectorDetect (
   OUT ROCKCHIP_CONNECTOR_PROTOCOL  *This,
@@ -2910,14 +2936,28 @@ DwHdmiQpConnectorDetect (
   )
 {
   struct DwHdmiQpDevice  *Hdmi;
-  BOOLEAN                Hpd;
+  HPD_OPS                Ops;
+  UINT32                 Sink;
 
   Hdmi = DW_HDMI_QP_FROM_CONNECTOR_PROTOCOL (This);
 
-  Hpd = DwHdmiReadHpd (Hdmi);
-  HDMI_TRACE ("ConnectorDetect: id=%u -> %a\n", Hdmi->Id,
-              Hpd ? "EFI_SUCCESS (sink present)" : "EFI_NOT_FOUND (no sink)");
-  return Hpd ? EFI_SUCCESS : EFI_NOT_FOUND;
+  Ops.Level   = HpdLevel;
+  Ops.Wait    = HpdWait;
+  Ops.Context = Hdmi;
+  Sink        = HpdDetect (&Ops, Hdmi->HpdTimeoutFlag, Hdmi->DsiFound);
+  if (Sink == HPD_ASSUMED) {
+    Hdmi->HpdTimeoutFlag = TRUE;
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "[RK3576-HDMI] ConnectorDetect: id=%u -> %a\n",
+    Hdmi->Id,
+    (Sink == HPD_ABSENT) ? "no sink" :
+    (Sink == HPD_RETURNED) ? "sink present, it was gone for a moment" :
+    (Sink == HPD_ASSUMED) ? "no sink, treated as connected" : "sink present"
+    ));
+  return (Sink == HPD_ABSENT) ? EFI_NOT_FOUND : EFI_SUCCESS;
 }
 
 ROCKCHIP_CONNECTOR_PROTOCOL  mHdmiConnectorOps = {
