@@ -3,6 +3,7 @@
  *  Flattened Device Tree platform driver
  *
  *  Copyright (c) 2023-2025, Mario Bălănică <mariobalanica02@gmail.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *
@@ -30,17 +31,11 @@
 
 #include <VarStoreData.h>
 
-#include <dt-bindings/clock/rockchip,rk3576-cru.h>
-#include <dt-bindings/power/rockchip,rk3576-power.h>
-
-// Expand and stringize
-#define XS(x)  S(x)
-#define S(x)   #x
-
 #define MAX_PATH_LENGTH  512
 
 STATIC  VOID  *mPlatformFdt;
 STATIC  VOID  *mLoadedImageEventRegistration;
+STATIC  BOOLEAN  mReadyToBootSeen;
 
 STATIC
 INTN
@@ -117,449 +112,95 @@ FdtOpenIntoAlloc (
   return EFI_SUCCESS;
 }
 
-STATIC
+#include "FdtPlatformFixups.h"
+
+//
+// EFI_DT_FIXUP_PROTOCOL (EBBR; U-Boot lib/efi_loader/efi_dt_fixup.c).
+//
+#define EFI_DT_FIXUP_PROTOCOL_GUID \
+  { 0xe617d64c, 0xfe08, 0x46da, { 0xf4, 0xdc, 0xbb, 0xd5, 0x87, 0x0c, 0x73, 0x00 } }
+#define EFI_DT_FIXUP_PROTOCOL_REVISION  0x00010000
+
+typedef struct _EFI_DT_FIXUP_PROTOCOL EFI_DT_FIXUP_PROTOCOL;
+
+typedef
 EFI_STATUS
-EFIAPI
-FdtEnableNode (
-  IN         VOID     *Fdt,
-  IN CONST   CHAR8    *NodePath,
-  IN         BOOLEAN  Enable
-  )
-{
-  INT32  Node;
-  INT32  Ret;
-  CHAR8  *NodeStatus;
+(EFIAPI *EFI_DT_FIXUP)(
+  IN     EFI_DT_FIXUP_PROTOCOL  *This,
+  IN     VOID                   *Fdt,
+  IN OUT UINTN                  *BufferSize,
+  IN     UINT32                 Flags
+  );
 
-  Node = FdtPathOffset (Fdt, NodePath);
-  if (Node < 0) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "FdtPlatform: Couldn't locate FDT node path '%a'. Ret=%a\n",
-      NodePath,
-      FdtStrerror (Node)
-      ));
-    return EFI_NOT_FOUND;
-  }
+struct _EFI_DT_FIXUP_PROTOCOL {
+  UINT64          Revision;
+  EFI_DT_FIXUP    Fixup;
+};
 
-  NodeStatus = Enable ? "okay" : "disabled";
-  Ret        = FdtSetPropString (Fdt, Node, "status", NodeStatus);
-  if (Ret) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "FdtPlatform: Failed to set '%a' status to '%a'. Ret=%a\n",
-      NodePath,
-      NodeStatus,
-      FdtStrerror (Ret)
-      ));
-    return EFI_UNSUPPORTED;
-  }
-
-  return EFI_SUCCESS;
-}
+STATIC EFI_GUID  mEfiDtFixupProtocolGuid = EFI_DT_FIXUP_PROTOCOL_GUID;
 
 //
-// Not ported from RK3588: FdtFixupComboPhyDevices, FdtFixupPcie3Devices and
-// FdtFixupPcieResources.
+// The DSI panel's state, read once at ReadyToBoot: Detect talks to the
+// panel, and an OS loader calling the fix-up protocol should not.
 //
-// On RK3588 the firmware moves the PCIe windows and bus numbers away from
-// the ones in the mainline DTS, so the DT has to be rewritten to match, and
-// the combo PHY users are switched on and off from the setup menu.  Neither
-// applies here:
-//
-//  - Rk3576Pcie.h uses the same I/O, MEM32 and MEM64 windows and the same
-//    bus ranges (0x00-0x0f, 0x20-0x2f) as mainline rk3576.dtsi.  There is
-//    nothing to sync, and RK3576 has no msi-map or iommu-map to renumber.
-//    The RK3588 copy would only have changed two flags that Linux then acts
-//    on: the I/O bus address and the MEM64 window's prefetchable bit.
-//  - The node status a board needs is already in its DTS (CM5-IO and
-//    ROCK 4D: pcie0 on, SATA off; TaishanPi 3M: sata0 on, pcie0 off).  The
-//    firmware has one combo PHY default for all three boards (PHY0 PCIe), so
-//    applying it would have disabled the TaishanPi 3M's sata0 and enabled a
-//    pcie0 with no reset GPIO or supply.
-//
-// The RK3588 copies also looked for /pcie@22000000 and friends at the root,
-// where neither the mainline nor the vendor RK3576 DT has them (both put
-// them under /soc), so they never matched a node and changed nothing.
-//
-// If Rk3576Pcie.h ever stops matching rk3576.dtsi, the PCIe ranges fixup has
-// to come back, with /soc/ paths.
-//
+STATIC BOOLEAN  mDsiPanelKnown;
+STATIC BOOLEAN  mDsiPanelPresent;
+STATIC BOOLEAN  mDsiPanelAttached;
+STATIC UINT32   mDsiPanelBacklightPercent;
 
 STATIC
 VOID
-EFIAPI
-FdtFixupChosen (
-  IN VOID  *Fdt
+FdtPlatformReadDsiPanel (
+  VOID
   )
 {
-  //
-  // Defensive: when the OS bootloader (GRUB / systemd-boot via efistub /
-  // direct EFI LoadImage) forwards a kernel command line, Linux uses that
-  // and the value of /chosen/bootargs is ignored.  But if the user boots
-  // without any cmdline source (eg. raw kernel image launched from the
-  // UEFI shell, or some installers that rely solely on the FDT), the
-  // kernel will end up with NO console, since UART output is gated by
-  // either `earlycon` or `console=ttyS0,...` on the cmdline.
-  //
-  // Inject a default `bootargs` that enables earlycon on UART0 (RK3576
-  // serial0 alias = uart0 @ 0x2ad40000, 1500000 baud), but ONLY if chosen
-  // doesn't already carry one.  This makes "OS booted but silent" much
-  // less likely without ever overriding a user-supplied cmdline.
-  //
-  STATIC CONST CHAR8  DefaultBootArgs[] =
-    "earlycon=uart8250,mmio32,0x2ad40000 console=ttyS0,1500000n8 console=tty1";
+  ROCKCHIP_DSI_PANEL_PROTOCOL  *Panel;
 
-  INT32       Chosen;
-  INT32       Ret;
-  CONST VOID  *Existing;
-  INT32       Len;
-
-  Chosen = FdtPathOffset (Fdt, "/chosen");
-  if (Chosen < 0) {
-    Chosen = FdtAddSubnode (Fdt, FdtPathOffset (Fdt, "/"), "chosen");
-    if (Chosen < 0) {
-      DEBUG ((DEBUG_ERROR, "FdtPlatform: Failed to add /chosen. Ret=%a\n", FdtStrerror (Chosen)));
-      return;
-    }
-  }
-
-  Existing = FdtGetProp (Fdt, Chosen, "bootargs", &Len);
-  if ((Existing != NULL) && (Len > 1)) {
-    DEBUG ((
-      DEBUG_INFO,
-      "FdtPlatform: /chosen/bootargs already present (\"%a\"), keeping it.\n",
-      (CHAR8 *)Existing
-      ));
+  if (mDsiPanelKnown) {
     return;
   }
 
-  Ret = FdtSetPropString (Fdt, Chosen, "bootargs", (CHAR8 *)DefaultBootArgs);
-  if (Ret < 0) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "FdtPlatform: Failed to set default bootargs. Ret=%a\n",
-      FdtStrerror (Ret)
-      ));
+  mDsiPanelKnown = TRUE;
+  if (EFI_ERROR (gBS->LocateProtocol (&gRockchipDsiPanelProtocolGuid, NULL, (VOID **)&Panel))) {
     return;
   }
 
-  DEBUG ((
-    DEBUG_INFO,
-    "FdtPlatform: Injected default bootargs=\"%a\"\n",
-    DefaultBootArgs
-    ));
-}
-
-STATIC
-VOID
-EFIAPI
-FdtFixupVopDevices (
-  IN VOID  *Fdt
-  )
-{
-  //
-  // This fixup allows Linux to reuse the UEFI GOP framebuffer in cases
-  // where the kernel lacks native support for display output.
-  //
-  // It works by:
-  // 1) disabling VOP device nodes to prevent any existing drivers from
-  //    resetting the hardware.
-  // 2) disabling related power domain nodes to prevent the kernel from
-  //    turning them off for being otherwise unused.
-  // 3) creating fake "regulator-fixed-clock" nodes whose sole purpose is
-  //    to reference and keep the required clocks enabled - again, to
-  //    prevent the kernel from gating them.
-  //
-
-  STATIC CHAR8  *VopNodesToDisable[] = {
-    // Mainline kernel DTS puts peripheral nodes under /soc/; the
-    // /display-subsystem composite node lives at the root in both DTB styles.
-    "/soc/vop@27d00000",
-    "/soc/iommu@27d07e00",
-    "/soc/hdmi@27da0000",
-    "/soc/hdmiphy@2b000000",   // Samsung HDPTX PHY: disable to prevent probe hang
-    "/display-subsystem",
-    //
-    // HDMI audio: its codec is the HDMI controller disabled above, so the
-    // card can never bind, and SAI6 sits in PD_VO0 under PD_VOP, which is
-    // disabled below; on the TaishanPi 3M it failed its probe with
-    // -ETIMEDOUT.  The firmware's HDMI audio preset is for Windows only.
-    //
-    "/hdmi-sound",
-    "/soc/sai@27d50000",
-    //
-    // Disable the PD_VOP power-domain DT node so that rockchip-pm-domain does
-    // NOT register it (or its children, including PD_USB) with genpd.
-    //
-    // Background: PD_USB (RK3576_PD_USB) is a DT sub-node of PD_VOP
-    // (RK3576_PD_VOP).  With VOP/HDMI nodes disabled (force-GOP mode), genpd
-    // sees PD_VOP as having no consumers and powers it off at ~t=2s via
-    // "PM: genpd: Disabling unused power domains".  This takes PD_USB down at
-    // the hardware level, making the DWC3@23000000 MMIO inaccessible.
-    //
-    // When the PD_VOP DT node is disabled, rockchip-pm-domain skips both
-    // PD_VOP and its children entirely.  The hardware stays at the UEFI-
-    // initialized state (powered on).  DWC3 no longer has a power-domains
-    // reference (removed in FdtFixupUsbDrd0) and probes cleanly without any
-    // genpd interaction.
-    //
-    "/soc/power-management@27380000/power-controller/power-domain@" XS (RK3576_PD_VOP),
-  };
-
-  STATIC UINT32  VopRequiredCruClocks[] = {
-    ACLK_VOP,
-    HCLK_VOP,
-    DCLK_VP0,
-    DCLK_VP1,
-    DCLK_VP2,
-    PCLK_VOP_ROOT,
-    //
-    // A MIPI DSI screen the firmware lit: the DSI host, its D-PHY and the
-    // PWM behind the backlight.  The mainline device tree has the first two
-    // disabled and no node at all for the third, so nothing else holds
-    // their clocks, and "clk: Disabling unused clocks" took the picture
-    // away and left the backlight on.  Their power domain, PD_VO0, is a
-    // child of PD_VOP and goes unmanaged with it.
-    //
-    PCLK_DSIHOST0,
-    CLK_DSIHOST0,
-    PCLK_MIPI_DCPHY,
-    CLK_PHY_REF_SRC,
-    CLK_PWM2,
-    PCLK_PWM2,
-  };
-
-  UINTN  Index;
-  INT32  Root;
-  INT32  Node;
-  INT32  Ret;
-  INT32  CruPhandle;
-
-  if (!PcdGet8 (PcdFdtForceGop)) {
-    return;
-  }
-
-  DEBUG ((DEBUG_INFO, "FdtPlatform: Fixing up VOP devices (force GOP)\n"));
-
-  for (Index = 0; Index < ARRAY_SIZE (VopNodesToDisable); Index++) {
-    FdtEnableNode (Fdt, VopNodesToDisable[Index], FALSE);
-  }
-
-  Root = FdtPathOffset (Fdt, "/");
-  ASSERT (Root >= 0);
-  if (Root < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: Couldn't locate FDT root. Ret=%a\n", FdtStrerror (Root)));
-    return;
-  }
-
-  Node = FdtPathOffset (Fdt, "/soc/clock-controller@27200000");
-  if (Node < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: Couldn't locate CRU node. Ret=%a\n", FdtStrerror (Node)));
-    return;
-  }
-
-  CruPhandle = FdtGetPhandle (Fdt, Node);
-  if (CruPhandle <= 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: Failed to get CRU phandle.\n"));
-    return;
-  }
-
-  for (Index = 0; Index < ARRAY_SIZE (VopRequiredCruClocks); Index++) {
-    UINT32  ClockId = VopRequiredCruClocks[Index];
-
-    CHAR8  NodeName[34];
-    AsciiSPrint (NodeName, sizeof (NodeName), "clk-cru-%d-keep-alive-reg", ClockId);
-
-    Node = FdtAddSubnode (Fdt, Root, NodeName);
-    if (Node < 0) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "FdtPlatform: Couldn't create FDT node '%a'. Ret=%a\n",
-        NodeName,
-        FdtStrerror (Node)
-        ));
-      return;
-    }
-
-    Ret = FdtSetPropString (Fdt, Node, "compatible", "regulator-fixed-clock");
-    if (Ret < 0) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "FdtPlatform: Failed to set 'compatible' property for '%a'. Ret=%a\n",
-        NodeName,
-        FdtStrerror (Ret)
-        ));
-      return;
-    }
-
-    Ret = FdtSetPropString (Fdt, Node, "regulator-name", NodeName);
-    if (Ret < 0) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "FdtPlatform: Failed to set 'regulator-name' property for '%a'. Ret=%a\n",
-        NodeName,
-        FdtStrerror (Ret)
-        ));
-      return;
-    }
-
-    Ret = FdtSetPropEmpty (Fdt, Node, "regulator-always-on");
-    if (Ret < 0) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "FdtPlatform: Failed to set 'regulator-always-on' property for '%a'. Ret=%a\n",
-        NodeName,
-        FdtStrerror (Ret)
-        ));
-      return;
-    }
-
-    UINT32  ClockPair[] = { CpuToFdt32 (CruPhandle), CpuToFdt32 (ClockId) };
-    Ret = FdtSetProp (Fdt, Node, "clocks", ClockPair, sizeof (ClockPair));
-    if (Ret < 0) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "FdtPlatform: Failed to set 'clocks' property for '%a'. Ret=%a\n",
-        NodeName,
-        FdtStrerror (Ret)
-        ));
-      return;
-    }
-  }
-}
-
-STATIC
-VOID
-EFIAPI
-FdtFixupUfsDevices (
-  IN VOID  *Fdt
-  )
-{
-  //
-  // The UFS host controller (ufshc @ 0x2A2D0000) shares PD_USB with DWC3 DRD0.
-  // The Fedora kernel driver (ufshcd-rockchip) fails to probe on this board
-  // (no UFS storage is populated) and its deferred probe timeout leaves
-  // PD_USB in an indeterminate state.  Disable the node so the kernel does not
-  // attempt to probe UFS at all, keeping PD_USB cleanly owned by DWC3 alone.
-  //
-  DEBUG ((DEBUG_INFO, "FdtPlatform: Disabling UFS host controller (no UFS storage)\n"));
-  FdtEnableNode (Fdt, "/soc/ufshc@2a2d0000", FALSE);
-}
-
-STATIC
-VOID
-EFIAPI
-FdtFixupNorFlashDevices (
-  IN VOID  *Fdt
-  )
-{
-  //
-  // UEFI owns the SPI NOR flash controller (sfc0 @ 0x2A340000) via
-  // NorFlashDxe for EFI variable storage.  The hardware is left active
-  // after ExitBootServices and the kernel spi_rockchip_sfc module causes
-  // an asynchronous SError when it tries to probe the same MMIO range.
-  // Disable the node so the kernel leaves the SFC hardware untouched.
-  //
-  DEBUG ((DEBUG_INFO, "FdtPlatform: Disabling SFC NOR flash node (UEFI-owned)\n"));
-  FdtEnableNode (Fdt, "/soc/spi@2a340000", FALSE);
-}
-
-STATIC
-VOID
-EFIAPI
-FdtFixupUsbDrd0 (
-  IN VOID  *Fdt
-  )
-{
-  INT32  Node;
-  INT32  Ret;
-
-  //
-  // The Samsung USBDP combo PHY (phy@2b010000, compatible:
-  // "rockchip,rk3576-usbdp-phy") is supported by the mainline Linux kernel
-  // driver phy-rockchip-usbdp.c.  DWC3 DRD0 (usb@23000000) retains its full
-  // "phys" list referencing both u2phy0_otg (USB2) and usbdp_phy (USB3 SS),
-  // enabling SuperSpeed operation on the USB-C port.
-  //
-  // Note: when UEFI has previously initialised the USBDP PHY, the kernel's
-  // LCPLL lock check may time out on the first probe attempt and return
-  // -EPROBE_DEFER.  The driver handles this by retrying, so the second probe
-  // succeeds.  No special DT fixup is required for this.
-  //
-  // DisplayPort Alt Mode is NOT enabled; it requires a FUSB302 Type-C PD
-  // controller and the full Type-C mux/switch stack, which are not yet
-  // wired up in the board DTS.
-  //
-
-  //
-  // Remove power-domains from usb@23000000, but only in force-GOP mode.
-  //
-  // PD_USB is a hardware child of PD_VOP.  In force-GOP mode the VOP, HDMI and
-  // PD_VOP nodes are all disabled, so nothing claims PD_VOP, genpd powers it
-  // off, and the hardware cuts the whole subtree.  DWC3's genpd reference
-  // cannot help there: it names a domain whose DT node is disabled.  Dropping
-  // it leaves the kernel treating DWC3 as always powered, which UEFI has left
-  // it.
-  //
-  // Outside force-GOP mode that reference is the only thing keeping PD_VOP up
-  // until rockchipdrm loads from udev, well after genpd_power_off_unused().
-  // Removing it there cost the board its root filesystem: PD_VOP went down at
-  // 1.66 s, DWC3 hit dead MMIO, and the abort killed the deferred-probe worker,
-  // taking NVMe with it.
-  //
-  if (!PcdGet8 (PcdFdtForceGop)) {
-    return;
-  }
-
-  Node = FdtPathOffset (Fdt, "/soc/usb@23000000");
-  if (Node >= 0) {
-    Ret = FdtDelProp (Fdt, Node, "power-domains");
-    if ((Ret < 0) && (Ret != -FDT_ERR_NOTFOUND)) {
-      DEBUG ((DEBUG_ERROR, "FdtPlatform: Failed to remove usb@23000000 power-domains: %a\n", FdtStrerror (Ret)));
-    } else {
-      DEBUG ((DEBUG_INFO, "FdtPlatform: Removed power-domains from usb@23000000\n"));
-    }
-  }
+  mDsiPanelPresent          = TRUE;
+  mDsiPanelAttached         = (Panel->Detect == NULL) || !EFI_ERROR (Panel->Detect (Panel));
+  mDsiPanelBacklightPercent = Panel->BacklightPercent;
 }
 
 /**
-  In force-GOP mode, describe the picture the firmware left running as a
-  "simple-framebuffer" node under /chosen.
+  The settings and, once the consoles are connected (WithConsoles), the
+  screen's mode and the DSI panel's state.
 
-  A kernel finds the same framebuffer through the EFI GOP, but only one that
-  was built with efifb or with SYSFB_SIMPLEFB draws on it; Armbian's is built
-  with neither and showed nothing but the boot loader's last frame.  The
-  device tree node binds simplefb or simpledrm directly.
-
-  The node needs the screen's mode, so it can only be written once the
-  consoles are connected: at ReadyToBoot, and when a device tree override is
-  loaded.  A rotated GOP reports the two dimensions swapped and offers only
-  Blt, while the framebuffer stays in the panel's native scan, which is what
-  an OS gets; describe that.
+  A rotated GOP reports the two dimensions swapped and offers only Blt,
+  while the framebuffer stays in the panel's native scan, which is what an
+  OS gets; describe that.
 **/
 STATIC
 VOID
-FdtFixupSimpleFramebuffer (
-  IN VOID  *Fdt
+FdtPlatformGetFixupConfig (
+  OUT FDT_PLATFORM_FIXUP_CONFIG  *Config,
+  IN  BOOLEAN                    WithConsoles
   )
 {
   EFI_GRAPHICS_OUTPUT_PROTOCOL          *Gop;
   EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  *Info;
-  UINT32                                Width;
-  UINT32                                Height;
-  UINT32                                Stride;
-  UINT64                                Base;
-  UINT64                                Size;
-  UINT32                                Cells[4];
-  UINT32                                Value;
-  CHAR8                                 Name[40];
-  INT32                                 Chosen;
-  INT32                                 Node;
-  INT32                                 Ret;
 
-  if (!PcdGet8 (PcdFdtForceGop)) {
+  ZeroMem (Config, sizeof (*Config));
+  Config->ForceGop          = PcdGet8 (PcdFdtForceGop) != 0;
+  Config->UsbAVbusAlwaysOn  = FixedPcdGetBool (PcdFdtUsbAVbusAlwaysOn);
+  Config->DefaultBrightness = PcdGet8 (PcdDisplayBrightness);
+
+  if (!WithConsoles) {
     return;
   }
+
+  FdtPlatformReadDsiPanel ();
+  Config->HaveDsiPanel        = mDsiPanelPresent;
+  Config->DsiAttached         = mDsiPanelAttached;
+  Config->DsiBacklightPercent = mDsiPanelBacklightPercent;
 
   if (EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop)) ||
       (Gop->Mode == NULL) || (Gop->Mode->Info == NULL) || (Gop->Mode->FrameBufferBase == 0))
@@ -570,381 +211,22 @@ FdtFixupSimpleFramebuffer (
   Info = Gop->Mode->Info;
   switch (Info->PixelFormat) {
     case PixelBlueGreenRedReserved8BitPerColor:
-      Width  = Info->HorizontalResolution;
-      Height = Info->VerticalResolution;
-      Stride = Info->PixelsPerScanLine * 4;
+      Config->FramebufferWidth  = Info->HorizontalResolution;
+      Config->FramebufferHeight = Info->VerticalResolution;
+      Config->FramebufferStride = Info->PixelsPerScanLine * 4;
       break;
     case PixelBltOnly:
       // Rotated menus: the framebuffer is the native scan, the other way up.
-      Width  = Info->VerticalResolution;
-      Height = Info->HorizontalResolution;
-      Stride = Width * 4;
+      Config->FramebufferWidth  = Info->VerticalResolution;
+      Config->FramebufferHeight = Info->HorizontalResolution;
+      Config->FramebufferStride = Config->FramebufferWidth * 4;
       break;
     default:
       return;
   }
 
-  Base = Gop->Mode->FrameBufferBase;
-  Size = (UINT64)Stride * Height;
-
-  Chosen = FdtPathOffset (Fdt, "/chosen");
-  if (Chosen < 0) {
-    return;
-  }
-
-  AsciiSPrint (Name, sizeof (Name), "framebuffer@%lx", Base);
-  if (FdtSubnodeOffset (Fdt, Chosen, Name) >= 0) {
-    return;
-  }
-
-  //
-  // The node has a reg, so /chosen needs the cells and a ranges to make it
-  // an address in the root's space.  The root of every RK3576 tree is 2/2.
-  //
-  Value = CpuToFdt32 (2);
-  Ret   = FdtSetProp (Fdt, Chosen, "#address-cells", &Value, sizeof (Value));
-  if (Ret >= 0) {
-    Ret = FdtSetProp (Fdt, Chosen, "#size-cells", &Value, sizeof (Value));
-  }
-
-  if (Ret >= 0) {
-    Ret = FdtSetPropEmpty (Fdt, Chosen, "ranges");
-  }
-
-  if (Ret < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: simple-framebuffer: /chosen cells: %a\n", FdtStrerror (Ret)));
-    return;
-  }
-
-  Chosen = FdtPathOffset (Fdt, "/chosen");
-  Node   = FdtAddSubnode (Fdt, Chosen, Name);
-  if (Node < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: simple-framebuffer: add node: %a\n", FdtStrerror (Node)));
-    return;
-  }
-
-  Cells[0] = CpuToFdt32 ((UINT32)(Base >> 32));
-  Cells[1] = CpuToFdt32 ((UINT32)Base);
-  Cells[2] = CpuToFdt32 ((UINT32)(Size >> 32));
-  Cells[3] = CpuToFdt32 ((UINT32)Size);
-
-  // Byte order in memory is B, G, R, X: a little-endian XRGB8888.
-  Ret = FdtSetPropString (Fdt, Node, "compatible", "simple-framebuffer");
-  if (Ret >= 0) {
-    Ret = FdtSetProp (Fdt, Node, "reg", Cells, sizeof (Cells));
-  }
-
-  if (Ret >= 0) {
-    Value = CpuToFdt32 (Width);
-    Ret   = FdtSetProp (Fdt, Node, "width", &Value, sizeof (Value));
-  }
-
-  if (Ret >= 0) {
-    Value = CpuToFdt32 (Height);
-    Ret   = FdtSetProp (Fdt, Node, "height", &Value, sizeof (Value));
-  }
-
-  if (Ret >= 0) {
-    Value = CpuToFdt32 (Stride);
-    Ret   = FdtSetProp (Fdt, Node, "stride", &Value, sizeof (Value));
-  }
-
-  if (Ret >= 0) {
-    Ret = FdtSetPropString (Fdt, Node, "format", "x8r8g8b8");
-  }
-
-  if (Ret < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: simple-framebuffer: properties: %a\n", FdtStrerror (Ret)));
-    return;
-  }
-
-  DEBUG ((
-    DEBUG_INFO,
-    "FdtPlatform: simple-framebuffer %ux%u stride %u at 0x%lx\n",
-    Width,
-    Height,
-    Stride,
-    Base
-    ));
-}
-
-/**
-  Keep the USB-A ports powered under the OS.
-
-  The mainline TaishanPi 3M tree names its two USB-A VBUS regulators only
-  from usb-a-connector nodes, and no driver enables a connector's supply
-  behind a hub, so Linux switched them off and lost the USB stick it was
-  booting from.  The firmware's own tree carries regulator-always-on; a
-  tree loaded from the boot partition may not, so the properties are set
-  here on whichever tree is handed over.
-**/
-STATIC
-VOID
-FdtFixupUsbAVbus (
-  IN VOID  *Fdt
-  )
-{
-  STATIC CONST CHAR8  *Regulators[] = {
-    "/regulator-vcc-5v0-usb2-host",
-    "/regulator-vcc-5v0-usb3-host",
-  };
-
-  UINTN  Index;
-  INT32  Node;
-  INT32  Ret;
-
-  if (!FixedPcdGetBool (PcdFdtUsbAVbusAlwaysOn)) {
-    return;
-  }
-
-  for (Index = 0; Index < ARRAY_SIZE (Regulators); Index++) {
-    Node = FdtPathOffset (Fdt, Regulators[Index]);
-    if (Node < 0) {
-      DEBUG ((DEBUG_WARN, "FdtPlatform: no %a in this tree, USB-A VBUS left as it is\n", Regulators[Index]));
-      continue;
-    }
-
-    Ret = FdtSetPropEmpty (Fdt, Node, "regulator-always-on");
-    if (Ret >= 0) {
-      Ret = FdtSetPropEmpty (Fdt, Node, "regulator-boot-on");
-    }
-
-    if (Ret < 0) {
-      DEBUG ((DEBUG_ERROR, "FdtPlatform: %a always-on: %a\n", Regulators[Index], FdtStrerror (Ret)));
-    } else {
-      DEBUG ((DEBUG_INFO, "FdtPlatform: %a kept on\n", Regulators[Index]));
-    }
-  }
-}
-
-/**
-  The DSI host that has a panel@0 child, or a negative libfdt error.
-
-  Looked up again after every change to the tree: a property that changes
-  size moves every node behind it, so no offset survives a write.
-**/
-STATIC
-INT32
-FdtFindDsiWithPanel (
-  IN  VOID   *Fdt,
-  OUT INT32  *PanelNode
-  )
-{
-  INT32  Dsi;
-
-  for (Dsi = FdtNodeOffsetByCompatible (Fdt, -1, "rockchip,rk3576-mipi-dsi2");
-       Dsi >= 0;
-       Dsi = FdtNodeOffsetByCompatible (Fdt, Dsi, "rockchip,rk3576-mipi-dsi2"))
-  {
-    *PanelNode = FdtSubnodeOffset (Fdt, Dsi, "panel@0");
-    if (*PanelNode >= 0) {
-      return Dsi;
-    }
-  }
-
-  return -FDT_ERR_NOTFOUND;
-}
-
-/**
-  The first phandle in a property, or 0.
-**/
-STATIC
-UINT32
-FdtGetFirstPhandle (
-  IN VOID         *Fdt,
-  IN INT32        Node,
-  IN CONST CHAR8  *Property
-  )
-{
-  CONST UINT32  *Cells;
-  INT32         Length;
-
-  Cells = FdtGetProp (Fdt, Node, Property, &Length);
-  if ((Cells == NULL) || (Length < (INT32)sizeof (UINT32))) {
-    return 0;
-  }
-
-  return Fdt32ToCpu (Cells[0]);
-}
-
-STATIC
-INT32
-FdtSetPhandleStatus (
-  IN VOID     *Fdt,
-  IN UINT32   Phandle,
-  IN BOOLEAN  Enable
-  )
-{
-  INT32  Node;
-
-  Node = FdtNodeOffsetByPhandle (Fdt, Phandle);
-  if (Node < 0) {
-    return Node;
-  }
-
-  return FdtSetPropString (Fdt, Node, "status", Enable ? "okay" : "disabled");
-}
-
-/**
-  The MIPI DSI screen, if the board has one and it is attached.
-
-  The board's device tree describes the panel under the DSI host
-  (panel@0) and its backlight, written disabled, because whether the screen
-  is there is only known once the firmware has asked it: the board's
-  ROCKCHIP_DSI_PANEL_PROTOCOL Detect.  So this runs at ReadyToBoot, after
-  the consoles are connected, on the firmware's own tree.  A tree loaded
-  from the boot partition is the user's and is not changed.
-
-  - The backlight and its PWM channel: on when the screen is attached and
-    either the firmware lit it (the OS keeps that picture) or the OS will
-    drive the screen natively.  With force GOP on and the screen not lit
-    (HDMI was the screen), a backlight with nothing behind it stays off.
-    Its default-brightness-level becomes the level the firmware used, so
-    pwm-backlight starts where the firmware left it.
-  - The DSI host and its D-PHY: on only when the screen is attached and
-    force GOP is off.  With force GOP on, the OS shows the firmware's
-    framebuffer and FdtFixupVopDevices has disabled the VOP under it; a
-    panel driver probing would reset the panel.
-
-  Boards without the protocol, or whose tree has no panel@0 under a DSI
-  host, are left alone.
-**/
-STATIC
-VOID
-FdtFixupDsiPanel (
-  IN VOID  *Fdt
-  )
-{
-  EFI_STATUS                   Status;
-  ROCKCHIP_DSI_PANEL_PROTOCOL  *Panel;
-  BOOLEAN                      Attached;
-  BOOLEAN                      Native;
-  BOOLEAN                      Backlight;
-  INT32                        Dsi;
-  INT32                        PanelNode;
-  INT32                        Node;
-  UINT32                       PhyPhandle;
-  UINT32                       BacklightPhandle;
-  UINT32                       PwmPhandle;
-  CONST UINT32                 *Cells;
-  INT32                        Length;
-  UINT32                       Percent;
-  UINT32                       Min;
-  UINT32                       Max;
-  UINT32                       Steps;
-  UINT32                       Target;
-  UINT32                       Level;
-  INT32                        Ret;
-
-  Status = gBS->LocateProtocol (&gRockchipDsiPanelProtocolGuid, NULL, (VOID **)&Panel);
-  if (EFI_ERROR (Status)) {
-    return;
-  }
-
-  Dsi = FdtFindDsiWithPanel (Fdt, &PanelNode);
-  if (Dsi < 0) {
-    DEBUG ((DEBUG_INFO, "FdtPlatform: DSI panel: none described in this tree\n"));
-    return;
-  }
-
-  PhyPhandle       = FdtGetFirstPhandle (Fdt, Dsi, "phys");
-  BacklightPhandle = FdtGetFirstPhandle (Fdt, PanelNode, "backlight");
-  PwmPhandle       = 0;
-  if (BacklightPhandle != 0) {
-    Node = FdtNodeOffsetByPhandle (Fdt, BacklightPhandle);
-    if (Node >= 0) {
-      PwmPhandle = FdtGetFirstPhandle (Fdt, Node, "pwms");
-    }
-  }
-
-  Attached  = (Panel->Detect == NULL) || !EFI_ERROR (Panel->Detect (Panel));
-  Native    = !PcdGet8 (PcdFdtForceGop);
-  Backlight = Attached && (Native || (Panel->BacklightPercent != 0));
-
-  //
-  // The DSI host and the D-PHY in its "phys".
-  //
-  Ret = FdtSetPropString (Fdt, Dsi, "status", (Attached && Native) ? "okay" : "disabled");
-  if ((Ret >= 0) && (PhyPhandle != 0)) {
-    Ret = FdtSetPhandleStatus (Fdt, PhyPhandle, Attached && Native);
-  }
-
-  if (Ret < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: DSI panel: DSI host status: %a\n", FdtStrerror (Ret)));
-  }
-
-  if (BacklightPhandle == 0) {
-    DEBUG ((DEBUG_INFO, "FdtPlatform: DSI panel: attached=%u native=%u, no backlight\n", Attached, Native));
-    return;
-  }
-
-  //
-  // The backlight the panel names, and the PWM channel in its "pwms".
-  //
-  Ret = FdtSetPhandleStatus (Fdt, BacklightPhandle, Backlight);
-  if ((Ret >= 0) && (PwmPhandle != 0)) {
-    Ret = FdtSetPhandleStatus (Fdt, PwmPhandle, Backlight);
-  }
-
-  if (Ret < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: DSI panel: backlight status: %a\n", FdtStrerror (Ret)));
-    return;
-  }
-
-  //
-  // Start at the firmware's level.  Only the two-entry interpolated form,
-  // brightness-levels = <min max> with num-interpolated-steps = <n>, is
-  // understood: level i is min + i * (max - min) / n, out of max.  Any
-  // other table keeps its default.
-  //
-  Percent = Panel->BacklightPercent;
-  if (Percent == 0) {
-    Percent = PcdGet8 (PcdDisplayBrightness);
-  }
-
-  Percent = MIN (MAX (Percent, 1), 100);
-
-  Node = FdtNodeOffsetByPhandle (Fdt, BacklightPhandle);
-  if (Node < 0) {
-    return;
-  }
-
-  Cells = FdtGetProp (Fdt, Node, "brightness-levels", &Length);
-  if ((Cells == NULL) || (Length != 2 * sizeof (UINT32))) {
-    return;
-  }
-
-  Min   = Fdt32ToCpu (Cells[0]);
-  Max   = Fdt32ToCpu (Cells[1]);
-  Cells = FdtGetProp (Fdt, Node, "num-interpolated-steps", &Length);
-  if ((Cells == NULL) || (Length != sizeof (UINT32)) || (Max <= Min)) {
-    return;
-  }
-
-  Steps  = Fdt32ToCpu (Cells[0]);
-  Target = (Max * Percent + 50) / 100;
-  if (Target <= Min) {
-    Level = 0;
-  } else {
-    Level = MIN (((Target - Min) * Steps + (Max - Min) / 2) / (Max - Min), Steps);
-  }
-
-  DEBUG ((
-    DEBUG_INFO,
-    "FdtPlatform: DSI panel: attached=%u native=%u, backlight %a at %u%% (level %u of %u)\n",
-    Attached,
-    Native,
-    Backlight ? "on" : "off",
-    Percent,
-    Level,
-    Steps
-    ));
-
-  Level = CpuToFdt32 (Level);
-  Ret   = FdtSetProp (Fdt, Node, "default-brightness-level", &Level, sizeof (Level));
-  if (Ret < 0) {
-    DEBUG ((DEBUG_ERROR, "FdtPlatform: DSI panel: default-brightness-level: %a\n", FdtStrerror (Ret)));
-  }
+  Config->HaveFramebuffer = TRUE;
+  Config->FramebufferBase = Gop->Mode->FrameBufferBase;
 }
 
 STATIC
@@ -954,7 +236,8 @@ ApplyPlatformFdtFixups (
   IN OUT VOID  **Fdt
   )
 {
-  EFI_STATUS  Status;
+  EFI_STATUS                 Status;
+  FDT_PLATFORM_FIXUP_CONFIG  Config;
 
   // Expand the FDT enough for the ForceGop clock keep-alive nodes + bootargs.
   Status = FdtOpenIntoAlloc (Fdt, NULL, FdtTotalSize (*Fdt) + SIZE_8KB);
@@ -962,16 +245,147 @@ ApplyPlatformFdtFixups (
     return Status;
   }
 
-  FdtFixupVopDevices (*Fdt);
-  FdtFixupNorFlashDevices (*Fdt);
-  FdtFixupUfsDevices (*Fdt);
-  FdtFixupUsbDrd0 (*Fdt);
-  FdtFixupUsbAVbus (*Fdt);
-  FdtFixupChosen (*Fdt);
-  FdtFixupSimpleFramebuffer (*Fdt);
+  //
+  // At driver entry there is no screen yet: the simple-framebuffer node is
+  // added at ReadyToBoot.  For an override loaded from the boot partition
+  // there is.
+  //
+  FdtPlatformGetFixupConfig (&Config, mReadyToBootSeen);
+  FdtPlatformApplyStaticFixups (*Fdt, &Config);
 
   return EFI_SUCCESS;
 }
+
+STATIC
+VOID
+FdtPlatformReserveRegion (
+  IN VOID     *Context,
+  IN UINT64   Base,
+  IN UINT64   Size,
+  IN BOOLEAN  NoMap
+  )
+{
+  EFI_STATUS            Status;
+  EFI_PHYSICAL_ADDRESS  Start;
+  UINT64                End;
+
+  Start = Base & ~(UINT64)EFI_PAGE_MASK;
+  End   = Base + Size;
+  if (End < Base) {
+    return;
+  }
+
+  End = ALIGN_VALUE (End, EFI_PAGE_SIZE);
+
+  //
+  // Fails when any of it is not free memory: already reserved by the
+  // firmware (TF-A, OP-TEE), in use, or not DRAM at all.  Either way
+  // nothing a loader could put there.
+  //
+  Status = gBS->AllocatePages (
+                  AllocateAddress,
+                  NoMap ? EfiReservedMemoryType : EfiBootServicesData,
+                  EFI_SIZE_TO_PAGES (End - Start),
+                  &Start
+                  );
+  DEBUG ((
+    DEBUG_INFO,
+    "FdtPlatform: DT fix-up: reserve 0x%lx-0x%lx%a: %r\n",
+    Base,
+    Base + Size - 1,
+    NoMap ? " no-map" : "",
+    Status
+    ));
+}
+
+/**
+  EFI_DT_FIXUP_PROTOCOL.Fixup.
+
+  Stubble (Ubuntu 25.10+) and systemd-stub replace the firmware's tree with
+  the distribution's DTB for the board and call this with
+  APPLY_FIXUPS | RESERVE_MEMORY before they install it.  Without it Linux
+  got a mainline tree with the VOP enabled under the firmware's picture,
+  no simple-framebuffer node, and none of the clock and power-domain holds
+  force GOP depends on.
+
+  @retval EFI_SUCCESS            Done.
+  @retval EFI_BUFFER_TOO_SMALL   *BufferSize is now the size needed; Fdt
+                                 is unchanged.
+  @retval EFI_INVALID_PARAMETER  Bad arguments or not a usable tree.
+  @retval EFI_OUT_OF_RESOURCES   No scratch memory.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+FdtPlatformDtFixup (
+  IN     EFI_DT_FIXUP_PROTOCOL  *This,
+  IN     VOID                   *Fdt,
+  IN OUT UINTN                  *BufferSize,
+  IN     UINT32                 Flags
+  )
+{
+  EFI_STATUS                 Status;
+  FDT_PLATFORM_FIXUP_CONFIG  Config;
+  VOID                       *Work;
+  UINTN                      WorkSize;
+  UINTN                      Needed;
+  INT32                      Ret;
+
+  if ((This == NULL) || (Fdt == NULL) || (BufferSize == NULL) ||
+      (Flags == 0) || ((Flags & ~FDT_FIXUP_ALL) != 0))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Ret = FdtCheckHeader (Fdt);
+  if ((Ret != 0) || (FdtTotalSize (Fdt) > *BufferSize)) {
+    DEBUG ((DEBUG_ERROR, "FdtPlatform: DT fix-up: not a usable tree (%a)\n", (Ret != 0) ? FdtStrerror (Ret) : "larger than its buffer"));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((Flags & FDT_FIXUP_APPLY_FIXUPS) != 0) {
+    WorkSize = FdtTotalSize (Fdt) + FDT_FIXUP_HEADROOM;
+    Work     = AllocatePool (WorkSize);
+    if (Work == NULL) {
+      return EFI_OUT_OF_RESOURCES;
+    }
+
+    FdtPlatformGetFixupConfig (&Config, TRUE);
+    Ret = FdtPlatformFixupInto (Fdt, *BufferSize, &Config, Work, WorkSize, &Needed);
+    FreePool (Work);
+
+    if (Ret == -FDT_ERR_NOSPACE) {
+      DEBUG ((DEBUG_INFO, "FdtPlatform: DT fix-up: needs %lu bytes, has %lu\n", (UINT64)Needed, (UINT64)*BufferSize));
+      *BufferSize = Needed;
+      return EFI_BUFFER_TOO_SMALL;
+    }
+
+    if (Ret != 0) {
+      DEBUG ((DEBUG_ERROR, "FdtPlatform: DT fix-up: %a\n", FdtStrerror (Ret)));
+      return EFI_INVALID_PARAMETER;
+    }
+
+    DEBUG ((DEBUG_INFO, "FdtPlatform: DT fix-up: applied to a loader's tree (force GOP %u)\n", Config.ForceGop));
+  }
+
+  if ((Flags & FDT_FIXUP_RESERVE_MEMORY) != 0) {
+    FdtPlatformForEachReservedRegion (Fdt, FdtPlatformReserveRegion, NULL);
+  }
+
+  if ((Flags & FDT_FIXUP_INSTALL_TABLE) != 0) {
+    Status = gBS->InstallConfigurationTable (&gFdtTableGuid, Fdt);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC EFI_DT_FIXUP_PROTOCOL  mDtFixupProtocol = {
+  EFI_DT_FIXUP_PROTOCOL_REVISION,
+  FdtPlatformDtFixup
+};
 
 STATIC
 EFI_STATUS
@@ -1648,24 +1062,27 @@ NotifyReadyToBoot (
   IN VOID       *Context
   )
 {
-  EFI_STATUS  Status;
-  VOID        *Dtb;
+  EFI_STATUS                 Status;
+  VOID                       *Dtb;
+  FDT_PLATFORM_FIXUP_CONFIG  Config;
 
   gBS->CloseEvent (Event);
+  mReadyToBootSeen = TRUE;
 
   //
   // The screen has a mode by now, which it did not have when the tree was
   // installed.
   //
   if (!EFI_ERROR (EfiGetSystemConfigurationTable (&gFdtTableGuid, &Dtb)) && (Dtb != NULL)) {
-    FdtFixupSimpleFramebuffer (Dtb);
+    FdtPlatformGetFixupConfig (&Config, TRUE);
+    FdtFixupSimpleFramebuffer (Dtb, &Config);
 
     //
     // Only the firmware's own tree: overrides are installed after this, from
     // NotifyLoadedImage, and are left as the user wrote them.
     //
     if (Dtb == mPlatformFdt) {
-      FdtFixupDsiPanel (Dtb);
+      FdtFixupDsiPanel (Dtb, &Config);
     }
   }
 
@@ -1810,6 +1227,21 @@ FdtPlatformDxeInitialize (
                   &Event                              // Event
                   );
   ASSERT_EFI_ERROR (Status);
+
+  //
+  // For loaders that bring their own tree (stubble, systemd-stub): the same
+  // fix-ups on it.  Installed only when this driver stays resident,
+  // and also when the firmware has no tree of its own.
+  //
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &ImageHandle,
+                  &mEfiDtFixupProtocolGuid,
+                  &mDtFixupProtocol,
+                  NULL
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_WARN, "FdtPlatform: Failed to install EFI_DT_FIXUP_PROTOCOL. Status=%r\n", Status));
+  }
 
   CompatMode = PcdGet32 (PcdFdtCompatMode);
 

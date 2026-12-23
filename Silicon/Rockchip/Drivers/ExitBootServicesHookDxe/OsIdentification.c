@@ -1,15 +1,18 @@
 /** @file
  *
  *  Copyright (c) 2024-2025, Mario Bălănică <mariobalanica02@gmail.com>
+ *  Copyright (c) 2026, gahingwoo <gahing@gahingwoo.com>
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *
  **/
 
-#include <IndustryStandard/PeImage.h>
-#include <Library/PeCoffGetEntryPointLib.h>
+#include <Library/DxeServicesTableLib.h>
+#include <Library/UefiBootServicesTableLib.h>
+#include <Protocol/LoadedImage.h>
 
 #include "ExitBootServicesHook.h"
+#include "PeIdentify.h"
 
 STATIC CHAR8  *mOsTypeStrings[] = {
   [ExitBootServicesOsUnknown] = "Unknown",
@@ -18,115 +21,150 @@ STATIC CHAR8  *mOsTypeStrings[] = {
 };
 STATIC_ASSERT (ARRAY_SIZE (mOsTypeStrings) == ExitBootServicesOsMax);
 
-#define LINUX_ARM64_MAGIC  0x644d5241
-#define LINUX_PE_MAGIC     0x818223cd
-
 STATIC
-BOOLEAN
-IsPeImageVmlinuz (
-  IN VOID  *PeImage
+EXIT_BOOT_SERVICES_OS_TYPE
+ToOsType (
+  IN PE_ID_TYPE  Type
   )
 {
-  UINT8  *Buf = PeImage;
-
-  switch (*(UINT32 *)(Buf + 0x38)) {
-    case LINUX_ARM64_MAGIC:
-    case LINUX_PE_MAGIC:
-      return TRUE;
+  switch (Type) {
+    case PeIdWindows:
+      return ExitBootServicesOsWindows;
+    case PeIdLinux:
+      return ExitBootServicesOsLinux;
+    default:
+      return ExitBootServicesOsUnknown;
   }
-
-  return FALSE;
 }
 
-STATIC CHAR8  mWinLoadNameStr[] = "winload";
-#define PDB_NAME_MAX_LENGTH  256
+/**
+  The system memory around Address that may be read: the GCD system memory
+  descriptors that contain it and those adjacent below it, up to
+  PE_ID_MAX_SCAN down.  FALSE when Address is not in system memory.
 
+  Holes such as the TF-A region at 0x40000000, which is not mapped, are not
+  system memory, so a scan never reaches them.
+**/
 STATIC
 BOOLEAN
-IsPeImageWinLoader (
-  IN VOID  *PeImage
+GetScanRange (
+  IN  EFI_PHYSICAL_ADDRESS  Address,
+  OUT UINT64                *Lower,
+  OUT UINT64                *Upper
   )
 {
-  CHAR8  *PdbStr;
-  UINTN  WinLoadNameStrLen;
-  UINTN  Index;
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Desc;
+  UINT64                           Floor;
 
-  PdbStr = (CHAR8 *)PeCoffLoaderGetPdbPointer (PeImage);
-  if (PdbStr == NULL) {
+  if (EFI_ERROR (gDS->GetMemorySpaceDescriptor (Address, &Desc)) ||
+      (Desc.GcdMemoryType != EfiGcdMemoryTypeSystemMemory))
+  {
     return FALSE;
   }
 
-  WinLoadNameStrLen = sizeof (mWinLoadNameStr) - sizeof (CHAR8);
+  Floor  = (Address > PE_ID_MAX_SCAN) ? Address - PE_ID_MAX_SCAN : 0;
+  *Upper = Desc.BaseAddress + Desc.Length;
+  *Lower = Desc.BaseAddress;
 
-  for (Index = 0; Index < PDB_NAME_MAX_LENGTH && PdbStr[Index] != '\0'; Index++) {
-    if (AsciiStrnCmp (PdbStr + Index, mWinLoadNameStr, WinLoadNameStrLen) == 0) {
-      return TRUE;
+  while ((*Lower > Floor) && (*Lower != 0)) {
+    if (EFI_ERROR (gDS->GetMemorySpaceDescriptor (*Lower - 1, &Desc)) ||
+        (Desc.GcdMemoryType != EfiGcdMemoryTypeSystemMemory))
+    {
+      break;
     }
+
+    *Lower = Desc.BaseAddress;
   }
 
-  return FALSE;
+  if (*Lower < Floor) {
+    *Lower = Floor;
+  }
+
+  return TRUE;
 }
 
-EFI_PHYSICAL_ADDRESS
-FindPeImageBase (
-  IN EFI_PHYSICAL_ADDRESS  Base
+/**
+  Find the OS loader that called ExitBootServices and say what it is.
+
+  1. The image ImageHandle names, if the return address is inside it: a
+     loader started with LoadImage (Windows boot manager and winload, GRUB,
+     a plain vmlinuz from GRUB or the boot menu).  No scan.
+  2. Otherwise the nearest PE header below the return address, inside the
+     system memory around it and at most PE_ID_MAX_SCAN down.
+  3. If that is not a known OS, the image ImageHandle names itself: under
+     stubble or an older systemd-stub the kernel runs from a copy of its
+     sections with no header, on the handle of the stub, which carries the
+     kernel in a .linux section.
+
+  Every read stays inside a loaded image or the system memory around the
+  return address, so a failed identification is Unknown, never a fault.
+  Nothing here allocates memory: the caller's MapKey has to stay valid.
+**/
+VOID
+IdentifyOsLoader (
+  IN  EFI_HANDLE                  ImageHandle,
+  IN  EFI_PHYSICAL_ADDRESS        ReturnAddress,
+  OUT EFI_PHYSICAL_ADDRESS        *OsLoaderAddress,
+  OUT EXIT_BOOT_SERVICES_OS_TYPE  *OsType
   )
 {
-  EFI_IMAGE_DOS_HEADER                 *DosHdr;
-  EFI_IMAGE_OPTIONAL_HEADER_PTR_UNION  Hdr;
-  UINT32                               PeOffset;
+  EFI_STATUS                 Status;
+  EFI_LOADED_IMAGE_PROTOCOL  *LoadedImage;
+  UINT64                     ImageBase;
+  UINT64                     ImageEnd;
+  UINT64                     Lower;
+  UINT64                     Upper;
+  UINT64                     Base;
+  PE_ID_TYPE                 Type;
 
-  Base &= ~(EFI_PAGE_SIZE - 1);
+  *OsLoaderAddress = 0;
+  *OsType          = ExitBootServicesOsUnknown;
 
-  while (Base != 0) {
-    DosHdr = (EFI_IMAGE_DOS_HEADER *)Base;
-    if (DosHdr->e_magic == EFI_IMAGE_DOS_SIGNATURE) {
-      PeOffset = DosHdr->e_lfanew;
-      /*
-       * Validate e_lfanew before chasing the pointer.  A coincidental 'MZ'
-       * pattern in scanned memory can produce a garbage e_lfanew that puts
-       * the PE header pointer into unmapped address space, causing a
-       * Translation fault.  Real EFI PE images keep e_lfanew well below
-       * SIZE_1MB; reject anything implausibly large.
-       */
-      if ((PeOffset >= sizeof (EFI_IMAGE_DOS_HEADER)) &&
-          (PeOffset < SIZE_1MB))
-      {
-        Hdr.Pe32 = (EFI_IMAGE_NT_HEADERS32 *)(Base + PeOffset);
-        if (Hdr.Pe32->Signature == EFI_IMAGE_NT_SIGNATURE) {
-          break;
-        }
+  ImageBase = 0;
+  ImageEnd  = 0;
+  if (ImageHandle != NULL) {
+    Status = gBS->HandleProtocol (ImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&LoadedImage);
+    if (!EFI_ERROR (Status) && (LoadedImage != NULL) && (LoadedImage->ImageBase != NULL) &&
+        (LoadedImage->ImageSize != 0))
+    {
+      ImageBase = (UINT64)(UINTN)LoadedImage->ImageBase;
+      ImageEnd  = ImageBase + LoadedImage->ImageSize;
+      if (ImageEnd < ImageBase) {
+        ImageBase = 0;
+        ImageEnd  = 0;
       }
     }
-
-    Base -= EFI_PAGE_SIZE;
   }
 
-  return Base;
-}
-
-EXIT_BOOT_SERVICES_OS_TYPE
-IdentifyOsType (
-  IN EFI_PHYSICAL_ADDRESS  OsLoaderAddress
-  )
-{
-  VOID  *OsLoaderImage;
-
-  if (OsLoaderAddress == 0) {
-    return ExitBootServicesOsUnknown;
+  Type = PeIdUnknown;
+  if ((ImageBase != 0) && (ReturnAddress >= ImageBase) && (ReturnAddress < ImageEnd)) {
+    Base = ImageBase;
+    Type = PeIdIdentify (Base, ImageEnd);
+  } else if (GetScanRange (ReturnAddress, &Lower, &Upper)) {
+    Base = PeIdFindImageBase (ReturnAddress, Lower, Upper);
+    if (Base != 0) {
+      Type = PeIdIdentify (Base, Upper);
+    }
+  } else {
+    Base = 0;
   }
 
-  OsLoaderImage = (VOID *)OsLoaderAddress;
-
-  if (IsPeImageVmlinuz (OsLoaderImage)) {
-    return ExitBootServicesOsLinux;
+  if ((Type == PeIdUnknown) && (ImageBase != 0) && (Base != ImageBase)) {
+    Type = PeIdIdentify (ImageBase, ImageEnd);
+    if (Type != PeIdUnknown) {
+      DEBUG ((
+        DEBUG_INFO,
+        "ExitBootServices: caller at 0x%lx has no PE header below it (0x%lx); its image handle is %a\n",
+        ReturnAddress,
+        Base,
+        (Type == PeIdLinux) ? "a Linux kernel or UKI/stubble" : "winload"
+        ));
+      Base = ImageBase;
+    }
   }
 
-  if (IsPeImageWinLoader (OsLoaderImage)) {
-    return ExitBootServicesOsWindows;
-  }
-
-  return ExitBootServicesOsUnknown;
+  *OsLoaderAddress = Base;
+  *OsType          = ToOsType (Type);
 }
 
 CHAR8 *
