@@ -12,6 +12,7 @@ import os
 import struct
 import unittest
 import uuid
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("features", os.path.join(HERE, "features.py"))
@@ -127,6 +128,33 @@ class BootSettingsVariables(unittest.TestCase):
         ifr = boot_settings_ifr()
         with self.assertRaises(SystemExit):
             features.forms_settings([('PlatformBootManagerLib', ifr, features.decode_ifr(ifr, STRINGS, 'x'))], {})
+
+
+class UsbDiskWrite(unittest.TestCase):
+    """What switches writing over USB 3 on in Maskrom Studio."""
+
+    @staticmethod
+    def card(request=1):
+        b = b'USBDINFO' + struct.pack('<III', 1, 0x35760001, request)
+        b = b.ljust(508, b'\0')
+        return b + struct.pack('<I', zlib.crc32(b))
+
+    def test_only_with_mode_card_and_own_id(self):
+        own, none = (0x1209, 0xED2D), bytes(512)
+        f = features.usb_disk_write
+        self.assertEqual(f(True, own, [self.card(), self.card()]), {'built': True, 'request': 1})
+        self.assertEqual(f(True, (0x1209, 0x0001), [self.card()]), {'built': False})
+        self.assertEqual(f(False, own, [self.card()]), {'built': False})
+        self.assertEqual(f(True, None, [self.card()]), {'built': False})
+        self.assertEqual(f(True, own, [self.card(), none]), {'built': False})
+        self.assertEqual(f(True, own, [self.card()[:-1] + b'\0']), {'built': False})
+
+    def test_row_in_the_notes_only_when_built(self):
+        had = {k: {'built': True} for k, _ in features.FEATURES}
+        doc = lambda **more: {'boards': {'A': {'features': dict(had, **more)}, 'B': {'features': had}}}
+        self.assertNotIn('USB 3', features.notes_table(doc()))
+        self.assertNotIn('USB 3', features.notes_table(doc(usbDiskWrite={'built': False})))
+        self.assertIn('| Written over USB 3 by an installer | yes | no |', features.notes_table(doc(usbDiskWrite={'built': True})))
 
 
 if __name__ == '__main__':

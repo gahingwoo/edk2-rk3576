@@ -53,6 +53,12 @@ Every feature has `built` (true or false). A runtime option also has
 | `networkBoot` | FV has `UefiPxeBcDxe` | `default` from `PcdNetworkStack{Enabled,PxeBootEnabled}Default` |
 | `httpBoot` | FV has `HttpBootDxe` | `default` from `PcdNetworkStack{Enabled,HttpBootEnabled}Default` |
 | `secureBoot` | FV has `SecureBootConfigDxe` | |
+| `usbDiskWrite` | FV has `UsbDiskModeDxe`, every image has its card at sector 60, and the USB ID is not the test ID 1209:0001 | `request`: the highest request version ([USB-DISK-AUTO.md](https://github.com/gahingwoo/edk2-extras/blob/main/docs/USB-DISK-AUTO.md)) |
+
+Maskrom Studio offers to write a board over USB 3 when the release has
+`usbDiskWrite` built, and says nothing about it otherwise. So a firmware
+release switches it on, without an update of the app. The notes table has a
+row for it only then.
 
 `FEATURES_EXPECTED` in `boards/<board>.conf` lists the features the board's
 image must have. `features.py board` fails when one of them is not built.
