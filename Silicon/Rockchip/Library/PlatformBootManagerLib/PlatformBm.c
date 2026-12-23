@@ -643,9 +643,14 @@ PlatformRegisterFvBootOption (
                   );
 
   if (OptionIndex == -1) {
+    //
+    // Not an assert, which stops the board: a full or damaged variable store
+    // can refuse this at every start, and setup is where it is put right.
+    //
     Status = EfiBootManagerAddLoadOptionVariable (&NewOption, MAX_UINTN);
-    ASSERT_EFI_ERROR (Status);
-    if (Key != NULL) {
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: could not add \"%s\": %r\n", __func__, Description, Status));
+    } else if (Key != NULL) {
       Status = EfiBootManagerAddKeyOptionVariable (
                  NULL,
                  (UINT16)NewOption.OptionNumber,
@@ -653,7 +658,9 @@ PlatformRegisterFvBootOption (
                  Key,
                  NULL
                  );
-      ASSERT (Status == EFI_SUCCESS || Status == EFI_ALREADY_STARTED);
+      if (EFI_ERROR (Status) && (Status != EFI_ALREADY_STARTED)) {
+        DEBUG ((DEBUG_ERROR, "%a: no key for \"%s\": %r\n", __func__, Description, Status));
+      }
     }
   }
 
@@ -957,23 +964,30 @@ PlatformRegisterOptionsAndKeys (
   Esc.ScanCode    = SCAN_ESC;
   Esc.UnicodeChar = CHAR_NULL;
   Status          = EfiBootManagerGetBootManagerMenu (&BootOption);
-  ASSERT_EFI_ERROR (Status);
-  Status = EfiBootManagerAddKeyOptionVariable (
-             NULL,
-             (UINT16)BootOption.OptionNumber,
-             0,
-             &F2,
-             NULL
-             );
-  ASSERT (Status == EFI_SUCCESS || Status == EFI_ALREADY_STARTED);
-  Status = EfiBootManagerAddKeyOptionVariable (
-             NULL,
-             (UINT16)BootOption.OptionNumber,
-             0,
-             &Esc,
-             NULL
-             );
-  ASSERT (Status == EFI_SUCCESS || Status == EFI_ALREADY_STARTED);
+  if (!EFI_ERROR (Status)) {
+    Status = EfiBootManagerAddKeyOptionVariable (
+               NULL,
+               (UINT16)BootOption.OptionNumber,
+               0,
+               &F2,
+               NULL
+               );
+    if (!EFI_ERROR (Status) || (Status == EFI_ALREADY_STARTED)) {
+      Status = EfiBootManagerAddKeyOptionVariable (
+                 NULL,
+                 (UINT16)BootOption.OptionNumber,
+                 0,
+                 &Esc,
+                 NULL
+                 );
+    }
+
+    EfiBootManagerFreeLoadOption (&BootOption);
+  }
+
+  if (EFI_ERROR (Status) && (Status != EFI_ALREADY_STARTED)) {
+    DEBUG ((DEBUG_ERROR, "%a: no keys for setup: %r\n", __func__, Status));
+  }
 
   //
   // Register UEFI Shell

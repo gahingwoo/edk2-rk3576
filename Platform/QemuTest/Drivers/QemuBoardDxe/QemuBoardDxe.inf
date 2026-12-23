@@ -1,0 +1,80 @@
+## @file
+#  Stands in for the board in QEMU: a CRTC that shows the frame buffer on
+#  ramfb, an HDMI port, a MIPI DSI screen and its touch controller.
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = QemuBoardDxe
+  FILE_GUID                      = 8f1c5b0e-52d5-4b52-a6b7-1c9e4a7f3d20
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = QemuBoardEntry
+
+[Sources]
+  DisplayVariables.c
+  QemuBoardDxe.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  OvmfPkg/OvmfPkg.dec
+  QemuTestPkg/QemuTestPkg.dec
+  Silicon/Rockchip/RK3576/RK3576.dec
+  Silicon/Rockchip/RockchipPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  QemuFwCfgLib
+  RockchipDisplayLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiI2cMasterProtocolGuid
+  gEfiSimpleTextInputExProtocolGuid
+  gQemuTestMailboxProtocolGuid
+  gRockchipConnectorProtocolGuid
+  gRockchipCrtcProtocolGuid
+  gRockchipDsiPanelProtocolGuid
+  gRockchipPlatformConfigAppliedProtocolGuid
+
+[Guids]
+  gRK3576DxeFormSetGuid
+
+[FixedPcd]
+  gRK3588TokenSpaceGuid.PcdDisplayConnectors
+  gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault
+  gRK3588TokenSpaceGuid.PcdDisplayModeCustomDefault
+  gRK3588TokenSpaceGuid.PcdDisplayForceOutputDefault
+  gRK3588TokenSpaceGuid.PcdDisplayDuplicateOutputDefault
+  gRK3588TokenSpaceGuid.PcdDisplayRotationDefault
+  gRK3588TokenSpaceGuid.PcdHdmiSignalingModeDefault
+  gRK3576TokenSpaceGuid.PcdDisplayBrightnessDefault
+
+[Pcd]
+  gRK3588TokenSpaceGuid.PcdDisplayConnectorsMask
+  gRK3588TokenSpaceGuid.PcdDisplayModePreset
+  gRK3588TokenSpaceGuid.PcdDisplayModeCustom
+  gRK3588TokenSpaceGuid.PcdDisplayConnectorsPriority
+  gRK3588TokenSpaceGuid.PcdDisplayForceOutput
+  gRK3588TokenSpaceGuid.PcdDisplayDuplicateOutput
+  gRK3588TokenSpaceGuid.PcdDisplayRotation
+  gRK3588TokenSpaceGuid.PcdHdmiSignalingMode
+  gRK3576TokenSpaceGuid.PcdDisplayBrightness
+
+[Depex]
+  gEfiVariableArchProtocolGuid AND gEfiVariableWriteArchProtocolGuid AND
+  gQemuTestMailboxProtocolGuid

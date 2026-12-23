@@ -1,0 +1,23 @@
+## @file
+#  QemuTest.dsc's flash image.
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+!include QemuTestPkg/Fdf/Flash.fdf.inc
+
+  INF Platform/QemuTest/Drivers/QemuBoardDxe/QemuBoardDxe.inf
+  INF Silicon/Rockchip/Drivers/LcdGraphicsOutputDxe/LcdGraphicsOutputDxe.inf
+  INF Platform/LCKFB/Drivers/TouchKeysDxe/TouchKeysDxe.inf
+  INF Platform/LCKFB/Drivers/TouchKeysDxe/TouchTest.inf
+  INF Silicon/Rockchip/Drivers/OnScreenKeyboardDxe/OnScreenKeyboardDxe.inf
+  INF Silicon/Rockchip/Drivers/ZhHansFontDxe/ZhHansFontDxe.inf
+  INF Silicon/Rockchip/Drivers/ScreenshotDxe/ScreenshotDxe.inf
+  INF Silicon/Rockchip/Drivers/DebugReportDxe/DebugReportDxe.inf
+  INF ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeDxe.inf
+  INF MdeModulePkg/Universal/BootManagerPolicyDxe/BootManagerPolicyDxe.inf
+  INF Silicon/Rockchip/Applications/ArmbianOnce/ArmbianOnce.inf
+  INF Silicon/Rockchip/Applications/FullReset/FullReset.inf
+  INF Silicon/Rockchip/Applications/MaskromReset/MaskromReset.inf
