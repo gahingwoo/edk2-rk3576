@@ -1,0 +1,45 @@
+# Every _HID the tables of this repository's boards use, and who drives it in
+# Windows. acpi.py fails on an _HID that is not here: a new device without a
+# driver shows up in Device Manager as an unknown one.
+#
+#   inbox  Windows itself
+#   woa    the driver package of gahingwoo/woa-rockchip, and the driver's name;
+#          the board then needs a line in its tools/rk3576-drivers/board-ids.tsv
+#   none   nobody, and that is all right
+#
+ACPI0007  inbox: processor
+ACPI0010  inbox: processor container
+AMZN0001  woa rk3576-null: PCIe root port registers, named only
+ARMH0330  woa pl330dma
+HISI0031  woa rk3576-null: debug UART, named only
+HYMB0001  woa rk3576-null: RTC, named only
+MSFT8000  inbox: 40-pin header (RhProxy)
+PNP0A08   inbox: PCIe root complex (pci.sys)
+PNP0C02   inbox: reserved registers, no driver needed
+PNP0C0B   inbox: fan
+PNP0D10   inbox: USB 3 host (USBXHCI)
+PRP0001   none: for Linux, which goes by "compatible"
+RKCP0161  inbox: SATA (storahci, by its class code)
+RKCP0383  woa vdpu383
+RKCP0806  woa rk3576-null: RK806 PMIC, named only
+RKCP0ADC  woa rk3xsaradc
+RKCP0D40  woa dwcsdhc: eMMC
+RKCP1ED0  woa rkled
+RKCP2416  woa rkeeprom
+RKCP3001  woa rk3xi2c
+RKCP3002  woa rk3xgpio
+RKCP3003  woa rk3xspi
+RKCP3004  woa rk3xi2sbus
+RKCP3005  woa rk3576-null: pin controller, named only
+RKCP3006  woa rk3xuart
+RKCP3576  woa rknpu
+RKCP4345  woa bcm4345bt
+RKCP4362  woa bcm4345bt
+RKCP6543  woa dwc_eqos
+RKCP7402  woa maliwddm
+RKCP7403  woa malivop
+RKCP806B  woa rk806pwrkey
+RKCP8388  woa es8323
+RKCP9271  woa gt9271
+RKCPFE2C  woa dwcmshc: SD card
+RKCPFE2D  woa dwcmshc: SDIO
