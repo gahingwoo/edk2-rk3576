@@ -38,6 +38,7 @@
 | RK3576 Platform Configuration > ACPI / Device Tree | SDIO Wi-Fi（实验性） | `AcpiSdioWifi` | 禁用, 启用 | 禁用 | 隐藏 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40针 UART（实验性） | `Pin40Uart` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40针 GPIO/I2C/SPI 供应用使用 | `Pin40RhProxy` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
+| RK3576 Platform Configuration > ACPI / Device Tree | 休眠（实验性） | `AcpiHibernate` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 硬件看门狗（实验性） | `HwWatchdog` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 电源键（实验性） | `AcpiPwrKey` | 禁用, 启用 | 禁用 | 禁用 | 隐藏 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 板载指示灯（实验性） | `AcpiLeds` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
@@ -96,6 +97,7 @@
 | `AcpiSdioWifi` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `Pin40Uart` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `Pin40RhProxy` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `AcpiHibernate` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `HwWatchdog` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiPwrKey` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiLeds` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |

@@ -741,6 +741,16 @@ AcpiTableCheck (
     CpuIdleGtdtAlwaysOn (AcpiHeader);
   }
 
+  if (AcpiHeader->Signature == EFI_ACPI_6_3_FIRMWARE_ACPI_CONTROL_STRUCTURE_SIGNATURE) {
+    if (PcdGet8 (PcdAcpiHibernate) == 0) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: hibernation off in setup, FACS not installed\n"));
+      return FALSE;
+    }
+
+    DEBUG ((DEBUG_INFO, "AcpiPlatform: hibernation on, installing the FACS\n"));
+    return TRUE;
+  }
+
   if (AcpiHeader->Signature == EFI_ACPI_3_0_WATCHDOG_ACTION_TABLE_SIGNATURE) {
     if (PcdGet8 (PcdHwWatchdog) == 0) {
       DEBUG ((DEBUG_INFO, "AcpiPlatform: hardware watchdog off in setup, WDAT not installed\n"));

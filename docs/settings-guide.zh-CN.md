@@ -106,6 +106,7 @@
 | **SDIO Wi-Fi（实验性）**<br>SDIO Wi-Fi (experimental) | 只有 TaishanPi 3M 和 CM5-IO 有。为 Windows 驱动打开 Wi-Fi 模块。 | 禁用 | 想在 Windows 里用 Wi-Fi 时启用。Linux 不需要。 |
 | **40针 UART（实验性）**<br>40-pin UART (experimental) | 把 40 针排针上的串口引脚变成 Windows 的 COM 口。 | 禁用 | 在 Windows 下给排针接串口设备时。 |
 | **40针 GPIO/I2C/SPI 供应用使用**<br>40-pin GPIO/I2C/SPI for apps | 让 Windows 应用使用 40 针排针上的 GPIO、I2C 和 SPI。 | 禁用 | 你的应用要控制接在排针上的硬件时。 |
+| **休眠（实验性）**<br>Hibernation (experimental) | 让 Windows 可以休眠和使用快速启动。 | 禁用 | 暂时不用：还没有在板子上测试。 |
 | **硬件看门狗（实验性）**<br>Hardware watchdog (experimental) | Windows 卡死约 3 分钟后重启本板。 | 禁用 | 板子无人看管、需要自己恢复时。 |
 | **电源键（实验性）**<br>Power button (experimental) | 只有 CM5-IO 和 ROCK 4D 有。让短按电源键在 Windows 里起作用。 | 禁用 | 想用按键关机或睡眠时。 |
 | **板载指示灯（实验性）**<br>Board LEDs (experimental) | 让 Windows 驱动控制板上的指示灯。 | 禁用 | 想要心跳灯或硬盘灯时。 |
