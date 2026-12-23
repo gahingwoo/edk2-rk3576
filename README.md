@@ -60,6 +60,7 @@ Serial console: 1500000 8N1.
 
 Firmware features (Chinese menus, screenshots, debug report, Reset All
 Settings, NTP clock, on-screen keyboard): [firmware menus](docs/firmware-menus.md).
+What each setting does: [settings guide](docs/settings-guide.md).
 Pictures: [gallery](docs/gallery.md).
 
 ## Related projects

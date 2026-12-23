@@ -4,7 +4,7 @@
 
 所有保存在 UEFI 变量里的设置项：所在菜单、变量和各板子的默认值。表格由 `scripts/gen-docs`
 根据每次构建写出的 `features.json`（见 [features-json](dev/features-json.md)）生成；和代码不一致时 CI 会失败。
-各选项的作用见[固件菜单](firmware-menus.zh-CN.md)。
+各选项的作用见[设置说明](settings-guide.zh-CN.md)。
 
 "隐藏"表示这块板子的构建把选项隐藏了（`Pcd<X>Supported` 为 FALSE）。"@n" 是一个变量里装多个选项时，该选项的字节偏移。
 

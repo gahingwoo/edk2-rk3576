@@ -34,6 +34,8 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 
 ## Pages
 
+- [Firmware settings](settings-guide.md): what each option does and when to
+  change it
 - [Firmware menus and features](firmware-menus.md): language, screenshots,
   debug report, Reset All Settings, clock, display, touch, OS options
 - [Board features](BOARD-FEATURES.md): what each board's build contains

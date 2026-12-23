@@ -26,7 +26,7 @@ After the install the firmware lists Windows by its version ("Windows 11")
 and boots it first ([firmware menus](firmware-menus.md#windows-boot-entry)).
 
 Keep "CPU Idle States" Disabled (the default): with it on, Windows stops at
-boot with bugcheck 0x5C ([firmware menus](firmware-menus.md#options-for-operating-systems)).
+boot with bugcheck 0x5C ([settings guide](settings-guide.md)).
 
 ## Which firmware
 
