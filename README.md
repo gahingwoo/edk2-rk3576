@@ -80,7 +80,10 @@ scripts/build.sh   cm5io      # or rock4d, tspi3m
 scripts/package.sh cm5io      # -> out/CM5IO/
 ```
 
-[Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
+Want to change something? [CONTRIBUTING](CONTRIBUTING.md): build, test, flash and
+send it in one evening.
+
+[Overview](docs/dev/overview.md) · [Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
 [Image layout](docs/dev/image-layout.md) · [Hardware](docs/dev/hardware.md) ·
 [ACPI](docs/dev/acpi.md) · [Testing](docs/dev/testing.md) ·
 [Releasing](docs/dev/releasing.md) · [Core patches](patches/README.md)

@@ -5,10 +5,10 @@
 怎样从源码构建固件映像。写到板子上的方法见[刷写固件](../flash.zh-CN.md)。映像偏移和 FIT 见[映像布局](image-layout.zh-CN.md)。
 
 ```bash
-git clone --recurse-submodules https://github.com/gahingwoo/edk2-rk3576
+git clone https://github.com/gahingwoo/edk2-rk3576
 cd edk2-rk3576
 
-scripts/setup-host.sh          # once: packages, EDK2, dependency trees, BaseTools
+scripts/setup-host.sh          # 第一次运行，git pull 之后再运行
 scripts/build.sh   cm5io       # compile
 scripts/package.sh cm5io       # -> out/CM5IO/CM5IO-sdcard.img
 ```
@@ -17,7 +17,7 @@ scripts/package.sh cm5io       # -> out/CM5IO/CM5IO-sdcard.img
 
 `scripts/build.sh <board> clean` 会先清空 `Build/` 和 `Conf/`。
 
-每次 push，CI 都会先获取下文介绍的设备树头文件镜像，再对每块板子运行这三个脚本。工作流文件是 [`.github/workflows/build.yml`](https://github.com/gahingwoo/edk2-rk3576/blob/main/.github/workflows/build.yml)。
+每次 push，CI 都会对每块板子运行这三个脚本。工作流文件是 [`.github/workflows/build.yml`](https://github.com/gahingwoo/edk2-rk3576/blob/main/.github/workflows/build.yml)。
 
 ## 每个脚本做什么
 
@@ -48,17 +48,10 @@ EDK2 核心的补丁放在 [`patches/`](https://github.com/gahingwoo/edk2-rk3576
 
 ### 设备树头文件镜像
 
-编译板级 DTS 需要上游内核的 `dt-bindings` 头文件和 Rockchip DTS 源文件，放在 `devicetree/mainline/upstream/`。`setup-host.sh` 不会获取它们。CI 用的方法是：
+编译板级 DTS 需要上游内核的 `dt-bindings` 头文件和 Rockchip DTS 源文件，放在 `devicetree/mainline/upstream/`。`setup-host.sh` 会用下面的脚本获取它们，内核提交写在脚本里：
 
 ```bash
-git clone --depth=1 --filter=blob:none --sparse \
-    https://github.com/torvalds/linux /tmp/linux
-git -C /tmp/linux sparse-checkout set \
-    include/dt-bindings arch/arm64/boot/dts/rockchip include/uapi/linux
-mkdir -p devicetree/mainline/upstream/src/arm64
-ln -sfn /tmp/linux/include devicetree/mainline/upstream/include
-ln -sfn /tmp/linux/arch/arm64/boot/dts/rockchip \
-        devicetree/mainline/upstream/src/arm64/rockchip
+scripts/fetch-linux-dt.sh
 ```
 
 `RockchipPkg.dec` 在 `[Includes]` 里列出了这两个目录，所以缺了它们时，构建会很早就失败，并给出清楚的错误。
