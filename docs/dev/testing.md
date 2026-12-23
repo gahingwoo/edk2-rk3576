@@ -38,10 +38,12 @@ message names that image.
 
 ### Release 0.6.3
 
-On 2026-12-23 the CI image of commit d06617f, the code of 0.6.3, ran on the
-TaishanPi 3M: written with the settings and partitions kept, a normal start
+On 2026-12-23 the CI image of commit d06617f, 0.6.3 without the HDMI fix of
+b41cc20, ran on the TaishanPi 3M: written with the settings and partitions kept, a normal start
 into Armbian, the RECOVERY key held at power on (MaskROM, then an eMMC read),
-and the key let go after 353 ms (a normal start). Not run: the list of systems
+and the key let go after 353 ms (a normal start). It started without a
+monitor and with one, and stopped once when HDMI was plugged in while it
+started, which is what b41cc20 fixes. Not run: that fix, the list of systems
 next to a Windows installer card, Windows on the TaishanPi 3M, the CM5-IO and
 the ROCK 4D.
 
