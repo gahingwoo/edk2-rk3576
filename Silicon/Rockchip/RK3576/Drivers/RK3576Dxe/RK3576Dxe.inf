@@ -115,6 +115,7 @@
   gRK3576TokenSpaceGuid.PcdPin40Supported
   gRK3576TokenSpaceGuid.PcdPin40UartDefault
   gRK3576TokenSpaceGuid.PcdPin40RhProxyDefault
+  gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault
   gRK3576TokenSpaceGuid.PcdHwWatchdogDefault
   gRK3576TokenSpaceGuid.PcdAcpiPwrKeySupported
   gRK3576TokenSpaceGuid.PcdAcpiPwrKeyDefault
@@ -174,6 +175,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi
   gRK3576TokenSpaceGuid.PcdPin40Uart
   gRK3576TokenSpaceGuid.PcdPin40RhProxy
+  gRK3576TokenSpaceGuid.PcdAcpiHibernate
   gRK3576TokenSpaceGuid.PcdHwWatchdog
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey
   gRK3576TokenSpaceGuid.PcdAcpiLeds

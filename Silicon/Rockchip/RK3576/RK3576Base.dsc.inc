@@ -531,6 +531,7 @@
   # OS (setup options, back PcdHwWatchdog, PcdAcpiPwrKey and PcdAcpiLeds
   # below): all off.  See RK3576.dec.
   #
+  gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault|0
   gRK3576TokenSpaceGuid.PcdHwWatchdogDefault|0
   gRK3576TokenSpaceGuid.PcdAcpiPwrKeyDefault|0
   gRK3576TokenSpaceGuid.PcdAcpiLedsDefault|0
@@ -662,6 +663,7 @@
   #
   # Hardware watchdog (WDAT), RK806 power button, board LEDs
   #
+  gRK3576TokenSpaceGuid.PcdAcpiHibernate|L"AcpiHibernate"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault
   gRK3576TokenSpaceGuid.PcdHwWatchdog|L"HwWatchdog"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdHwWatchdogDefault
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|L"AcpiPwrKey"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiPwrKeyDefault
   gRK3576TokenSpaceGuid.PcdAcpiLeds|L"AcpiLeds"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiLedsDefault

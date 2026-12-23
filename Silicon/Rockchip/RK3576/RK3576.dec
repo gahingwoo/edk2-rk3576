@@ -168,6 +168,10 @@
   gRK3576TokenSpaceGuid.PcdPin40UartDefault|0|UINT8|0x0001030A
   gRK3576TokenSpaceGuid.PcdPin40RhProxyDefault|0|UINT8|0x0001030B
   #
+  # The FACS, which Windows reads to hibernate (AcpiTables/Facs.aslc):
+  # "Hibernation (experimental)" (PcdAcpiHibernate, default
+  # PcdAcpiHibernateDefault).
+  gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault|0|UINT8|0x00010A20
   # Hardware watchdog for an ACPI OS (setup option PcdHwWatchdog, default
   # PcdHwWatchdogDefault, off): RK3576AcpiPlatformDxe prepares WDT_NS and
   # installs the WDAT (AcpiTables/Wdat.aslc) that Windows' in-box watchdog
@@ -328,6 +332,7 @@
   gRK3576TokenSpaceGuid.PcdPin40Uart|0|UINT8|0x00000307
   gRK3576TokenSpaceGuid.PcdPin40RhProxy|0|UINT8|0x00000308
   gRK3576TokenSpaceGuid.PcdUsbcDp|0|UINT8|0x00000309
+  gRK3576TokenSpaceGuid.PcdAcpiHibernate|0|UINT8|0x00000A20
   gRK3576TokenSpaceGuid.PcdHwWatchdog|0|UINT8|0x00000A00
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|0|UINT8|0x00000A01
   gRK3576TokenSpaceGuid.PcdAcpiLeds|0|UINT8|0x00000A02

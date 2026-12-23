@@ -306,6 +306,22 @@ SetupConfigTableVariables (
   }
 
   //
+  // AcpiHibernate: whether the FACS is installed (Facs.aslc).
+  //
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"AcpiHibernate",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status)) {
+    Status = PcdSet8S (PcdAcpiHibernate, FixedPcdGet8 (PcdAcpiHibernateDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  //
   // HwWatchdog: whether RK3576AcpiPlatformDxe prepares WDT_NS and installs
   // the WDAT for an ACPI OS (Wdat.aslc).
   //

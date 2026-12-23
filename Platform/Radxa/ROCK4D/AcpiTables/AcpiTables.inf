@@ -44,6 +44,9 @@
   Pin40RhProxy.asl
   $(RK_COMMON_ACPI_DIR)/Madt.aslc
   $(RK_COMMON_ACPI_DIR)/Fadt.aslc
+  # FACS, installed only when "Hibernation (experimental)" is on
+  # (PcdAcpiHibernate).
+  $(RK_COMMON_ACPI_DIR)/Facs.aslc
   $(RK_COMMON_ACPI_DIR)/Gtdt.aslc
   $(RK_COMMON_ACPI_DIR)/Spcr.aslc
   $(RK_COMMON_ACPI_DIR)/Mcfg.aslc
