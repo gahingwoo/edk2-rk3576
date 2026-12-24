@@ -207,14 +207,14 @@
   gRockchipTokenSpaceGuid.PcdNetworkTimeSyncDefault|1|UINT8|0x05000010
 
   #
-  # DefaultBootOs default (PlatformBootManagerLib, DefaultBoot.c): 0 the
+  # DefaultBootOs default (SystemPickerLib, DefaultBoot.c): 0 the
   # remembered entry (first Windows found), 1 to 4 Windows on eMMC, NVMe, SD,
   # USB, 5 Armbian (U-Boot), 255 off (BootOrder as the OS left it).
   #
   gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault|0|UINT8|0x05000012
 
   #
-  # Boot Settings "OS Selection Timeout" default (PlatformBootManagerLib,
+  # Boot Settings "OS Selection Timeout" default (SystemPickerLib,
   # OsPicker.c): seconds the system picker waits when there are two systems
   # or more to start, 1 to 30.
   #

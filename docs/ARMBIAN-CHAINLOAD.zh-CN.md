@@ -49,7 +49,7 @@ eMMC 用户区，512 字节扇区：
 | 8 | 版本，1 |
 | 12 | 目标：1 SD 卡 0x4000 处的 FIT；2 eMMC 槽位；3 eMMC 0x4000 处的 FIT |
 | 16 | 槽位扇区（目标 2 时为 0x10000，否则为 0） |
-| 20 | 保留 |
+| 20 | 到哪块盘上找系统：0 不限，1 SD 卡，2 eMMC，3 NVMe，4 SATA，5 USB；只有带 `OnceDrive/1` 字样的 SPL 才理会，它在 `/config/bootcmd` 里设置 `boot_targets` |
 | 508 | 第 0..507 字节的 CRC-32（IEEE，`crc32(0, ...)` / `CalculateCrc32`） |
 
 ## SPL 这边
@@ -92,6 +92,9 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 这就是 U-Boot 会启动的那块盘：它的 Rockchip 板子的 `boot_targets` 是 `mmc1 mmc0 nvme scsi usb`，SD 卡最先；在一块盘上，
 `bootflow scan` 只看带 legacy boot 属性的分区，没有时只看第一个（`BootEntryUBootStarts()`）。有 `armbianEnv.txt`、`armbian-release`
 或 `armbi*` 标签才叫 "Armbian"，否则叫 "Linux"。前面还有一块 U-Boot 可能启动的盘时，保留原来的名字。
+
+SPL 支持指定盘、并且不止一块盘上有系统时，列表里每块盘一项。它们是同一个 Boot#### 启动项：启动管理器通过易失变量
+`ArmbianOnceDrive` 告诉应用程序选了哪块盘。
 
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。

@@ -78,7 +78,7 @@ wait for us.
 | What Windows sees | `Silicon/Rockchip/RK3576/AcpiTables/`, the board's `AcpiTables/`, [ACPI](docs/dev/acpi.md) |
 | What Linux sees | `devicetree/mainline/`, `Silicon/Rockchip/RK3576/Drivers/FdtPlatformDxe/` |
 | The picture before the system starts | `Silicon/Rockchip/Drivers/Vop2Dxe/`, `Silicon/Rockchip/Library/DisplayLib/` |
-| Which system starts first | `Silicon/Rockchip/Library/PlatformBootManagerLib/` |
+| Which system starts first | `SystemPickerLib` of [edk2-extras](https://github.com/gahingwoo/edk2-extras); this firmware's part: `Silicon/Rockchip/Library/PlatformBootManagerLib/Systems.c` |
 | A menu text, English or Chinese | the `.uni` file next to the code; EDK2's own menus: `patches/` |
 
 How the parts fit together: [overview](docs/dev/overview.md).

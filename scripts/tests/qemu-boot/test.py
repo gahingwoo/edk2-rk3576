@@ -8,6 +8,7 @@ plugged in or not, and an HDMI port.
 
 SPDX-License-Identifier: BSD-2-Clause-Patent
 """
+import os
 import random
 import re
 import struct
@@ -76,7 +77,7 @@ def prepare(m, hdmi=(1920, 1080), panel=(800, 1280, 270), attached=False, rotati
     m.vars.damage = store
 
 
-def windows(m, name, more=()):
+def windows(m, name, more=(), mib=6):
     files = {
         "EFI/Microsoft/Boot/bootmgfw.efi": m.options.loader,
         "EFI/Microsoft/Boot/BCD": bcd(name),
@@ -84,7 +85,7 @@ def windows(m, name, more=()):
         "qemutest.txt": name.encode(),
     }
     files.update(more)
-    return Partition(files)
+    return Partition(files, mib=mib)
 
 
 def installer(m):
@@ -608,9 +609,9 @@ def uboot_fit():
                        len(names), len(tree)) + b"\0" * 16 + tree + names
 
 
-def emmc(*partitions):
+def emmc(*partitions, spl=b"ArmbianOnce/1"):
     """The eMMC, with an SPL that takes requests and a U-Boot in the slot."""
-    return Disk("mmio", partitions, areas={100: b"ArmbianOnce/1", SLOT: uboot_fit()})
+    return Disk("mmio", partitions, areas={100: spl, SLOT: uboot_fit()})
 
 
 ARMBIAN_DEFAULT = [("DefaultBootOs", b"\5", FORMSET)]
@@ -820,6 +821,42 @@ def start_last_two_windows(m):
     m.qmp("system_reset")
     m.expect("the system that ran last instead of the default", timeout=40)
     m.expect(r'starting Boot[0-9A-F]+ "%s \(\w+\)" \(the default\)' % name)
+
+
+def requested_drive(m):
+    """ArmbianOnce.h: ARMBIAN_ONCE_REQUEST.Drive on the eMMC, disks[0]."""
+    with open(os.path.join(m._scratch, "disk0"), "rb") as f:
+        f.seek(0x3FFF * 512)
+        magic, _, _, _, drive = struct.unpack("<8sIIII", f.read(24))
+    if magic != b"ARMBONCE":
+        raise qemuboot.Failed("no request on the eMMC")
+    return drive
+
+
+def two_armbians(m):
+    return [emmc(windows(m, "Windows 11", mib=12), armbian(bootable=True), spl=b"ArmbianOnce/1\0OnceDrive/1"),
+            on("nvme")]
+
+
+@case("armbian-choose", disks=two_armbians)
+def armbian_choose(m):
+    """An entry for each drive, and the SPL is asked for the chosen one."""
+    m.start()
+    m.expect(SHOWN % 3)
+    m.expect(r"Armbian \(eMMC\)")
+    number = m.expect(r"(\d)\. Armbian \(NVMe\)").group(1)
+    m.screenshot("list")
+    m.send(number)
+    m.expect("It starts the system on the NVMe drive")
+    m.expect("Request written")
+    if requested_drive(m) != 3:
+        raise qemuboot.Failed("the request is for drive %d" % requested_drive(m))
+    # and the first one, which leaves U-Boot its own order
+    m.expect(SHOWN % 3, timeout=40)
+    m.send(m.expect(r"(\d)\. Armbian \(eMMC\)").group(1))
+    m.expect("Request written", refuse="It starts the system on")
+    if requested_drive(m) != 0:
+        raise qemuboot.Failed("the request is for drive %d" % requested_drive(m))
 
 
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----

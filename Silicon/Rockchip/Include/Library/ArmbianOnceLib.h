@@ -123,6 +123,16 @@ ArmbianOnceSpiSplTakesRequests (
   );
 
 /**
+  TRUE if the SPL (on the eMMC, or in the SPI NOR) can send the other U-Boot to
+  one drive: ARMBIAN_ONCE_REQUEST.Drive.  Reads all of the SPL.
+**/
+BOOLEAN
+EFIAPI
+ArmbianOnceSplTakesDrive (
+  VOID
+  );
+
+/**
   TRUE if the eMMC slot is on the disk and in no partition other than the
   firmware region.  On FALSE because of a partition, its first and last
   sector are returned (both 0 when the disk is too small).

@@ -52,7 +52,7 @@ scripts/tests/run.sh          # ACPI 表、平台文件、驱动逻辑：1 分�
 | Windows 看到的硬件 | `Silicon/Rockchip/RK3576/AcpiTables/`，板子的 `AcpiTables/`，[ACPI](docs/dev/acpi.zh-CN.md) |
 | Linux 看到的硬件 | `devicetree/mainline/`、`Silicon/Rockchip/RK3576/Drivers/FdtPlatformDxe/` |
 | 系统启动前的画面 | `Silicon/Rockchip/Drivers/Vop2Dxe/`、`Silicon/Rockchip/Library/DisplayLib/` |
-| 先启动哪个系统 | `Silicon/Rockchip/Library/PlatformBootManagerLib/` |
+| 先启动哪个系统 | [edk2-extras](https://github.com/gahingwoo/edk2-extras) 的 `SystemPickerLib`；本固件自己的部分：`Silicon/Rockchip/Library/PlatformBootManagerLib/Systems.c` |
 | 菜单的中英文 | 代码旁边的 `.uni` 文件；EDK2 自带的菜单在 `patches/` |
 
 各部分怎样配合：[overview](docs/dev/overview.md)（英文）。

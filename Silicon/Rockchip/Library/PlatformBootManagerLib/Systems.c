@@ -114,19 +114,55 @@ SystemsHideGpu (
   return PcdSetBoolS (PcdAcpiGpuHideOnce, Hide);
 }
 
+STATIC
+BOOLEAN
+EFIAPI
+SystemsUBootTakesDrive (
+  VOID
+  )
+{
+  return ArmbianOnceSplTakesDrive ();
+}
+
+/**
+  Volatile: it is for ArmbianOnce, which is started next.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+SystemsSendUBootTo (
+  IN BOOT_ENTRY_DRIVE  Drive
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Value;
+
+  Value  = (UINT8)Drive;
+  Status = gRT->SetVariable (
+                  ARMBIAN_ONCE_DRIVE_VARIABLE,
+                  &gRockchipArmbianOnceFileGuid,
+                  (Drive != BootEntryDriveUnknown) ? EFI_VARIABLE_BOOTSERVICE_ACCESS : 0,
+                  (Drive != BootEntryDriveUnknown) ? sizeof (Value) : 0,
+                  &Value
+                  );
+  return ((Drive == BootEntryDriveUnknown) && (Status == EFI_NOT_FOUND)) ? EFI_SUCCESS : Status;
+}
+
 STATIC SYSTEM_PICKER_PLATFORM  mSystems = {
-  .Board         = mBoard,
-  .Link          = PROJECT_LINK,
-  .LinkMore      = PROJECT_LINK_MORE,
-  .Qr            = mProjectQr,
-  .QrSize        = PROJECT_QR_SIZE,
-  .SettingsGuid  = &gRK3576DxeFormSetGuid,
-  .DriveOf       = SystemsDriveOf,
-  .HasTouchKeys  = SystemsHaveTouchKeys,
-  .ProbeUBoot    = SystemsProbeUBoot,
-  .WindowsHasGpu = SystemsWindowsHasGpu,
-  .HideGpu       = SystemsHideGpu,
-  .NoLateUBoot   = TRUE
+  .Board           = mBoard,
+  .Link            = PROJECT_LINK,
+  .LinkMore        = PROJECT_LINK_MORE,
+  .Qr              = mProjectQr,
+  .QrSize          = PROJECT_QR_SIZE,
+  .SettingsGuid    = &gRK3576DxeFormSetGuid,
+  .DriveOf         = SystemsDriveOf,
+  .HasTouchKeys    = SystemsHaveTouchKeys,
+  .ProbeUBoot      = SystemsProbeUBoot,
+  .WindowsHasGpu   = SystemsWindowsHasGpu,
+  .HideGpu         = SystemsHideGpu,
+  .UBootTakesDrive = SystemsUBootTakesDrive,
+  .SendUBootTo     = SystemsSendUBootTo,
+  .NoLateUBoot     = TRUE
 };
 
 VOID

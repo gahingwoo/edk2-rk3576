@@ -59,7 +59,7 @@ the SPL):
 | 8 | version, 1 |
 | 12 | target: 1 SD card FIT at 0x4000; 2 eMMC slot; 3 eMMC FIT at 0x4000 |
 | 16 | slot sector (0x10000 for target 2, else 0) |
-| 20 | reserved |
+| 20 | drive to look for the system on: 0 any, 1 SD card, 2 eMMC, 3 NVMe, 4 SATA, 5 USB; only an SPL with the text `OnceDrive/1` acts on it, by setting `boot_targets` in `/config/bootcmd` |
 | 508 | CRC-32 (IEEE, `crc32(0, ...)` / `CalculateCrc32`) of bytes 0..507 |
 
 ## The SPL side
@@ -103,7 +103,7 @@ firmware.
 
 `Silicon/Rockchip/Applications/ArmbianOnce` is built into boards that set
 `RK_ARMBIAN_ONCE_ENABLE` (TaishanPi 3M, ROCK 4D, CM5-IO). On every boot, after disks connect,
-`PlatformBootManagerLib` connects the SD controller and calls
+`Systems.c` connects the SD controller and calls
 `ArmbianOnceProbe()` (`ArmbianOnceLib`). The option is listed when the SPL
 takes requests and an arm64 U-Boot FIT (`os = "u-boot"`, `arch = "arm64"`,
 no image for another architecture) is at sector 0x4000 of the SD card, the
@@ -122,12 +122,16 @@ SD card the option is named `SD card U-Boot (<system>)`, `<system>` from
 sector or two of the eMMC, and with a U-Boot found it opens a few files.
 
 The list of systems and Boot Settings show the drive instead: "Armbian (NVMe)",
-detail "via U-Boot" (`PlatformArmbianName()`). It is the drive that U-Boot
+detail "via U-Boot" (`PlatformArmbianName()` of edk2-extras' `SystemPickerLib`). It is the drive that U-Boot
 starts: `boot_targets` of its Rockchip boards is `mmc1 mmc0 nvme scsi usb`, SD
 card first, and on a disk `bootflow scan` looks at the partitions with the
 legacy boot attribute, else at the first (`BootEntryUBootStarts()`).
 "Armbian" needs `armbianEnv.txt`, `armbian-release` or a label `armbi*`, else
 it is "Linux". When a drive U-Boot may start comes before, the plain name stays.
+
+With such an SPL and systems on more than one drive, the list has an entry for
+each. They are the same Boot#### option: the boot manager leaves the drive in
+the volatile variable `ArmbianOnceDrive` for the application.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
 (too slow for every boot), so Armbian living only in an eMMC partition gets
