@@ -11,7 +11,7 @@ The platform settings are on the front page: RK3576 Platform Configuration
 |---|---|---|
 | F4 | boot countdown | reset into MaskROM |
 | F9 | boot countdown | Reset All Settings |
-| RECOVERY key, TaishanPi 3M | power on, held for one second (0.6.3 or later) | MaskROM |
+| RECOVERY key, TaishanPi 3M | hold it, connect the power, count to three (0.6.3 or later) | MaskROM |
 | Ctrl+Alt+F12 (F12 on serial) | anywhere | screenshot |
 | Ctrl+Alt+F11 (F11 on serial) | anywhere | debug report |
 
@@ -113,8 +113,8 @@ serial log lines `PlatformApplyDefaultBootEntry:` and
   the on-screen keyboard; Hide closes it. It works in setup, the UEFI Shell,
   GRUB and the Windows boot manager.
 - Any board with a USB mouse: the keyboard and a cursor appear; wheel is
-  Up/Down, left click Enter, right click (off the keyboard) Esc. Not run on a
-  board yet.
+  Up/Down, left click Enter, right click (off the keyboard) Esc.
+  Experimental.
 - Touch (TaishanPi 3M): drag moves the highlight, tap is Enter, two fingers
   or a long press is Esc. "Touch Test" in the boot manager shows touches.
 

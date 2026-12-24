@@ -22,15 +22,26 @@
 
 | 板子 | 最近一次 | 说明 |
 |---|---|---|
-| TaishanPi 3M | 2026-12-23 的 0.6.2 | 由固件从 eMMC 默认启动 Armbian（vendor 内核），由一位测试者在 Windows 电脑上用 Maskrom Studio 写入。Windows 11 23H2：到 2026-11-24 为止的 `main` |
+| TaishanPi 3M | 2026-12-24 的 0.6.3 | 见下文。2026-12-23 的 0.6.2：从 eMMC 默认启动 Armbian（vendor 内核），由一位测试者在 Windows 电脑上用 Maskrom Studio 写入 |
 | CM5-IO | 固件 0.5.0 或更新 | Windows 10 和 11，各项功能见 [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/blob/main/README.zh-CN.md) 的状态表 |
 | ROCK 4D | 2026-11-26 的 `main` | 从 NVMe 启动 Windows 11 23H2（用 Maskrom Studio 安装），12 GB 板。Fedora 最后一次是在 0.2.1 之后跑的；0.2.1 的 SPL 由一位用户在 v1.12 板子（XMC 闪存）上跑过 |
 
 ### 0.6.3 正式版
 
-2026-12-23 在 TaishanPi 3M 上跑过提交 d06617f 的 CI 映像，即还没有 b41cc20 那个 HDMI 修复的 0.6.3：保留设置和分区写入、正常启动进 Armbian、
-上电时按住 RECOVERY 键（进入 MaskROM 并读出 eMMC）、按 353 毫秒就松开（正常启动）。不接和接着显示器都能启动；有一次在启动过程中插上 HDMI 时停住，b41cc20 修的就是它。最终文件跑过什么，见正式版说明。没有跑过：
-TaishanPi 3M 上的 Windows、CM5-IO 和 ROCK 4D。
+都在同一块 JLCLab (LCKFB) TaishanPi 3M 上。
+
+2026-12-24，用正式版文件：
+
+- 保留设置和分区表写入，读回一致；
+- 不接显示器启动，接着 HDMI 启动；
+- 五次在固件启动过程中插上 HDMI，其中两次插上、拔掉、再插上；
+- 插着安装卡时的系统列表：Armbian (U-Boot)、Windows 和 "Windows installer (SD)"；从列表启动 Armbian，拔掉安装盘后直接启动 Armbian
+  （列表里的 Windows 是一个做成 Windows 磁盘样子的测试 U 盘）；
+- 用 Maskrom Studio 的开发版把 Windows 11 23H2（22631）写到 eMMC。安装自己进行到首次开机设置，用 woa-rockchip 0.8.1 的显卡驱动时停在白屏。
+  换上修好的显卡驱动后进入桌面；那时板子上的固件已经是之后的一个测试构建。
+
+2026-12-23，用提交 d06617f（还没有 HDMI 修复 b41cc20 的 0.6.3）：上电时按住 RECOVERY 键（进入 MaskROM 并读出 eMMC），
+按 353 毫秒就松开（正常启动），以及正常启动进 Armbian。
 
 ## 只在 TaishanPi 3M 上跑过
 

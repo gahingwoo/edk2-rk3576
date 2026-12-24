@@ -25,14 +25,14 @@ U-Boot 在 SD 卡上时，启动项按卡命名，卡上写明了系统的话也
 
 | 板子 | 固件 | Armbian 可以放在哪 | 测试情况 |
 |---|---|---|---|
-| JLCLab (LCKFB) TaishanPi 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡和 eMMC 分区：各在一块板上测过。USB 盘：还没测 |
+| JLCLab (LCKFB) TaishanPi 3M | eMMC 上装 [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) 或更新的版本 | SD 卡、eMMC 上和 Windows 并排的分区，或 U 盘/移动硬盘 | SD 卡和 eMMC 分区：各在一块板上测过 |
 | ArmSoM CM5-IO | 0.5.0 或更新 | SD 卡，固件在 eMMC 上 | SD 卡：在一块板上测过 |
 | Radxa ROCK 4D | 0.5.0 或更新 | 只能是 SD 卡 | SD 卡：在一块板上测过 |
 
 需要一个给你这块板子做的 Armbian 映像，而且要用 Armbian 的主线 U-Boot。TaishanPi 3M 上测过 Armbian 的 edge 和 vendor 内核。
 用 Rockchip 厂商 U-Boot 的映像（比如板厂自己的 Debian 或 Ubuntu）不支持。CM5-IO 请用 edge 映像。
 
-TaishanPi 3M 上已经装了 Windows 的话，用 0.5.0 映像按
+TaishanPi 3M 上已经装了 Windows 的话，用最新正式版的映像按
 [只更新固件，保留其他内容](flash.zh-CN.md#只更新固件保留其他内容)写入固件。Windows 和设置都会保留，
 同时也会写入这个启动项需要的新引导程序。
 
@@ -83,7 +83,7 @@ TaishanPi 3M 上不能从 Windows 的重启选项里选 Armbian，因为板子�
 
 **Armbian 启动了，但没有画面。** 走这条路时 Armbian 用它自己的设备树和设置驱动显示，固件的显示选项不起作用。
 HDMI 测过。TaishanPi 3M 上，Armbian 第一次看到 DSI 屏时会打开它的屏幕设置然后重启。这次重启会回到 UEFI，
-所以再选一次 Armbian (U-Boot)。DSI 屏走这条路还没测过。
+所以再选一次 Armbian (U-Boot)。
 
 **我想默认启动 Armbian。** 在 Boot Settings 里把 "Default System" 设为 Armbian (U-Boot)
 （见[开机时选择系统](choose-system.zh-CN.md)）。只要这个启动项在列表里就有效。

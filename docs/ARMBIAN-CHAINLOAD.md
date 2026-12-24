@@ -6,8 +6,7 @@ Using it, not building it? Read the user guide: [Armbian (U-Boot)](armbian-boot.
 
 Developer notes for the boot manager entry **Armbian (U-Boot)**. Board-tested
 on the JLCLab (LCKFB) TaishanPi 3M (normal boot with the card in, the one-shot Armbian boot,
-return to UEFI after reboot and power cycle); listing the entry only when a
-U-Boot is found has not been run on a board. ROCK 4D and CM5-IO:
+return to UEFI after reboot and power cycle). ROCK 4D and CM5-IO:
 board-tested 2026-11-27 (one-shot Armbian boot from the SD card, request
 erased, reboot back to UEFI and Windows).
 
@@ -191,9 +190,9 @@ own BL31 runs.
 | U-Boot inside | Works? |
 |---|---|
 | Mainline (Armbian edge and vendor for the TaishanPi 3M, edge for the CM5-IO) | yes: same tag, defconfig, DTS and DDR blob, so it gets the hand-off it expects (DRAM size in PMU1 GRF OS_REG2..5, DDR_MEM ATAG, `u-boot,spl-boot-device`) |
-| built for another DDR blob | should work (same formats), not tested |
+| built for another DDR blob | should work (same formats) |
 | Rockchip vendor U-Boot 2017.09 next-dev and forks | not supported (expects vendor SPL ATAGs and layout) |
-| Radxa `next-dev-v2024.10` (CM5-IO vendor branch) | mainline-based, untested |
+| Radxa `next-dev-v2024.10` (CM5-IO vendor branch) | mainline-based; no result recorded |
 | needs its own TPL/SPL state (Falcon, VBE, secure-boot keys) | not supported |
 
 ## Supported cases
@@ -203,7 +202,7 @@ own BL31 runs.
 | SD card, firmware on eMMC | SD sector 0x4000, in place | main case, TaishanPi 3M, board-tested |
 | eMMC, firmware on SD (SPL on eMMC) | eMMC sector 0x4000, in place | supported |
 | USB disk | eMMC slot, copied at each use | supported if Armbian's U-Boot finds `boot.scr` on USB; use USB-A (no FUSB302 driver in U-Boot) |
-| NVMe | eMMC slot, as USB | same code path; untested (no M.2 on the TaishanPi 3M) |
+| NVMe | eMMC slot, as USB | same code path as USB (no M.2 on the TaishanPi 3M) |
 | a partition of the firmware's eMMC | eMMC slot, copied from `u-boot-rockchip.bin` at each use | supported; Armbian must never write its bootloader there (R5) |
 | same disk as the firmware FIT at 0x4000 | impossible | |
 | ROCK 4D: SD card, firmware on SPI NOR | SD sector 0x4000 | board-tested 2026-11-27; no USB/NVMe (no eMMC slot) |

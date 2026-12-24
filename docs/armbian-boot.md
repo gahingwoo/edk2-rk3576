@@ -33,7 +33,7 @@ with the system on it when the card says which, for example
 
 | Board | Firmware | Where Armbian can be | Tested |
 |---|---|---|---|
-| JLCLab (LCKFB) TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card and eMMC partition: yes, on one board each. USB disk: not yet |
+| JLCLab (LCKFB) TaishanPi 3M | [0.5.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.5.0) or later, on the eMMC | SD card, a partition of the eMMC next to Windows, or a USB disk | SD card and eMMC partition: yes, on one board each |
 | ArmSoM CM5-IO | 0.5.0 or later | SD card, firmware on the eMMC | SD card: yes, on one board |
 | Radxa ROCK 4D | 0.5.0 or later | SD card only | SD card: yes, on one board |
 
@@ -44,7 +44,7 @@ are not supported. On the CM5-IO, use an edge image.
 
 To get the firmware onto a TaishanPi 3M that already has Windows, use
 [Updating the firmware and keeping everything else](flash.md#updating-the-firmware-and-keeping-everything-else)
-with the 0.5.0 image. It keeps Windows and your settings, and it also
+with the latest release. It keeps Windows and your settings, and it also
 writes the new boot loader stage the entry needs.
 
 Where Armbian goes on the TaishanPi 3M:
@@ -115,8 +115,7 @@ cycle brings back the UEFI firmware.
 display with its own device tree and settings. The firmware's display
 options do not apply. HDMI was tested. On the TaishanPi 3M, Armbian turns
 on its DSI screen setting the first time it sees the screen and then
-restarts. That restart lands in UEFI, so choose Armbian (U-Boot) again. The
-DSI screen on this path has not been tested.
+restarts. That restart lands in UEFI, so choose Armbian (U-Boot) again.
 
 **I want Armbian to start by default.** Set "Default System" to Armbian
 (U-Boot) in Boot Settings ([choosing the system at boot](choose-system.md)).

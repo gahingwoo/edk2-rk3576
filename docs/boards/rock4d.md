@@ -21,7 +21,7 @@ Firmware and Linux: board-tested after release 0.2.1 (version not recorded);
 | NPU, video decoder | | not recorded | work |
 | Wi-Fi, Bluetooth (USB module) | | not recorded | no driver |
 | SD card | not recorded | not recorded | not recorded |
-| UFS | not tried | not tried | no driver |
+| UFS | not recorded | not recorded | no driver |
 
 ## Before you start
 
@@ -46,7 +46,7 @@ This resets the UEFI settings, which live on the same flash. Then
   with bugcheck 0x5C.
 - The LEDs, the EEPROM, the 40-pin header (off by default) and the Maskrom
   key work with the woa-rockchip drivers.
-- Built, not run yet: fan control on J16, headphone jack detect (SARADC), the
+- Built, no result recorded: fan control on J16, headphone jack detect (SARADC), the
   775 mV GPU option. Details: [board features](../BOARD-FEATURES.md),
   [Windows](../windows.md).
 

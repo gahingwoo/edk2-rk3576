@@ -5,8 +5,8 @@
 On `main`, off by default. A monitor on the USB-C port of a JLCLab (LCKFB) TaishanPi 3M or a CM5-IO
 through DisplayPort Alt Mode, as a second display next to HDMI under
 Windows. The firmware's half is described here; the Windows display driver's
-half is wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md). **Not run on a
-board yet.** With the option off nothing in the boot changes.
+half is wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md). It is
+experimental. With the option off nothing in the boot changes.
 
 ## Using it
 

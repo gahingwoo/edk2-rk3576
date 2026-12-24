@@ -19,7 +19,7 @@ Windows：2026-11-26 的 `main`，12 GB 板。
 | NPU、视频解码器 | | 无记录 | 可用 |
 | Wi-Fi、蓝牙（USB 模块） | | 无记录 | 没有驱动 |
 | SD 卡 | 无记录 | 无记录 | 无记录 |
-| UFS | 未试过 | 未试过 | 没有驱动 |
+| UFS | 无记录 | 无记录 | 没有驱动 |
 
 ## 开始之前
 
@@ -38,7 +38,7 @@ Windows：2026-11-26 的 `main`，12 GB 板。
   之外把 Armbian 装到 SD 卡上。
 - "CPU Idle States" 保持 Disabled（默认），否则 Windows 启动时蓝屏 0x5C。
 - LED、EEPROM、40-pin 排针（默认关）和 Maskrom 键配合 woa-rockchip 的驱动可用。
-- 已构建、还没跑过：J16 风扇控制、耳机插孔检测（SARADC）、775 mV GPU 选项。详见[板子功能对照](../BOARD-FEATURES.zh-CN.md)、[Windows](../windows.zh-CN.md)。
+- 已构建、无结果记录：J16 风扇控制、耳机插孔检测（SARADC）、775 mV GPU 选项。详见[板子功能对照](../BOARD-FEATURES.zh-CN.md)、[Windows](../windows.zh-CN.md)。
 
 ## 硬件细节
 

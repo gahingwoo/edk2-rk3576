@@ -30,7 +30,7 @@ Windows 10 (eMMC) starts in 3 s
 
 - Up/Down and Enter, or the keys 1 to 9, start an entry. So does a tap or a
   click on it. A key, a finger or the mouse stops the countdown.
-- "no graphics driver, once" (after 0.6.4) is for a Windows that hangs
+- "no graphics driver, once" (0.7.0 or later) is for a Windows that hangs
   because of its graphics driver: this start uses the basic display driver of
   Windows, the next one the graphics driver again. With one Windows and no
   list, set "Windows graphics driver" to "Off, next start only" in RK3576

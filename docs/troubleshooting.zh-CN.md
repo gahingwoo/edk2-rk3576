@@ -6,9 +6,9 @@
 
 | 问题 | 解决办法 |
 |---|---|
-| 看不到 MaskROM 设备（`2207:350e`） | JLCLab (LCKFB) TaishanPi 3M：上电前短接 `MSK` 焊盘，用标着 `OTG+DP` 的 USB-C 口。ROCK 4D：用 USB-A 对 USB-A 线接上方的 USB 3.0 口（USB-C 没有数据线）。CM5-IO：用 USB-C 口，不要接别的东西。请用 Linux 或 macOS；Windows 上目前只能写入[一部分内容](flash.zh-CN.md#让板子进入-maskrom)。 |
+| 看不到 MaskROM 设备（`2207:350e`） | JLCLab (LCKFB) TaishanPi 3M：用标着 `OTG+DP` 的 USB-C 口。固件是 0.6.3 或更新时，按住 RECOVERY 键，接上电源，数到三再松开；没有这个固件时改为短接 `MSK` 焊盘。ROCK 4D：用 USB-A 对 USB-A 线接上方的 USB 3.0 口（USB-C 没有数据线）。CM5-IO：用 USB-C 口，不要接别的东西。请用 Linux 或 macOS；Windows 上目前只能写入[一部分内容](flash.zh-CN.md#让板子进入-maskrom)。 |
 | Windows：Maskrom Studio 提示开发板用的是 WinUSB 驱动，或没有驱动 | 应用需要瑞芯微自己的驱动。[删除 WinUSB，安装 DriverAssistant](flash.zh-CN.md#让板子进入-maskrom)。 |
-| `Opening loader failed` | `db` 用了 `binaries/rk3576_ddr.bin`。要用 RKLD loader（开头是 `LDR `），比如 rkbin 的 `rk3576_spl_loader_*.bin`。 |
+| `Opening loader failed` | `db` 用了 `binaries/rk3576_ddr.bin`。请用 [`rk3576_spl_loader.bin`](https://flash.gahingwoo.com/rk3576_spl_loader.bin)。 |
 | `db` 之后马上报 `Write LBA failed` | 等几秒再写一次。 |
 | 写完后启动的还是旧固件 | 写入没到 100%。`rd` 之前重新写。 |
 | CM5-IO 不从 SD 卡启动 | BootROM 先试 eMMC；只有 eMMC 上没有引导程序时才用 SD 卡。TaishanPi 3M 单独一张 SD 卡永远启动不了（见[刷写固件](flash.zh-CN.md#jlclab-lckfb-taishanpi-3m)）。 |
@@ -18,6 +18,8 @@
 | TaishanPi 3M 屏幕只亮背光，触摸能用 | DSI 排线松了。断电后重新插好。 |
 | Ventoy 做的 U 盘启动不了 WinPE | Ventoy 的 UDF 驱动在本固件上会触发同步异常。直接写入 WinPE 映像。 |
 | Windows 11 24H2 启动不了 | RK3576 是 ARMv8.0，24H2 需要 ARMv8.1。用 23H2。 |
+| TaishanPi 3M：Windows 首次开机设置停在白屏 | 驱动包 0.8.1 的问题（见[已知问题](known-issues.zh-CN.md)）。用更新的 woa-rockchip 驱动包安装。 |
+| 启动过程中插上 HDMI 后黑屏，只有一个键盘图标 | 把固件更新到 0.6.3 或更新。 |
 | Windows 启动时蓝屏 0x5C | 在设置里把 "CPU Idle States" 设为 Disabled（默认值）。 |
 | ROCK 4D 的 Windows：以太网有链路，拿不到 DHCP 地址 | 把固件更新到 0.5.0 或更新（它会设置 RTL8211F 的 RGMII 延时）。 |
 
