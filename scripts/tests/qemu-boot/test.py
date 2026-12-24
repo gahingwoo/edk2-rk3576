@@ -869,7 +869,7 @@ def usb_disk(m):
 
 
 F3 = "\x1bOR"
-USB_ENTRY = r"5\. Connect this board's disks to a computer"
+USB_ENTRY = r"6\. Connect this board's disks to a computer"
 USB_PAGES = "UsbDiskMode: pages opened"
 
 
@@ -902,7 +902,7 @@ def usb_disk_picker(m):
     m.screenshot("back")
     m.quiet(10)                                         # no countdown any more
     m.refuse("PlatformPickOs: starting")
-    m.send("5")
+    m.send("6")
     usb_pages(m)
     m.send(DOWN, UP, ENTER, gap=1)
     m.expect(r"UsbDiskMode: NVMe, \d+ blocks of 512 bytes, read only", timeout=20)
