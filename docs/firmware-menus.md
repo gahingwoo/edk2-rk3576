@@ -10,6 +10,7 @@ The platform settings are on the front page: RK3576 Platform Configuration
 | Key | When | Does |
 |---|---|---|
 | F4 | boot countdown | reset into MaskROM |
+| Power key (CM5-IO, ROCK 4D) | anywhere, held for 1 second | power off; in USB disk mode it asks first |
 | F9 | boot countdown | Reset All Settings |
 | RECOVERY key, TaishanPi 3M | hold it, connect the power, count to three (0.6.3 or later) | MaskROM |
 | Ctrl+Alt+F12 (F12 on serial) | anywhere | screenshot |
