@@ -278,6 +278,11 @@
   # setup option exists on this board and is off by default.
   gRK3576TokenSpaceGuid.PcdAcpiLedsSupported|TRUE
 
+  # "Video encoder (experimental)": the encoder core is in the RK3576, with
+  # nothing on the board in its way (Venc.asl).  Off by default: it has run
+  # on the TaishanPi 3M only, not on this board.
+  gRK3576TokenSpaceGuid.PcdAcpiVencSupported|TRUE
+
   #
   # HDMI audio: at ExitBootServices, mclk_sai6 = 12.288 MHz and the HDMI
   # controller set up for 48 kHz 2-channel L-PCM (DwHdmiQpAudio.c), and
