@@ -360,13 +360,14 @@ def decode_ifr(ifr, strings, module):
                 if to_formset is None or (formset and to_formset == formset['guid']):
                     refs.append((form, struct.unpack_from('<H', b, 13)[0]))
         elif op in (0x05, 0x06, 0x07, 0x1C, 0x23):   # ONE_OF CHECKBOX NUMERIC STRING ORDERED_LIST
-            prompt, _help, qid, vid, voff, qflags = struct.unpack_from('<HHHHHB', b, 2)
+            prompt, help_id, qid, vid, voff, qflags = struct.unpack_from('<HHHHHB', b, 2)
             kind = {0x05: 'oneof', 0x06: 'checkbox', 0x07: 'numeric', 0x1C: 'string', 0x23: 'orderedlist'}[op]
             q = {'kind': kind, 'prompt_id': prompt, 'vid': vid, 'offset': voff, 'form': form, 'buffer': buffers.get(vid),
                  'reset': bool(qflags & 0x10), 'readonly': bool(qflags & 0x01), 'options': [],
                  'suppress': [p['ops'] for k, p in stack if k == 'suppress'],
                  'grayout': [p['ops'] for k, p in stack if k == 'grayout']}
             q['prompt'] = text(prompt) or {}
+            q['help'] = text(help_id) or {}
             q['prompt_text'] = q['prompt'].get('en-US') or f'question {prompt}'
             if op in (0x05, 0x07):
                 f = b[13]
@@ -548,6 +549,7 @@ def settings_from_formset(formset, varstores, forms, refs, questions, pcds, modu
         s = {
             'id': vs['name'] if q['offset'] == 0 and q['width'] == vs['size'] else f'{vs["name"]}@{q["offset"]}',
             'prompt': q['prompt'],
+            'help': q.get('help', {}),
             'menu': path(q['form']),
             'variable': {'name': vs['name'], 'guid': vs['guid'], 'attributes': vs['attributes'],
                          'attributeNames': attr_names(vs['attributes']), 'size': vs['size']},

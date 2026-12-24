@@ -112,6 +112,8 @@ class BootSettingsVariables(unittest.TestCase):
         self.assertEqual((o['type'], o['min'], o['max'], o['step'], o['default']), ('numeric', 0, 30, 1, 3))
         self.assertEqual(o['grayedOutWhen'], ['BootStyle@0 == 1'])
         self.assertEqual(o['prompt'], {'en-US': 'OS Selection Timeout'})
+        # the fixture's questions carry help id 0: no string, so no help
+        self.assertEqual(o['help'], {})
 
     def test_boot_style(self):
         o = self.opts['BootStyle']
