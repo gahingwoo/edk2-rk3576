@@ -21,6 +21,13 @@
 #include "rk3576-armsom-cm5-io.dts"
 
 /*
+ * The NPU for Linux (experimental, not run on this board).
+ * vdd_npu_s0 is the RK806's dcdc-reg2 on the CM5 module as on the TaishanPi
+ * 3M (rk3576-armsom-cm5.dtsi).
+ */
+#include "rk3576-uefi-npu.dtsi"
+
+/*
  * combphy0_ps: When used as USB3 lane for DRD0 (USB-C), enable here.
  * The base DTS already has combphy0_ps = okay for PCIe mode.
  * This is a no-op if already enabled; harmless to repeat.
