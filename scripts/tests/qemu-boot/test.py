@@ -751,6 +751,68 @@ for shown, setup in (
                      variables=ARMBIAN_DEFAULT if default else [], language=code, **setup)
 
 
+# ---- "Start Last System Again" ----
+
+def with_armbian(m):
+    return [emmc(windows(m, "Windows 11"), armbian(bootable=True))]
+
+
+START_LAST = [("StartLast", b"\1", FORMSET)]
+
+
+def pick(m, name):
+    m.expect(SHOWN % 2, timeout=40)
+    m.send(m.expect(r"(\d)\. " + name).group(1))
+
+
+@case("start-last-off", disks=with_armbian, picker_timeout=4)
+def start_last_off(m):
+    """As it comes: a restart of Armbian goes to the default."""
+    m.start()
+    pick(m, r"Armbian \(eMMC\)")
+    m.expect("Request written")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40, refuse="is the last system now")
+
+
+@case("start-last-armbian", disks=with_armbian, picker_timeout=4, variables=START_LAST)
+def start_last_armbian(m):
+    m.start()
+    pick(m, r"Armbian \(eMMC\)")
+    m.expect(r'"Armbian \(U-Boot\)" is the last system now: Success')
+    m.expect("Request written")
+    # it restarts itself: again Armbian, and nothing more is stored
+    m.expect(r'starting Boot[0-9A-F]+ "Armbian \(eMMC\)" \(the default\)', timeout=40)
+    m.expect("Request written", refuse="is the last system now")
+    # Windows is chosen: from then on Windows
+    pick(m, "Windows 11")
+    m.expect(r'"Windows 11" is the last system now: Success')
+    m.expect("TESTLOADER: done")
+    m.qmp("system_reset")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40)
+
+
+@case("start-last-windows", disks=with_armbian, picker_timeout=4, variables=START_LAST + ARMBIAN_DEFAULT)
+def start_last_windows(m):
+    """Windows restarts for an update, and Armbian is the default."""
+    m.start()
+    pick(m, "Windows 11")
+    m.expect("TESTLOADER: done")
+    m.qmp("system_reset")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40)
+
+
+@case("start-last-two-windows", systems=2, picker_timeout=4, variables=START_LAST)
+def start_last_two_windows(m):
+    m.start()
+    first = int(m.expect(r"PlatformPickOs: 2 systems, default (\d)").group(1))
+    name = m.expect(r"%d\. (Windows \d) \(" % (2 - first)).group(1)
+    m.send(str(2 - first))
+    started(m, name)
+    m.qmp("system_reset")
+    m.expect("the system that ran last instead of the default", timeout=40)
+    m.expect(r'starting Boot[0-9A-F]+ "%s \(\w+\)" \(the default\)' % name)
+
+
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----
 
 def mode(number, version=None):

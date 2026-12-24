@@ -83,6 +83,7 @@ BUFFER_VARIABLES = {
     # 0 is "no list" (normal boot) to OsPicker.c and PlatformBootStyle; the
     # page shows that as Boot Style and offers 1 to 30.
     ('BootSettings', 3): {'variable': 'OsPickerTimeout', 'min': 0},
+    ('BootSettings', 4): {'variable': 'StartLast'},
 }
 
 # "Default System" on that page is made at run time (one choice per

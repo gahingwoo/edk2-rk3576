@@ -39,6 +39,14 @@
 #define BOOT_STYLE_NORMAL  1    // the logo countdown and BootOrder
 
 //
+// "Start Last System Again": the variable StartLast (UINT8, as BootStyle).
+// Absent reads as off.  DefaultBoot.c.
+//
+#define START_LAST_VARIABLE  L"StartLast"
+#define START_LAST_OFF  0
+#define START_LAST_ON   1
+
+//
 // No system to choose.
 //
 #define BOOT_SETTINGS_NO_SYSTEM  0xFFFF
@@ -53,6 +61,7 @@ typedef struct {
   UINT16    DefaultSystem;    // Boot#### of the default system
   UINT8     BootStyle;        // BOOT_STYLE_*
   UINT8     PickerTimeout;    // seconds, 1 to 30
+  UINT8     StartLast;        // START_LAST_*
 } BOOT_SETTINGS_DATA;
 #pragma pack()
 

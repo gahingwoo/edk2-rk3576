@@ -60,6 +60,7 @@ Names and defaults in these tables come from the menu's source, and CI checks th
 |---|---|---|---|
 | **Boot Style**<br>开机方式 | **Quick start (system picker)** lists the systems at power-on when there are two or more. **Normal boot** starts the default without asking. | Quick start (system picker) | Set **Normal boot** if you never want the list. |
 | **Default System**<br>默认系统 | The system that starts when you choose nothing. | the first system in the boot order | The wrong system starts by itself. |
+| **Start Last System Again**<br>再次启动上次的系统 | **On**: when you choose nothing, the system that ran last starts instead of the default. A system that restarts itself comes back, also after a power off. | Off | Updates or the first start of Armbian restart the board and it then starts the other system. |
 | **OS Selection Timeout**<br>选择菜单等待时间 | How many seconds the list waits, 1 to 30. | 3 | You need more time to choose. |
 
 ### Platform Configuration

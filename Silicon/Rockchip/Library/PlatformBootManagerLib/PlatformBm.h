@@ -120,6 +120,47 @@ PlatformWatchDefaultBootEntry (
   );
 
 /**
+  TRUE when "Start Last System Again" is on (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformStartLastIsOn (
+  VOID
+  );
+
+/**
+  TRUE when "Armbian (U-Boot)" is what starts when nothing is chosen: it is the
+  default, or ran last with "Start Last System Again" on (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformStartsArmbian (
+  VOID
+  );
+
+/**
+  Forget which system ran last: a default was chosen (DefaultBoot.c).
+**/
+VOID
+PlatformForgetLast (
+  VOID
+  );
+
+/**
+  Make the Windows Option starts the remembered default (DefaultBoot.c).
+**/
+EFI_STATUS
+PlatformStoreDefault (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  TRUE when Option starts the remembered default (DefaultBoot.c).
+**/
+BOOLEAN
+PlatformIsStoredDefault (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
   TRUE when DefaultBootOs is Armbian (U-Boot) (DefaultBoot.c).
 **/
 BOOLEAN

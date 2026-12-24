@@ -41,7 +41,10 @@ Windows 10 (eMMC) starts in 3 s
 - Do nothing and the default starts.
 
 Choosing here starts that system once. The next boot offers the default
-again. With one system there is no list.
+again, also when that system restarted by itself, after an update for example.
+To go back to the system that ran last, turn on **Start Last System Again** in
+Boot Settings; the firmware cannot tell a restart from a power on, so it also
+holds after a power off. With one system there is no list.
 
 ## Changing the default
 

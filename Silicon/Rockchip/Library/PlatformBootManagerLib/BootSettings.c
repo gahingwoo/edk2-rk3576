@@ -121,6 +121,13 @@ BootSettingsSystems (
     if (Armbian && PlatformIsArmbianOnceOption (&Options[Systems[Each].Option])) {
       *Default = Numbers[Each];
     }
+
+    //
+    // The boot order may start with the system that ran last instead.
+    //
+    if (!Armbian && PlatformStartLastIsOn () && PlatformIsStoredDefault (&Options[Systems[Each].Option])) {
+      *Default = Numbers[Each];
+    }
   }
 
   //
@@ -282,6 +289,7 @@ BootSettingsRead (
   }
 
   Data->PickerTimeout = Timeout;
+  Data->StartLast     = PlatformStartLastIsOn () ? START_LAST_ON : START_LAST_OFF;
 }
 
 /**
@@ -325,10 +333,23 @@ BootSettingsWrite (
     DEBUG ((DEBUG_INFO, "BootSettings: BootStyle %u: %r\n", Style, Status));
   }
 
+  if (New->StartLast != Old->StartLast) {
+    Style  = (New->StartLast == START_LAST_ON) ? START_LAST_ON : START_LAST_OFF;
+    Status = gRT->SetVariable (
+                    START_LAST_VARIABLE,
+                    &gRK3576DxeFormSetGuid,
+                    EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                    sizeof (Style),
+                    &Style
+                    );
+    DEBUG ((DEBUG_INFO, "BootSettings: StartLast %u: %r\n", Style, Status));
+  }
+
   if ((New->DefaultSystem == Old->DefaultSystem) || (New->DefaultSystem == BOOT_SETTINGS_NO_SYSTEM)) {
     return;
   }
 
+  PlatformForgetLast ();
   Options = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
   for (Index = 0; Index < Count; Index++) {
     if (Options[Index].OptionNumber == New->DefaultSystem) {
@@ -347,6 +368,11 @@ BootSettingsWrite (
       DEBUG ((DEBUG_INFO, "BootSettings: DefaultBootOs remembered: %r\n", Status));
     }
 
+    //
+    // Stored here too: with the system that ran last in front, it may be first
+    // already, which DefaultBoot.c does not take for a choice.
+    //
+    PlatformStoreDefault (&Options[Index]);
     PlatformMoveBootOptionToFront (Options[Index].OptionNumber);
     DEBUG ((
       DEBUG_INFO,

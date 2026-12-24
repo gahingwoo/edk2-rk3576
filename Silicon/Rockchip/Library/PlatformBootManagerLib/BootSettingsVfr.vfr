@@ -63,6 +63,15 @@ formset
     label BOOT_SETTINGS_LABEL_SYSTEMS;
     label BOOT_SETTINGS_LABEL_SYSTEMS_END;
 
+    oneof varid = BootSettings.StartLast,
+      prompt      = STRING_TOKEN(STR_START_LAST_PROMPT),
+      help        = STRING_TOKEN(STR_START_LAST_HELP),
+      flags       = NUMERIC_SIZE_1,
+      default     = START_LAST_OFF,
+      option text = STRING_TOKEN(STR_START_LAST_OFF), value = START_LAST_OFF, flags = 0;
+      option text = STRING_TOKEN(STR_START_LAST_ON),  value = START_LAST_ON,  flags = 0;
+    endoneof;
+
     grayoutif ideqval BootSettings.BootStyle == BOOT_STYLE_NORMAL;
       numeric varid = BootSettings.PickerTimeout,
         prompt      = STRING_TOKEN(STR_PICKER_TIMEOUT_PROMPT),

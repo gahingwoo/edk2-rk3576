@@ -50,6 +50,15 @@
   BootNext is not touched, so a one-shot boot (the boot menu, an OS's
   "restart to") still goes first.
 
+  "Start Last System Again" (the variable StartLast, off by default): the
+  system that ran last, Armbian (U-Boot) or a Windows, takes the place of the
+  default in this boot's order while it is there.  A system that restarts
+  itself comes back, whichever the default is.  Its boot target is kept in the
+  variable LastStarted (as DefaultBootTarget), written when a system is
+  started that is not the one in it.  The default itself does not change.
+  Nothing tells a restart from a power on: no register or memory survives the
+  resets of these boards.
+
   A choice made by hand: the first active entry of BootOrder is noted at the
   end of AfterConsole.  When a different entry is first at ReadyToBoot or
   at a reset before the OS has started, BootOrder was changed in setup
@@ -65,6 +74,7 @@
 **/
 
 #include <Uefi.h>
+#include <Guid/BootSettingsFormSet.h>
 #include <Guid/GlobalVariable.h>
 #include <Library/BootEntryLib.h>
 #include <Library/PcdLib.h>
@@ -77,6 +87,7 @@
 
 #define DEFAULT_TARGET_VAR    L"DefaultBootTarget"
 #define DEFAULT_TARGET_MAX    1024
+#define LAST_STARTED_VAR      L"LastStarted"
 #define DEFAULT_MAX_ESPS      8
 
 STATIC EFI_DEVICE_PATH_PROTOCOL  *mFirstAtConsole;
@@ -128,25 +139,26 @@ DefaultMode (
 }
 
 /**
-  DefaultBootTarget when it holds a well-formed device path, else NULL.
+  The variable Name (DefaultBootTarget or LastStarted) when it holds a
+  well-formed device path, else NULL.
 **/
 STATIC
 EFI_DEVICE_PATH_PROTOCOL *
 DefaultReadTarget (
-  VOID
+  IN CHAR16  *Name
   )
 {
   EFI_STATUS  Status;
   VOID        *Data;
   UINTN       Size;
 
-  Status = GetVariable2 (DEFAULT_TARGET_VAR, &gPlatformWindowsBootVarGuid, &Data, &Size);
+  Status = GetVariable2 (Name, &gPlatformWindowsBootVarGuid, &Data, &Size);
   if (EFI_ERROR (Status) || (Data == NULL)) {
     return NULL;
   }
 
   if ((Size > DEFAULT_TARGET_MAX) || (WbpDpSize (Data, (wbp_u32)Size) != Size)) {
-    DEBUG ((DEBUG_WARN, "PlatformApplyDefaultBootEntry: %s is not a device path (%u bytes), ignored\n", DEFAULT_TARGET_VAR, (UINT32)Size));
+    DEBUG ((DEBUG_WARN, "PlatformApplyDefaultBootEntry: %s is not a device path (%u bytes), ignored\n", Name, (UINT32)Size));
     FreePool (Data);
     return NULL;
   }
@@ -170,13 +182,14 @@ DefaultSameTarget (
 }
 
 /**
-  Store Path as DefaultBootTarget: from the HD() node on for a disk entry,
+  Store Path in the variable Name, DefaultBootTarget or LastStarted: from the HD() node on for a disk entry,
   so that it matches the entry whichever form (full or short) it is written
   in later.
 **/
 STATIC
 EFI_STATUS
 DefaultStoreTarget (
+  IN CHAR16                    *Name,
   IN EFI_DEVICE_PATH_PROTOCOL  *Path
   )
 {
@@ -191,7 +204,7 @@ DefaultStoreTarget (
   }
 
   return gRT->SetVariable (
-                DEFAULT_TARGET_VAR,
+                Name,
                 &gPlatformWindowsBootVarGuid,
                 EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
                 Size,
@@ -230,7 +243,7 @@ DefaultAdoptBootOrder (
 
   if (Index < Count) {
     Path   = DuplicateDevicePath (Options[Index].FilePath);
-    Status = DefaultStoreTarget (Options[Index].FilePath);
+    Status = DefaultStoreTarget (DEFAULT_TARGET_VAR, Options[Index].FilePath);
     DEBUG ((
       DEBUG_INFO,
       "PlatformApplyDefaultBootEntry: no %s yet, Boot%04x \"%s\" (the first Windows in BootOrder) is remembered: %r\n",
@@ -389,6 +402,151 @@ DefaultPutPresentSecond (
     ));
 }
 
+BOOLEAN
+PlatformStartLastIsOn (
+  VOID
+  )
+{
+  UINT8  Value;
+  UINTN  Size;
+
+  Size = sizeof (Value);
+  return (BOOLEAN)(  !EFI_ERROR (gRT->GetVariable (START_LAST_VARIABLE, &gRK3576DxeFormSetGuid, NULL, &Size, &Value))
+                  && (Size == sizeof (Value))
+                  && (Value == START_LAST_ON)
+                  && (DefaultMode () != WBP_DEFAULT_OFF));
+}
+
+/**
+  LastStarted, while "Start Last System Again" is on, or NULL.  *Armbian: it is
+  Armbian (U-Boot).
+**/
+STATIC
+EFI_DEVICE_PATH_PROTOCOL *
+DefaultLastStarted (
+  OUT BOOLEAN  *Armbian
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL      *Last;
+  EFI_BOOT_MANAGER_LOAD_OPTION  Option;
+
+  *Armbian = FALSE;
+  Last     = PlatformStartLastIsOn () ? DefaultReadTarget (LAST_STARTED_VAR) : NULL;
+  if (Last != NULL) {
+    ZeroMem (&Option, sizeof (Option));
+    Option.FilePath = Last;
+    *Armbian        = PlatformIsArmbianOnceOption (&Option);
+  }
+
+  return Last;
+}
+
+BOOLEAN
+PlatformStartsArmbian (
+  VOID
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Last;
+  BOOLEAN                   Armbian;
+
+  Last = DefaultLastStarted (&Armbian);
+  if (Last == NULL) {
+    return PlatformDefaultIsArmbian ();
+  }
+
+  if (!Armbian && !BootEntryPartitionIsHere (Last)) {
+    Armbian = PlatformDefaultIsArmbian ();
+  }
+
+  FreePool (Last);
+  return Armbian;
+}
+
+VOID
+PlatformForgetLast (
+  VOID
+  )
+{
+  gRT->SetVariable (LAST_STARTED_VAR, &gPlatformWindowsBootVarGuid, 0, 0, NULL);
+}
+
+EFI_STATUS
+PlatformStoreDefault (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  return DefaultStoreTarget (DEFAULT_TARGET_VAR, Option->FilePath);
+}
+
+BOOLEAN
+PlatformIsStoredDefault (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Stored;
+  BOOLEAN                   Same;
+
+  Stored = DefaultReadTarget (DEFAULT_TARGET_VAR);
+  Same   = (BOOLEAN)((Stored != NULL) && DefaultSameTarget (Stored, Option->FilePath));
+  if (Stored != NULL) {
+    FreePool (Stored);
+  }
+
+  return Same;
+}
+
+/**
+  At ReadyToBoot: remember the system that is about to start, when it is one
+  the list shows and not the one remembered.
+**/
+STATIC
+VOID
+DefaultNoteStarted (
+  VOID
+  )
+{
+  EFI_STATUS                    Status;
+  UINT16                        *Current;
+  UINTN                         Size;
+  EFI_BOOT_MANAGER_LOAD_OPTION  *Options;
+  UINTN                         Count;
+  UINTN                         Index;
+  EFI_DEVICE_PATH_PROTOCOL      *Last;
+  BOOLEAN                       Armbian;
+  BOOLEAN                       IsArmbian;
+
+  if (!PlatformStartLastIsOn ()) {
+    return;
+  }
+
+  GetEfiGlobalVariable2 (L"BootCurrent", (VOID **)&Current, &Size);
+  if (Current == NULL) {
+    return;
+  }
+
+  Options = EfiBootManagerGetLoadOptions (&Count, LoadOptionTypeBoot);
+  for (Index = 0; (Index < Count) && ((Size != sizeof (UINT16)) || (Options[Index].OptionNumber != *Current)); Index++) {
+  }
+
+  if (Index < Count) {
+    IsArmbian = PlatformIsArmbianOnceOption (&Options[Index]);
+    Last      = DefaultLastStarted (&Armbian);
+    if (  (IsArmbian || PlatformIsWindowsOption (&Options[Index]))
+       && ((Last == NULL) || (IsArmbian ? !Armbian : !DefaultSameTarget (Last, Options[Index].FilePath))))
+    {
+      Status = DefaultStoreTarget (LAST_STARTED_VAR, Options[Index].FilePath);
+      DEBUG ((DEBUG_INFO, "%a: \"%s\" is the last system now: %r\n", __func__, Options[Index].Description, Status));
+    }
+
+    if (Last != NULL) {
+      FreePool (Last);
+    }
+  }
+
+  EfiBootManagerFreeLoadOptions (Options, Count);
+  FreePool (Current);
+}
+
 VOID
 PlatformApplyDefaultBootEntry (
   VOID
@@ -409,6 +567,8 @@ PlatformApplyDefaultBootEntry (
   UINT16                        *BootNext;
   UINTN                         Size;
   CHAR16                        *Text;
+  EFI_DEVICE_PATH_PROTOCOL      *Last;
+  BOOLEAN                       Armbian;
 
   Mode = DefaultMode ();
   if (Mode == WBP_DEFAULT_OFF) {
@@ -418,7 +578,7 @@ PlatformApplyDefaultBootEntry (
 
   Stored = NULL;
   if ((Mode == WBP_DEFAULT_REMEMBERED) || (Mode == WBP_DEFAULT_ARMBIAN)) {
-    Stored = DefaultReadTarget ();
+    Stored = DefaultReadTarget (DEFAULT_TARGET_VAR);
     if ((Stored != NULL) && DefaultTargetIsGone (Stored)) {
       //
       // Left over from a Windows that is gone: forget it, once, and take
@@ -457,6 +617,25 @@ PlatformApplyDefaultBootEntry (
 
   if (Stored != NULL) {
     FreePool (Stored);
+  }
+
+  //
+  // The Windows that ran last instead, while it is there.  Armbian that ran
+  // last is put in front by PlatformBm.c (PlatformStartsArmbian).
+  //
+  Last = DefaultLastStarted (&Armbian);
+  if ((Last != NULL) && !Armbian && BootEntryPartitionIsHere (Last)) {
+    DEBUG ((DEBUG_INFO, "%a: the system that ran last instead of the default\n", __func__));
+    if (Target != NULL) {
+      FreePool (Target);
+    }
+
+    Target = Last;
+    Last   = NULL;
+  }
+
+  if (Last != NULL) {
+    FreePool (Last);
   }
 
   if (Target == NULL) {
@@ -559,7 +738,11 @@ DefaultCheckFirst (
     return;
   }
 
-  Status = DefaultStoreTarget (Options[First].FilePath);
+  if (PlatformStartLastIsOn ()) {
+    PlatformForgetLast ();
+  }
+
+  Status = DefaultStoreTarget (DEFAULT_TARGET_VAR, Options[First].FilePath);
   if (!EFI_ERROR (Status) && (Mode != WBP_DEFAULT_REMEMBERED)) {
     Status = PcdSet8S (PcdDefaultBootOs, WBP_DEFAULT_REMEMBERED);
   }
@@ -587,6 +770,7 @@ DefaultOnReadyToBoot (
   )
 {
   DefaultCheckFirst ("booting");
+  DefaultNoteStarted ();
 }
 
 STATIC
