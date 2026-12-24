@@ -24,6 +24,7 @@
 | 网络启动（PXE） | 有，开 | 有，开 | 有，开 |
 | HTTP 启动 | 有，关 | 有，关 | 有，关 |
 | 安全启动 | 有 | 有 | 有 |
+| USB 磁盘模式（安装程序可用 USB 3 写入） | 无 | 无 | 有 |
 | CPU 最高频率 (`PcdCpuMaxFreqSupported`) | 1608 MHz | 1608 MHz | 1608 MHz |
 | GPU 电压 (`PcdGpuRail775Supported`) | 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） |
 | 风扇模式 (`PcdAcpiFanControlSupported`) | 常开 | 常开 | 常开 |

@@ -164,25 +164,6 @@ jobs:
             out/*/features.json
           if-no-files-found: error
 
-      # USB disk mode is not in the release files (its USB ID is a test ID),
-      # and the list of systems and F3 offer it: the TaishanPi 3M image that a
-      # board test needs, from the same run.  Never given to others.
-      - name: TaishanPi 3M with USB disk mode, for a board test
-        if: github.event_name == 'workflow_dispatch' && matrix.board == 'tspi3m' && matrix.target == 'RELEASE' && !inputs.options
-        env:
-          FW_VERSION: ${{ inputs.version && format('{0}-usbdisk', inputs.version) || '' }}
-        run: |
-          mv out/TaishanPi3M out/release
-          mkdir out/TaishanPi3M && cp out/release/idbloader.img out/TaishanPi3M/
-          scripts/build.sh tspi3m --usb-disk
-          scripts/package.sh tspi3m
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && matrix.board == 'tspi3m' && matrix.target == 'RELEASE' && !inputs.options
-        with:
-          name: tspi3m-usb-disk-test
-          path: out/TaishanPi3M/TaishanPi3M-emmc.img
-          if-no-files-found: error
-
   # The release files of this run without publishing them: on every run
   # that is not a push to main, so the FEATURES.json merge and the notes
   # table are checked before they reach the ci release.

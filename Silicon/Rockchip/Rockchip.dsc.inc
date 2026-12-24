@@ -72,17 +72,22 @@
   #
   # Device Manager > USB Disk Mode (third_party/edk2-extras,
   # docs/dev/usb-disk-mode.md), the USB port it uses and the card that tells
-  # an installer on a PC about it (scripts/package.sh).  Off in releases until
-  # it has a USB ID of its own: 1209:0001 is a test ID
-  # which must not be given to others; 1209:ED2D is asked for in
-  # https://github.com/pidcodes/pidcodes.github.com/pull/1490.
-  # scripts/build.sh <board> --usb-disk turns it on.
+  # an installer on a PC about it (scripts/package.sh).  On for a board whose
+  # .dsc says so, once it was tried there; scripts/build.sh <board> --usb-disk
+  # turns it on for a test.
+  #
+  # The USB ID is the Linux Foundation's for a multifunction gadget, which
+  # Radxa's documentation uses for the same purpose.  It is not ours: it is
+  # here only until there is a number of our own, 1209:ED2D, asked for in
+  # https://github.com/pidcodes/pidcodes.github.com/pull/1490, or one from a
+  # board's maker, and is replaced then.  A PC program must not go by the ID
+  # alone (edk2-extras docs/USB-DISK-AUTO.md).
   #
 !ifndef USB_DISK_ENABLE
   DEFINE USB_DISK_ENABLE                = FALSE
 !endif
-  DEFINE USB_DISK_VENDOR_ID             = 0x1209
-  DEFINE USB_DISK_PRODUCT_ID            = 0x0001
+  DEFINE USB_DISK_VENDOR_ID             = 0x1d6b
+  DEFINE USB_DISK_PRODUCT_ID            = 0x0104
 !ifndef RK_X86_EMULATOR_ENABLE
   DEFINE RK_X86_EMULATOR_ENABLE         = TRUE
 !endif

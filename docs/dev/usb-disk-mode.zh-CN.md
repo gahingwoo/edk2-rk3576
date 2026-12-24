@@ -4,8 +4,7 @@
 
 开发板把 eMMC、NVMe 硬盘或 SD 卡当作普通 USB 磁盘显示给电脑。可以用任意镜像工具写入或备份系统，支持 Windows（包括 Arm 版）、macOS 和 Linux，电脑不用装驱动。这个模式不会自己启动。
 
-**正式版固件里没有这个功能：**它在等自己的 USB ID。只给自己的板子用时，可以用
-`scripts/build.sh <board> --usb-disk` 编译。还没有在板子上跑过。
+**TaishanPi 3M 的固件从 0.7.0 起有这个功能。**CM5-IO 和 ROCK 4D 还没有试过：想测试时用 `scripts/build.sh <board> --usb-disk` 编译。
 
 | 开发板 | 接口 | 线 |
 |---|---|---|

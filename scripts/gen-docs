@@ -436,8 +436,16 @@ def feature_labels():
     p = os.path.join(ROOT, "scripts/features.py")
     if not os.path.exists(p):
         return {}
-    m = re.search(r"^FEATURES = \[(.*?)^\]", open(p, encoding="utf-8").read(), re.S | re.M)
-    return dict(re.findall(r"\('(\w+)', '([^']*)'\)", m.group(1))) if m else {}
+    text = open(p, encoding="utf-8").read()
+    m = re.search(r"^FEATURES = \[(.*?)^\]", text, re.S | re.M)
+    w = re.search(r"^WHEN_BUILT = \[(.*)\]", text, re.M)
+    return dict(re.findall(r"\('(\w+)', '([^']*)'\)", "".join(x.group(1) for x in (m, w) if x)))
+
+
+def when_built():
+    """Features told of only once an image has them."""
+    w = re.search(r"^WHEN_BUILT = \[(.*)\]", open(os.path.join(ROOT, "scripts/features.py"), encoding="utf-8").read(), re.M)
+    return re.findall(r"\('(\w+)',", w.group(1)) if w else []
 
 
 FEATURE_ZH = {
@@ -445,7 +453,7 @@ FEATURE_ZH = {
     "armbianOnce": "Armbian (U-Boot) 一次启动", "hdmi": "HDMI 输出",
     "dsi": "MIPI DSI 屏", "usbcDp": "USB-C DisplayPort", "cpuIdle": "CPU 空闲状态",
     "fanControl": "风扇控制", "networkBoot": "网络启动（PXE）", "httpBoot": "HTTP 启动",
-    "secureBoot": "安全启动",
+    "secureBoot": "安全启动", "usbDiskWrite": "USB 磁盘模式（安装程序可用 USB 3 写入）",
 }
 
 
@@ -481,9 +489,8 @@ def sec_feature_matrix(ctx):
     labels = feature_labels()
     rows = []
     for key in docs[0]["features"]:
-        # As in the release notes: a feature features.py has no label for in
-        # FEATURES (WHEN_BUILT there) is not told of until an image has it.
-        if key not in labels and not any(d["features"].get(key, {}).get("built") for d in docs):
+        # As in the release notes: WHEN_BUILT of features.py.
+        if key in when_built() and not any(d["features"].get(key, {}).get("built") for d in docs):
             continue
         label = FEATURE_ZH.get(key, labels.get(key, key)) if lang == "zh" else labels.get(key, key)
         cells = []

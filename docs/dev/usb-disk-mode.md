@@ -6,9 +6,9 @@ The board shows its eMMC, NVMe drive or SD card to a PC as an ordinary USB
 disk. Write or copy an OS image with any imaging tool, on Windows (Arm
 included), macOS or Linux. The PC needs no driver. It never starts by itself.
 
-**Not in the released firmware:** the mode waits for a USB ID of its own.
-Build it with `scripts/build.sh <board> --usb-disk`, for your own boards only.
-Not run on a board yet.
+**In firmware 0.7.0 and later for the TaishanPi 3M.** On the CM5-IO and the
+ROCK 4D it has not been tried: `scripts/build.sh <board> --usb-disk` builds it
+for a test.
 
 | Board | Port | Cable |
 |---|---|---|

@@ -54,7 +54,7 @@ Every feature has `built` (true or false). A runtime option also has
 | `networkBoot` | FV has `UefiPxeBcDxe` | `default` from `PcdNetworkStack{Enabled,PxeBootEnabled}Default` |
 | `httpBoot` | FV has `HttpBootDxe` | `default` from `PcdNetworkStack{Enabled,HttpBootEnabled}Default` |
 | `secureBoot` | FV has `SecureBootConfigDxe` | |
-| `usbDiskWrite` | FV has `UsbDiskModeDxe`, every image has its card at sector 60, and the USB ID is not the test ID 1209:0001 | `request`: the highest request version ([USB-DISK-AUTO.md](https://github.com/gahingwoo/edk2-extras/blob/main/docs/USB-DISK-AUTO.md)) |
+| `usbDiskWrite` | FV has `UsbDiskModeDxe`, every image has its card at sector 60, and the USB ID is not the test ID 1209:0001 | `request`: the highest request version ([USB-DISK-AUTO.md](https://github.com/gahingwoo/edk2-extras/blob/main/docs/USB-DISK-AUTO.md)); `usbId`: the USB ID the disk shows, for example `1d6b:0104`. It will change |
 
 Maskrom Studio offers to write a board over USB 3 when the release has
 `usbDiskWrite` built, and says nothing about it otherwise. So a firmware

@@ -54,6 +54,11 @@
 !ifndef EMMC_HS200_ENABLE
   DEFINE EMMC_HS200_ENABLE       = FALSE
 !endif
+  # USB disk mode on the OTG+DP port: read and written on this board on
+  # 2026-12-24.
+!ifndef USB_DISK_ENABLE
+  DEFINE USB_DISK_ENABLE         = TRUE
+!endif
   DEFINE RK_NOR_FLASH_ENABLE     = TRUE
   DEFINE RK_FVB_ENABLE           = TRUE
   # The battery-backed RTC: HYM8563S (U71) at 0x51 on I2C2, schematic page

@@ -819,7 +819,7 @@ def find_image_fv(img, fv_bytes):
 def usb_disk_write(mode, usb_id, places):
     """Whether an installer may write the board through USB disk mode: the mode
     is in the firmware, every image has the card that says so (sector 60,
-    edk2-extras docs/USB-DISK-AUTO.md), and the disk has a USB ID of its own.
+    edk2-extras docs/USB-DISK-AUTO.md), and its USB ID is not the test ID.
     Maskrom Studio offers USB 3 when a release says so, and only then."""
     versions = set()
     for b in places:
@@ -827,7 +827,9 @@ def usb_disk_write(mode, usb_id, places):
         versions.add(struct.unpack_from('<I', b, 16)[0] if good else 0)
     request = min(versions, default=0)
     built = bool(mode) and usb_id not in (None, TEST_USB_ID) and request >= 1
-    return {'built': built, 'request': request} if built else {'built': False}
+    if not built:
+        return {'built': False}
+    return {'built': True, 'request': request, 'usbId': '%04x:%04x' % usb_id}
 
 
 def board(args):
@@ -974,7 +976,7 @@ def board(args):
 # ---------------------------------------------------------------- release
 
 # A row of the notes only once an image has it: until then nobody is told of it.
-WHEN_BUILT = [('usbDiskWrite', 'Written over USB 3 by an installer')]
+WHEN_BUILT = [('usbDiskWrite', 'USB disk mode, also for writing over USB 3')]
 
 
 def cell(v):

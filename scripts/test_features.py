@@ -140,9 +140,9 @@ class UsbDiskWrite(unittest.TestCase):
         return b + struct.pack('<I', zlib.crc32(b))
 
     def test_only_with_mode_card_and_own_id(self):
-        own, none = (0x1209, 0xED2D), bytes(512)
+        own, none = (0x1d6b, 0x0104), bytes(512)
         f = features.usb_disk_write
-        self.assertEqual(f(True, own, [self.card(), self.card()]), {'built': True, 'request': 1})
+        self.assertEqual(f(True, own, [self.card(), self.card()]), {'built': True, 'request': 1, 'usbId': '1d6b:0104'})
         self.assertEqual(f(True, (0x1209, 0x0001), [self.card()]), {'built': False})
         self.assertEqual(f(False, own, [self.card()]), {'built': False})
         self.assertEqual(f(True, None, [self.card()]), {'built': False})
@@ -154,7 +154,7 @@ class UsbDiskWrite(unittest.TestCase):
         doc = lambda **more: {'boards': {'A': {'features': dict(had, **more)}, 'B': {'features': had}}}
         self.assertNotIn('USB 3', features.notes_table(doc()))
         self.assertNotIn('USB 3', features.notes_table(doc(usbDiskWrite={'built': False})))
-        self.assertIn('| Written over USB 3 by an installer | yes | no |', features.notes_table(doc(usbDiskWrite={'built': True})))
+        self.assertIn('| USB disk mode, also for writing over USB 3 | yes | no |', features.notes_table(doc(usbDiskWrite={'built': True})))
 
 
 if __name__ == '__main__':
