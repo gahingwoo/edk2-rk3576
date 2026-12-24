@@ -20,7 +20,7 @@ concurrency:
 jobs:
   boot:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 18
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
       - name: Packages

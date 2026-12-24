@@ -9,6 +9,7 @@ plugged in or not, and an HDMI port.
 SPDX-License-Identifier: BSD-2-Clause-Patent
 """
 import random
+import re
 import struct
 import sys
 import uuid
@@ -26,6 +27,10 @@ USB_PORT = 1
 PICKER = "Choose the system to start"
 PICKER_ZH = "\u9009\u62e9\u8981\u542f\u52a8\u7684\u7cfb\u7edf"
 SHOWN = r"PlatformPickOs: %d systems, default (-?\d+)"
+DRAWN = "(Esc|for) Setup|(Esc |\u8fdb\u5165)\u8bbe\u7f6e"                                   # the last line of the list
+PLACE = (r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+) on (\d+)x(\d+), text x(\d), (\d+) of (\d+) entries shown, "
+         r"the first at (\d+),(\d+), (\d+) high\s")
+LOGO = 512                                                          # Platform/LCKFB/Drivers/LogoDxe/Logo.bmp
 
 # QemuBoardDxe.c: QEMU_BOARD_DISPLAY
 HDMI_GONE, HDMI_EDID, HDMI_NO_EDID = 0, 1, 2
@@ -119,34 +124,37 @@ def lit(m, x, y, w, h):
 
 
 def logo_above_list(m, turned):
-    """The logo of ArmVirtQemu, 193x58, above the list."""
-    # The \s: a number is read only once the console has all of it.
-    w, h, x, y = map(int, m.expect(r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+)\s").groups())
+    """The logo of the TaishanPi boards, above the list."""
+    # The \s of PLACE: a number is read only once the console has all of it.
+    w, h, x, y = map(int, m.expect(PLACE).groups()[:4])
     m.quiet(0.3)
     if not turned:
-        need(lit(m, x, y, w, h) > 0.5, "no logo above the list")
+        need(lit(m, x, y, w, h) > 0.2, "no logo above the list")
 
 
-def logo(m, turned):
+def logo(m, turned, small=False):
     """Above the list, and in its own place when the system starts."""
     m.start()
     logo_above_list(m, turned)
     m.screenshot("picker")
     m.send(ENTER)
+    if small:
+        return started(m, r"Windows \d")                              # the whole logo is higher than that
     if turned:
         x, y = map(int, m.expect(r"BgrtDrawNative: BGRT status 1, logo at (\d+),(\d+)\s").groups())
     width, height = map(int, m.expect(r"TESTLOADER: screen (\d+)x(\d+)\s").groups())
-    share = lit(m, width // 2 - 90, height // 2 - 24, 180, 48)
+    share = lit(m, width // 2 - 200, height // 2 - 140, 400, 280)
     m._shot("loader")
-    need(share > 0.5, "no logo for the OS loader")
+    need(share > 0.2, "no logo for the OS loader")
     if turned:
-        need(abs(2 * x + 193 - width) <= 2 and abs(2 * y + 58 - height) <= 2, "BGRT at %d,%d" % (x, y))
+        need(abs(2 * x + LOGO - width) <= 2 and abs(2 * y + LOGO - height) <= 2, "BGRT at %d,%d" % (x, y))
     m.expect("came back")
 
 
+add_case(lambda m: logo(m, False, small=True), "logo-hdmi-640x480", systems=2, hdmi=(640, 480))
 for shown, turned, setup in (
         ("hdmi", False, dict()),
-        ("hdmi-640x480", False, dict(hdmi=(640, 480))),
+        ("hdmi-800x600", False, dict(hdmi=(800, 600))),
         ("hdmi-r90", True, dict(rotation=90)),
         ("panel", True, dict(attached=True))):
     add_case(lambda m, turned=turned: logo(m, turned), "logo-" + shown, systems=2, **setup)
@@ -232,7 +240,7 @@ def systems_2_default(m):
     """No key: the default starts by itself."""
     m.start()
     m.expect(PICKER)
-    m.expect(r"Starting Windows \d \(\w+\) in 1 s")
+    m.expect(r"Windows \d \(\w+\) starts in 1 s")
     m.expect(r'starting Boot[0-9A-F]+ "(Windows \d) \(\w+\)" \(the default\)')
     m.expect("TESTLOADER: done")
 
@@ -248,23 +256,36 @@ def systems_2_pick(m):
 
 @case("systems-2-wrap", systems=2, usb_disk=False)
 def systems_2_wrap(m):
-    """Up from the first entry is the last one: Enter Setup, without USB disk mode."""
+    """Up from the first entry is the last one: Setup, without USB disk mode."""
     m.start()
     m.expect(SHOWN % 2)
-    m.expect("Enter Setup", refuse="this board's disks")
+    m.expect(DRAWN, refuse="this board's disks")
     m.send(UP, UP, DOWN, DOWN, UP, ENTER)
     m.expect(qemuboot.FRONT_PAGE)
 
 
-@case("systems-2-continue", systems=2)
-def systems_2_continue(m):
+def debian(m):
+    m.debian = Partition({"EFI/debian/shimaa64.efi": m.options.loader, "qemutest.txt": b"debian"})
+    return [Disk("virtio", [m.debian])]
+
+
+OTHER_FIRST = dict(systems=2, disks=debian, variables=lambda m: [
+    ("Boot0007", option(m.debian, "\\EFI\\debian\\shimaa64.efi", "debian")), ("BootOrder", b"\7\0"),
+    ("DefaultBootOs", b"\xff", FORMSET),
+    ("WindowsBootPartitions", b"".join(p.guid.bytes_le + struct.pack("<IB3x", p.number, 2) for p in m.windows),
+     BOOT_VARS, NV_BS)])
+
+
+@case("other-default", picker_timeout=3, **OTHER_FIRST)
+def other_default(m):
+    """The boot order starts something that is no listed system: it is an entry, and the default."""
     m.start()
-    m.expect("Enter Setup")
-    m.send("4")
-    m.expect("PlatformPickOs: Continue normal boot")
-    m.quiet(1)
-    m.screenshot("countdown")
-    m.expect("TESTLOADER: done")
+    m.expect(SHOWN % 2)
+    m.expect("debian starts in 3 s")
+    m.expect(r"> 3\. debian  default")
+    m.screenshot("picker")
+    m.expect("PlatformPickOs: left to the boot manager")
+    m.expect("TESTLOADER: volume debian")
 
 
 # ---- "Windows graphics driver" ----
@@ -277,8 +298,8 @@ def gpu_off_once(m):
     """The entry under the systems starts the default Windows, this once."""
     m.start()
     name = m.expect(r"1\. (Windows \d) \((?:NVMe|USB)\)").group(1)
-    m.expect(r"3\. " + name + r" \((?:NVMe|USB)\), no graphics driver \(once\)")
-    m.expect("Enter Setup")
+    m.expect(r"3\. " + name + r" \((?:NVMe|USB)\)  no graphics driver, once")
+    m.expect(DRAWN)
     m.screenshot("picker")
     m.send("3")
     m.expect(GPU_HIDDEN)
@@ -301,7 +322,7 @@ def gpu_off_in_setup(m):
     """Off already: no entry for it, and the actions follow the systems."""
     m.start()
     m.expect(SHOWN % 2)
-    m.expect(r"3\. Continue normal boot", refuse="no graphics driver")
+    m.expect(r"3\. Setup", refuse="no graphics driver")
 
 
 def nine(m):
@@ -335,6 +356,44 @@ def systems_11(m):
     m.screenshot("picker")
     m.send("1")
     m.expect("TESTLOADER: done")
+
+
+# ---- how the list looks: the screenshots are for a person to look at ----
+
+def look(m, language):
+    """On the screen, over nothing else, and only the countdown is drawn again."""
+    m.start()
+    m.expect("texts in")
+    place = [int(v) for v in m.expect(PLACE).groups()]
+    m.expect(DRAWN)
+    m.quiet(0.4)
+    turned = place[4] == m.panel[1]                                  # the panel scans a line of text as a column
+    m.screenshot("counting")
+    width, _, before = m.pixels()
+    m.expect("starts in 1[0-9] s|\u79d2\u540e\u542f\u52a8")
+    m.quiet(1.2)
+    after = m.pixels()[2]
+    changed = {i // 3 % width if turned else i // 3 // width for i in range(0, len(before), 3) if before[i] != after[i]}
+    need(changed and max(changed) - min(changed) < 19 * place[6], "drew more than the countdown: rows %s" % sorted(changed))
+    m.send(DOWN)
+    m.screenshot("stopped")
+    m.send(UP, UP)
+    m.screenshot("last")
+
+
+for shown, setup in (
+        ("640x480", dict(hdmi=(640, 480))),
+        ("800x600", dict(hdmi=(800, 600))),
+        ("1920x1080", dict()),
+        ("2560x1440", dict(hdmi=(2560, 1440))),
+        ("3840x2160", dict(hdmi=(3840, 2160))),
+        ("800x480", dict(hdmi=(800, 480))),
+        ("1280x800", dict(attached=True)),                          # the panel, turned
+        ("800x1280", dict(attached=True, panel=(800, 1280, 0)))):
+    for language, code in (("en", None), ("zh", b"zh-Hans\0")):
+        for count in (2, 9):
+            add_case(lambda m, language=language: look(m, language), "look-%s-%s-%d" % (shown, language, count),
+                     systems=min(count, 8), disks=nine if count == 9 else (), language=code, picker_timeout=20, **setup)
 
 
 # ---- what keeps the list away ----
@@ -670,6 +729,28 @@ def armbian_where_changes(m):
         raise qemuboot.Failed("Boot%s became Boot%s" % (first, second))
 
 
+def look_armbian(m, language, default):
+    """The drive in the name, and "via U-Boot" dim behind it."""
+    look(m, language)
+    via = "via U-Boot" if language == "en" else "\u901a\u8fc7 ?U-Boot"
+    need(re.search(r"\d\. Armbian \(NVMe\)  " + via + ("  (default|\u9ed8\u8ba4)" if default else r"(?!  (default|\u9ed8\u8ba4))"),
+                   m.text), "the Armbian's line is another one")
+
+
+for shown, setup in (
+        ("640x480", dict(hdmi=(640, 480))),
+        ("1920x1080", dict()),
+        ("2560x1440", dict(hdmi=(2560, 1440))),
+        ("1280x800", dict(attached=True)),                          # the panel, turned
+        ("800x1280", dict(attached=True, panel=(800, 1280, 0)))):
+    for language, code in (("en", None), ("zh", b"zh-Hans\0")):
+        for default in (False, True):
+            add_case(lambda m, language=language, default=default: look_armbian(m, language, default),
+                     "look-armbian-%s-%s-%s" % (shown, language, "default" if default else "second"),
+                     disks=lambda m: [emmc(windows(m, "Windows 11")), on("nvme")], picker_timeout=20,
+                     variables=ARMBIAN_DEFAULT if default else [], language=code, **setup)
+
+
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----
 
 def mode(number, version=None):
@@ -737,7 +818,7 @@ def keys_flood(m):
 def keys_ignored(m):
     """A key that does nothing does not draw the list again."""
     m.start()
-    m.expect("Enter Setup")
+    m.expect(DRAWN)
     m.send("q")
     m.quiet(1)
     before = len(m.text)
@@ -785,23 +866,43 @@ def keyboard_opens(m):
     m.expect_keyboard(lambda: m.touch(*at(m, (m.panel[1] if turned else m.panel[0]) - 14, 12)))
 
 
-@case("touch-picker", attached=True, systems=2)
+def row(m, place, index):
+    """The middle of an entry in the first group, on the panel."""
+    x, y, high = map(int, place.groups()[9:])
+    return at(m, x + 100, y + index * high + high // 2)
+
+
+@case("touch-picker", attached=True, systems=3, picker_timeout=30)
 def touch_picker(m):
-    """A drag moves, a tap starts."""
+    """A drag moves, a tap beside the list does nothing, a tap on an entry starts it."""
     m.start()
     m.expect(r"TouchKeys: Goodix .*on-screen keyboard yes")
-    m.expect(PICKER)
-    m.expect("Enter Setup")
+    place = m.expect(PLACE)
+    m.expect(DRAWN)
     m.touch(*at(m, 640, 200), to=at(m, 640, 290))
     m.expect(r"> 2\. ", timeout=10)
-    m.touch(*at(m, 640, 400))
-    m.expect("TESTLOADER: done")
+    m.touch(*at(m, 20, 500))
+    m.quiet(2)
+    m.refuse("PlatformPickOs: starting")
+    name = re.search(r"3\. (Windows \d) ", m.text).group(1)
+    m.touch(*row(m, place, 2))
+    started(m, name)
+
+
+@case("touch-picker-portrait", attached=True, systems=2, panel=(800, 1280, 0))
+def touch_picker_portrait(m):
+    m.start()
+    place = m.expect(PLACE)
+    m.expect(DRAWN)
+    name = re.search(r"2\. (Windows \d) ", m.text).group(1)
+    m.touch(*row(m, place, 1))
+    started(m, name)
 
 
 @case("touch-two-fingers", attached=True, systems=2, panel=(800, 1280, 90))
 def touch_two_fingers(m):
     m.start()
-    m.expect("Enter Setup")
+    m.expect(DRAWN)
     m.touch(*at(m, 640, 400), fingers=2)
     m.expect(qemuboot.FRONT_PAGE)
 
@@ -810,7 +911,7 @@ def touch_two_fingers(m):
 def touch_keyboard(m):
     """The keyboard over the picker, setup and the Shell, and typing on it."""
     m.start()
-    m.expect("Enter Setup")
+    m.expect(DRAWN)
     keyboard_opens(m)
     m.screenshot("picker")
     m.send(F1)
@@ -928,7 +1029,7 @@ def usb_disk(m):
 
 
 F3 = "\x1bOR"
-USB_ENTRY = r"6\. Connect this board's disks to a computer"
+USB_ENTRY = r"5\. Connect this board's disks to a computer"
 USB_PAGES = "UsbDiskMode: pages opened"
 
 
@@ -961,7 +1062,7 @@ def usb_disk_picker(m):
     m.screenshot("back")
     m.quiet(10)                                         # no countdown any more
     m.refuse("PlatformPickOs: starting")
-    m.send("6")
+    m.send("5")
     usb_pages(m)
     m.send(DOWN, UP, ENTER, gap=1)
     m.expect(r"UsbDiskMode: NVMe, \d+ blocks of 512 bytes, read only", timeout=20)

@@ -18,24 +18,26 @@ When the firmware finds two or more systems, it lists them for 3 seconds:
 ```
 Choose the system to start
 
-  > 1. Windows 10 (eMMC)          (default)
-    2. Armbian (NVMe)               via U-Boot
-    3. Windows 10 (eMMC), no graphics driver (once)
+Windows 10 (eMMC) starts in 3 s
 
-    4. Continue normal boot
-    5. Enter Setup
+  1  Windows 10 (eMMC)  default
+  2  Armbian (NVMe)  via U-Boot
+
+  3  Windows 10 (eMMC)  no graphics driver, once
+  4  Setup
+  5  Connect this board's disks to a computer (USB)
 ```
 
-- Up/Down (drag on a touchscreen) and Enter (tap) start a system. The keys
-  1 to 9 start that one directly. Any key stops the countdown.
-- "no graphics driver (once)" (after 0.6.4) is for a Windows that hangs
+- Up/Down and Enter, or the keys 1 to 9, start an entry. So does a tap or a
+  click on it. A key, a finger or the mouse stops the countdown.
+- "no graphics driver, once" (after 0.6.4) is for a Windows that hangs
   because of its graphics driver: this start uses the basic display driver of
   Windows, the next one the graphics driver again. With one Windows and no
   list, set "Windows graphics driver" to "Off, next start only" in RK3576
   Platform Configuration > ACPI / Device Tree.
 - Esc (two fingers) opens Setup and the Boot Manager, as on a normal boot.
-- Continue normal boot: the logo countdown, then the boot order. Enter
-  Setup: the setup front page.
+- The board's name, the firmware's version and a QR code of its web page are
+  above the list, on a screen that has the room.
 - Do nothing and the default starts.
 
 Choosing here starts that system once. The next boot offers the default
@@ -44,7 +46,7 @@ again. With one system there is no list.
 ## Changing the default
 
 1. Press Esc or F2 during the boot (two fingers on a touchscreen), or
-   choose Enter Setup in the list.
+   choose Setup in the list.
 2. Open **Boot Settings**. It is the first entry of the front page and of
    Boot Maintenance Manager; RK3576 Platform Configuration > Boot links to
    it too.

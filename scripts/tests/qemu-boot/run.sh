@@ -14,7 +14,7 @@
 set -euo pipefail
 
 HARNESS_URL=https://github.com/gahingwoo/edk2-extras
-HARNESS_COMMIT=79453bc5fdef08bca3002500a4e0a7d56026e78b
+HARNESS_COMMIT=de349ed7bed6d62210b73ef4d914d3eedbc60ec5
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
@@ -40,7 +40,8 @@ if [ "$WHAT" != test ]; then
     mkdir -p "$ROOT/devicetree/mainline/upstream/include" "$ROOT/devicetree/mainline/upstream/src/arm64/rockchip"
 
     export WORKSPACE_DIR="$ROOT" TEST_PACKAGES EDK2_DIR PREPARE_EDK2 PREPARE_TOOLS FIRMWARE_VER
-    TEST_PACKAGES="$(extras_dir)"
+    # Packages has the logo of a board in the place of TianoCore's.
+    TEST_PACKAGES="$ROOT/Platform/QemuTest/Packages:$(extras_dir)"
     EDK2_DIR="$(edk2_dir)"
     PREPARE_EDK2="$ROOT/patches/apply.sh"
     PREPARE_TOOLS="python3 $ROOT/scripts/lib/tools_def_patch.py"
@@ -52,5 +53,5 @@ fi
 if [ "$WHAT" != build ]; then
     FV="$ROOT/Build/QemuTest/DEBUG_GCC/FV"
     PYTHONPATH="$HARNESS/QemuTestPkg/Scripts" python3 "$ROOT/scripts/tests/qemu-boot/test.py" \
-        --code "$FV/QEMU_EFI.fd" --vars "$FV/QEMU_VARS.fd" --out "$ROOT/out/qemu-boot" --budget 540 "$@"
+        --code "$FV/QEMU_EFI.fd" --vars "$FV/QEMU_VARS.fd" --out "$ROOT/out/qemu-boot" --budget 900 "$@"
 fi
