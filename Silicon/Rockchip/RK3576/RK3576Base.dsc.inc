@@ -325,7 +325,14 @@
   # Debug output (override RELEASE defaults to keep INFO visible)
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000042
   gEfiMdePkgTokenSpaceGuid.PcdFixedDebugPrintErrorLevel|0x80000042
-  gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x2F
+  #
+  # 0x0F: asserts and DEBUG() print on the serial console, and an assert
+  # does not stop the board (0x20, the dead loop, is off).  These are the
+  # images users flash: a failed assert before the console is up was a
+  # start without a picture, every time, with a reflash as the way out.
+  # The RK3588 release images run with 0x00, no asserts at all.
+  #
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x0F
 
   # I2C.  The RK3588 chain set 198 MHz; on RK3576 clk_i2cN muxes from
   # mux_200m_100m_50m_24m_p (mainline clk-rk3576.c) and comes out of reset on
