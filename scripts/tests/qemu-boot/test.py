@@ -118,7 +118,7 @@ def lit(m, x, y, w, h):
 
 def logo_above_list(m, turned):
     """The logo of ArmVirtQemu, 193x58, above the list."""
-    w, h, x, y = map(int, m.expect(r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+)").groups())
+    w, h, x, y = map(int, m.expect(r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+) ").groups())
     m.quiet(0.3)
     if not turned:
         need(lit(m, x, y, w, h) > 0.5, "no logo above the list")
@@ -131,8 +131,8 @@ def logo(m, turned):
     m.screenshot("picker")
     m.send(ENTER)
     if turned:
-        x, y = map(int, m.expect(r"BgrtDrawNative: BGRT status 1, logo at (\d+),(\d+)").groups())
-    width, height = map(int, m.expect(r"TESTLOADER: screen (\d+)x(\d+)").groups())
+        x, y = map(int, m.expect(r"BgrtDrawNative: BGRT status 1, logo at (\d+),(\d+)\s").groups())
+    width, height = map(int, m.expect(r"TESTLOADER: screen (\d+)x(\d+) ").groups())
     share = lit(m, width // 2 - 90, height // 2 - 24, 180, 48)
     m._shot("loader")
     need(share > 0.5, "no logo for the OS loader")
