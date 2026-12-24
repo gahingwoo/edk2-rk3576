@@ -123,6 +123,27 @@
 #define RK3576_GPLL_MODE_SHIFT  2
 #define RK3576_OSC_HZ           24000000U
 
+/*
+ * The optional second rate: clk_rknn_dsu0 = AUPLL / 1, 786.432 MHz when the
+ * AUPLL runs at the rate the mainline device tree assigns it.  Compiled out
+ * (0) by default, and then every register write is the one made before this
+ * option existed.  With 1 the switch is still made only if BUCK2 reads back
+ * 800 mV, the AUPLL is in normal mode and locked, and its rate computed from
+ * the registers read back is 700 to 800 MHz (800 MHz is the vendor table's
+ * limit at 800 mV); otherwise the 594 MHz path runs.  This firmware never
+ * programs the AUPLL; the rate is what the earlier boot stages left.
+ */
+#ifndef NPU_CLOCK_786
+#define NPU_CLOCK_786  0
+#endif
+#define RK3576_AUPLL_CON0        (CRU_BASE + 0x180)
+#define RK3576_AUPLL_CON6        (CRU_BASE + 0x198)
+#define RK3576_AUPLL_MODE_SHIFT  6
+#define RK3576_PLL_LOCK          BIT15       /* CON6 */
+#define DSU0_MUX_AUPLL           2U
+#define DSU0_AUPLL_MIN_HZ        700000000U
+#define DSU0_AUPLL_MAX_HZ        800000000U
+
 /* The two cores (rk3576.dtsi rknn_core_0/1, rknn_mmu_0/1). */
 #define NPU_CORE0_BASE    0x27700000UL
 #define NPU_CORE1_BASE    0x27708000UL
@@ -435,6 +456,91 @@ NpuGpllRate (
   return (UINT32)DivU64x32 (Rate, P << S);
 }
 
+/*
+ * The AUPLL rate from its registers, or 0 if it is not in normal mode, not
+ * locked, bypassed or not programmed.  Reads only.
+ */
+STATIC
+UINT32
+NpuAupllRate (
+  VOID
+  )
+{
+  UINT32  Con0Val;
+  UINT32  Con1Val;
+  UINT32  M;
+  UINT32  P;
+  UINT32  S;
+  INT16   K;
+  UINT64  Rate;
+
+  if (((MmioRead32 (RK3576_MODE_CON00) >> RK3576_AUPLL_MODE_SHIFT) & 0x3) != 1) {
+    return 0;
+  }
+
+  if ((MmioRead32 (RK3576_AUPLL_CON6) & RK3576_PLL_LOCK) == 0) {
+    return 0;
+  }
+
+  Con0Val = MmioRead32 (RK3576_AUPLL_CON0);
+  Con1Val = MmioRead32 (RK3576_AUPLL_CON0 + 4);
+  K       = (INT16)(MmioRead32 (RK3576_AUPLL_CON0 + 8) & 0xFFFF);
+
+  if ((Con0Val & BIT15) != 0) {
+    return 0;
+  }
+
+  M = Con0Val & 0x3FF;
+  P = Con1Val & 0x3F;
+  S = (Con1Val >> 6) & 0x7;
+  if ((M == 0) || (P == 0)) {
+    return 0;
+  }
+
+  Rate = MultU64x32 ((UINT64)RK3576_OSC_HZ, M);
+  if (K != 0) {
+    Rate += DivS64x64Remainder (MultS64x64 ((INT64)RK3576_OSC_HZ, K), 65536, NULL);
+  }
+
+  Rate = DivU64x32 (Rate, P << S);
+  if (Rate > MAX_UINT32) {
+    return 0;
+  }
+
+  return (UINT32)Rate;
+}
+
+/*
+ * TRUE only if clk_rknn_dsu0 may be taken from the AUPLL undivided; Hz is
+ * then the AUPLL rate.  Reads only (one I2C read of BUCK2, CRU reads).
+ */
+STATIC
+BOOLEAN
+NpuAupllAllowed (
+  OUT UINT32  *Hz
+  )
+{
+  UINT8  Sel;
+
+  *Hz = 0;
+  if (NPU_CLOCK_786 == 0) {
+    return FALSE;
+  }
+
+  if (EFI_ERROR (Rk806Read (RK806_BUCK2_ON_VSEL, &Sel)) || (Sel != NPU_RAIL_SEL)) {
+    DEBUG ((DEBUG_ERROR, "RK3576Dxe: NPU: 786 MHz refused, BUCK2 does not read back 800 mV\n"));
+    return FALSE;
+  }
+
+  *Hz = NpuAupllRate ();
+  if ((*Hz < DSU0_AUPLL_MIN_HZ) || (*Hz > DSU0_AUPLL_MAX_HZ)) {
+    DEBUG ((DEBUG_ERROR, "RK3576Dxe: NPU: 786 MHz refused, aupll reads %u Hz (0 = not locked)\n", *Hz));
+    return FALSE;
+  }
+
+  return TRUE;
+}
+
 /* The smallest divider (1..32) that brings Parent to Target or below. */
 STATIC
 UINT32
@@ -567,6 +673,8 @@ RK3576NpuPowerOn (
 {
   UINT32  Gpll;
   UINT32  Div;
+  UINT32  Aupll;
+  UINT32  Sel86;
 
   if (!RK3576NpuSupported ()) {
     DEBUG ((DEBUG_ERROR, "RK3576Dxe: NPU: this board does not name its RK806's I2C bus, NPU left off\n"));
@@ -580,16 +688,29 @@ RK3576NpuPowerOn (
   }
 
   /* 2. Clocks: the rate first, then the gates. */
-  Gpll = NpuGpllRate ();
-  Div  = NpuDivField (Gpll, DSU0_HZ);
-  MmioWrite32 (CRU_CLKSEL (86), (DSU0_SEL_MASK << 16) | (0U << DSU0_MUX_SHIFT) | (Div << DSU0_DIV_SHIFT));
-  DEBUG ((
-    DEBUG_ERROR,
-    "RK3576Dxe: NPU: gpll %u Hz -> clk_rknn_dsu0 %u Hz (CLKSEL_CON86=0x%08x)\n",
-    Gpll,
-    Gpll / (Div + 1),
-    MmioRead32 (CRU_CLKSEL (86))
-    ));
+  if (NpuAupllAllowed (&Aupll)) {
+    MmioWrite32 (CRU_CLKSEL (86), (DSU0_SEL_MASK << 16) | (DSU0_MUX_AUPLL << DSU0_MUX_SHIFT) | (0U << DSU0_DIV_SHIFT));
+    Sel86 = MmioRead32 (CRU_CLKSEL (86));
+    DEBUG ((
+      DEBUG_ERROR,
+      "RK3576Dxe: NPU: clk_rknn_dsu0 mux %u div %u = %u Hz (aupll, CLKSEL_CON86=0x%08x)\n",
+      (Sel86 >> DSU0_MUX_SHIFT) & 0x3,
+      ((Sel86 >> DSU0_DIV_SHIFT) & 0x1F) + 1,
+      Aupll / (((Sel86 >> DSU0_DIV_SHIFT) & 0x1F) + 1),
+      Sel86
+      ));
+  } else {
+    Gpll = NpuGpllRate ();
+    Div  = NpuDivField (Gpll, DSU0_HZ);
+    MmioWrite32 (CRU_CLKSEL (86), (DSU0_SEL_MASK << 16) | (0U << DSU0_MUX_SHIFT) | (Div << DSU0_DIV_SHIFT));
+    DEBUG ((
+      DEBUG_ERROR,
+      "RK3576Dxe: NPU: gpll %u Hz -> clk_rknn_dsu0 %u Hz (CLKSEL_CON86=0x%08x)\n",
+      Gpll,
+      Gpll / (Div + 1),
+      MmioRead32 (CRU_CLKSEL (86))
+      ));
+  }
 
   MmioWrite32 (CRU_GATE (28), (BIT9 << 16) | 0);
   MmioWrite32 (CRU_GATE (29), (BIT0 << 16) | 0);
