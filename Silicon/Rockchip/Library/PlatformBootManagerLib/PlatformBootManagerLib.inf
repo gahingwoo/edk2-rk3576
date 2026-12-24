@@ -30,12 +30,12 @@
   BootSettingsVfr.vfr
   CpuMaxFreqAsk.c
   DefaultBoot.c
-  LogoLayout.h
   OsPicker.c
   PlatformBm.c
   PlatformBm.h
   BootProgress.h
   PlatformBmStrings.uni
+  ProjectLink.h
   UsbDiskAuto.c
   WindowsBcd.h
   WindowsBootPlan.h
@@ -66,6 +66,7 @@
   MemoryAllocationLib
   PcdLib
   PrintLib
+  SystemListLib
   UefiBootManagerLib
   UefiBootServicesTableLib
   UefiLib
@@ -86,6 +87,7 @@
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultParity
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultStopBits
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
+  gRockchipTokenSpaceGuid.PcdPlatformName
   gRockchipTokenSpaceGuid.PcdDefaultBootOs
   gRockchipTokenSpaceGuid.PcdOsPickerTimeout
   gRK3576TokenSpaceGuid.PcdAcpiGpu
@@ -119,7 +121,6 @@
   gEfiIfrBootMaintenanceGuid            ## formset class: listed in Boot Maintenance Manager
 
 [Protocols]
-  gEdkiiPlatformLogoProtocolGuid
   gEfiSimpleTextInputExProtocolGuid
   gExtrasUsbDiskAutoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid

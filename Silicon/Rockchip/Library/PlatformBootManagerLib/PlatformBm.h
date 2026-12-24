@@ -159,6 +159,7 @@ PlatformWindowsOptionEsp (
 typedef struct {
   UINTN           Option;     // its place in the Options array
   CONST CHAR16    *Name;      // what both show
+  CONST CHAR16    *Detail;    // more about it, for the picker, or NULL
 } PLATFORM_SYSTEM;
 
 /**
