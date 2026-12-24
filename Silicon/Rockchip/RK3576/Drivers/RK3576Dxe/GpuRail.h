@@ -34,7 +34,8 @@
 
 //
 // The variable's layout, 32 bytes.  Shared with wddm-mali-g52 (adapter.c,
-// MW_GPU_RAIL_REPORT); a new field means a new version.
+// MW_GPU_RAIL_REPORT); a new field means a new version.  ClockLimitMhz took
+// the place of a reserved field that was always 0, so the version stays 1.
 //
 #pragma pack(1)
 typedef struct {
@@ -54,7 +55,7 @@ typedef struct {
   UINT16    OppInfoMaxMhz;   // OTP 0x4A
   UINT8     OppInfoVoltMv;   // OTP 0x4C
   UINT8     OppInfoLength;   // OTP 0x4D
-  UINT16    Reserved1;
+  UINT16    ClockLimitMhz;   // GpuClockLimit.h: the limit named to the OS; 0 from firmware before it
   UINT32    ClkSel165;       // CRU_CLKSEL_CON165 when the report was made
 } GPU_RAIL_REPORT;
 #pragma pack()

@@ -84,6 +84,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "GpuRail.h"
+#include "GpuClockLimit.h"
 
 STATIC_ASSERT (sizeof (GPU_RAIL_REPORT) == 32, "GpuRail layout is shared with the Windows driver");
 
@@ -724,6 +725,27 @@ GpuRailRun (
   }
 
   LogVerdict (&Report);
+
+  //
+  // What the OS may clock the GPU at on this rail (GpuClockLimit.h).
+  // RK3576AcpiPlatformDxe puts it into the _DSD of GPU0 at ReadyToBoot.
+  //
+  Report.ClockLimitMhz = (UINT16)GpuClockLimitMhz (
+                                   (FixedPcdGetBool (PcdGpuRail775Supported) &&
+                                    (PcdGet8 (PcdGpuRail775) == GPU_RAIL_775_ON)) ?
+                                   GPU_CLOCK_LIMIT_MHZ_800 : GPU_CLOCK_LIMIT_STANDARD,
+                                   (Report.Flags & (GPU_RAIL_FLAG_RAIL_VALID | GPU_RAIL_FLAG_ENABLED)) ==
+                                   (GPU_RAIL_FLAG_RAIL_VALID | GPU_RAIL_FLAG_ENABLED),
+                                   (Report.Flags & (GPU_RAIL_FLAG_OTP_VALID | GPU_RAIL_FLAG_PLAIN_RK3576)) ==
+                                   (GPU_RAIL_FLAG_OTP_VALID | GPU_RAIL_FLAG_PLAIN_RK3576),
+                                   Report.RailUv
+                                   );
+  DEBUG ((
+    DEBUG_ERROR,
+    "GpuRail: GPU clock limit for the OS %u MHz at %u uV\n",
+    Report.ClockLimitMhz,
+    Report.RailUv
+    ));
 
   Status = gRT->SetVariable (
                   GPU_RAIL_VARIABLE_NAME,

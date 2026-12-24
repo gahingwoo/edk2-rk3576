@@ -28,6 +28,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/Rk3576TsadcLib.h>
 #include <AcpiTables.h>
 #include <VarStoreData.h>
@@ -305,6 +306,79 @@ AcpiPublishBacklight (
     Status
     ));
 
+  if (!EFI_ERROR (Status)) {
+    AcpiUpdateChecksum ((UINT8 *)mDsdtTable, mDsdtTable->Length);
+  }
+}
+
+//
+// The GPU clock limit for the OS: \_SB.GPU0.GCLM (MHz) and GSUV (microvolts),
+// which the _DSD of GPU0 returns as "gpu-clock-limit-mhz" and
+// "gpu-supply-microvolt" (Gpu.asl).  Both come from the GpuRail variable
+// RK3576Dxe published after it set the rail and read it back (GpuRail.c);
+// the eight bytes read here are the head of GPU_RAIL_REPORT and its
+// ClockLimitMhz.  Without the variable, with a rail that was not read or a
+// limit outside 600 to 800 MHz, the DSDT keeps 0xFFFFFFFF: not said.
+//
+#pragma pack(1)
+typedef struct {
+  UINT32    Signature;
+  UINT16    Version;
+  UINT16    Size;
+  UINT32    RailUv;
+  UINT8     Other[6];
+  UINT8     Flags;
+  UINT8     Reserved0;
+  UINT8     OppInfo[6];
+  UINT16    ClockLimitMhz;
+  UINT32    ClkSel165;
+} ACPI_GPU_RAIL_REPORT;
+#pragma pack()
+
+STATIC_ASSERT (sizeof (ACPI_GPU_RAIL_REPORT) == 32, "GPU_RAIL_REPORT (RK3576Dxe GpuRail.h)");
+STATIC_ASSERT (OFFSET_OF (ACPI_GPU_RAIL_REPORT, ClockLimitMhz) == 26, "GPU_RAIL_REPORT.ClockLimitMhz");
+
+STATIC EFI_GUID  mGpuRailVariableGuid = {
+  0x7701c75f, 0xf454, 0x4aab, { 0x94, 0x45, 0x11, 0x7f, 0x09, 0xfb, 0x87, 0xcf }
+};
+
+STATIC
+VOID
+AcpiPublishGpuClockLimit (
+  VOID
+  )
+{
+  EFI_STATUS            Status;
+  ACPI_GPU_RAIL_REPORT  Report;
+  UINTN                 Size;
+
+  if (mDsdtTable == NULL) {
+    return;
+  }
+
+  Size   = sizeof (Report);
+  Status = gRT->GetVariable (L"GpuRail", &mGpuRailVariableGuid, NULL, &Size, &Report);
+  if (EFI_ERROR (Status) || (Size != sizeof (Report)) ||
+      (Report.Signature != SIGNATURE_32 ('G', 'P', 'U', 'R')) || (Report.Version != 1) ||
+      ((Report.Flags & BIT0) == 0) ||
+      (Report.ClockLimitMhz < 600) || (Report.ClockLimitMhz > 800) ||
+      (Report.RailUv < 550000) || (Report.RailUv > 775000))
+  {
+    return;
+  }
+
+  Status = AcpiUpdateSdtNameInteger (mDsdtTable, "GCLM", Report.ClockLimitMhz);
+  if (!EFI_ERROR (Status)) {
+    Status = AcpiUpdateSdtNameInteger (mDsdtTable, "GSUV", Report.RailUv);
+  }
+
+  DEBUG ((
+    EFI_ERROR (Status) ? DEBUG_ERROR : DEBUG_INFO,
+    "AcpiPlatform: GPU0 clock limit %u MHz at %u uV. Status=%r\n",
+    Report.ClockLimitMhz,
+    Report.RailUv,
+    Status
+    ));
   if (!EFI_ERROR (Status)) {
     AcpiUpdateChecksum ((UINT8 *)mDsdtTable, mDsdtTable->Length);
   }
@@ -1371,6 +1445,7 @@ NotifyReadyToBoot (
 
   AcpiPublishEdid ();
   AcpiPublishBacklight ();
+  AcpiPublishGpuClockLimit ();
 
   EfiCreateProtocolNotifyEvent (
     &gEfiLoadedImageProtocolGuid,

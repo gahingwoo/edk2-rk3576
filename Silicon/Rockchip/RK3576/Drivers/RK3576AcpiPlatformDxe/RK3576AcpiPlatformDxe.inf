@@ -44,6 +44,7 @@
   Rk3576TsadcLib
   UefiBootServicesTableLib
   UefiLib
+  UefiRuntimeServicesTableLib
   UefiDriverEntryPoint
 
 [Guids]

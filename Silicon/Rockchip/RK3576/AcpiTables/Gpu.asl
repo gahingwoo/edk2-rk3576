@@ -88,4 +88,34 @@ Device (GPU0) {
   Method (EDID, 0, Serialized) {
     Return (EDBF)
   }
+
+  //
+  // The GPU clock limit, for the driver's clock governor.  The firmware
+  // sets vdd_gpu_s0 before the OS and reads it back (RK3576Dxe GpuRail.c);
+  // RK3576AcpiPlatformDxe then writes the highest operating point of
+  // mainline's gpu_opp_table that rail covers into GCLM (MHz) and the rail
+  // into GSUV (microvolts) at ReadyToBoot.  0xFFFFFFFF is "not said": a
+  // board without the report, or a rail that could not be read; the driver
+  // then keeps to 600 MHz.  Both must stay Name objects with a DWord
+  // constant, for AcpiUpdateSdtNameInteger.
+  //
+  // The same two properties, with the same meaning, are on the RK3588's
+  // GPU0 (edk2-rk3588); the driver has one reader for both
+  // (wddm-mali gpufw_calc.h).
+  //
+  Name (GCLM, 0xFFFFFFFF)
+  Name (GSUV, 0xFFFFFFFF)
+
+  Method (_DSD, 0, Serialized) {
+    Name (PROP, Package () {
+      ToUUID ("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+      Package () {
+        Package () { "gpu-clock-limit-mhz", 0xFFFFFFFF },
+        Package () { "gpu-supply-microvolt", 0xFFFFFFFF },
+      }
+    })
+    Store (GCLM, Index (DerefOf (Index (DerefOf (Index (PROP, 1)), 0)), 1))
+    Store (GSUV, Index (DerefOf (Index (DerefOf (Index (PROP, 1)), 1)), 1))
+    Return (PROP)
+  }
 }
