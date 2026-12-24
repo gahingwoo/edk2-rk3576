@@ -14,8 +14,8 @@
 #   - every .uni file in this repository (git ls-files), and
 #   - the added lines of every patches/*.patch that touches a .uni file
 #     (the TianoCore menus are translated through those patches), and
-#   - UsbDiskModeStrings.uni of the edk2-extras submodule, the one module
-#     this tree builds from there.  Skipped when it is not checked out.
+#   - the .uni files of the edk2-extras modules a .dsc or .dsc.inc here names.
+#     Skipped when the submodule is not checked out.
 #
 # Usage:
 #   gen-zh-hans-font.py check [--edk2 DIR]
@@ -196,9 +196,22 @@ def repo_uni_files():
                          check=True, capture_output=True, text=True).stdout
     files = [os.path.join(ROOT, p) for p in out.split()
              if not p.startswith("third_party/")]
-    extra = os.path.join(ROOT, "third_party", "edk2-extras", "ExtrasPkg",
-                         "Drivers", "UsbDiskModeDxe", "UsbDiskModeStrings.uni")
-    return files + ([extra] if os.path.isfile(extra) else [])
+    return files + extras_uni_files()
+
+
+def extras_uni_files():
+    """The strings of the edk2-extras modules this tree builds."""
+    extras = os.path.join(ROOT, "third_party", "edk2-extras")
+    dscs = subprocess.run(["git", "-C", ROOT, "ls-files", "*.dsc", "*.dsc.inc"],
+                          check=True, capture_output=True, text=True).stdout
+    folders = set()
+    for dsc in dscs.split():
+        for line in read_lines(os.path.join(ROOT, dsc)):
+            m = re.search(r"\b(ExtrasPkg/[\w./-]+)/[\w-]+\.inf\b", line.split("#")[0])
+            if m:
+                folders.add(os.path.join(extras, m.group(1)))
+    return [os.path.join(d, f) for d in sorted(folders) if os.path.isdir(d)
+            for f in sorted(os.listdir(d)) if f.endswith(".uni")]
 
 
 def patch_uni_hunks():
