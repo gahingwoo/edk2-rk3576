@@ -1196,6 +1196,7 @@ PlatformProbeArmbianOnce (
 STATIC BOOT_ENTRY_UBOOT_SYSTEM  mUBootSystems[BootEntryDriveMax];
 STATIC UINTN                    mUBootSystemCount;
 STATIC UINTN                    mUBootStarts;
+STATIC BOOLEAN                  mUBootTakesDrive;   // the SPL can send it to another
 
 /**
   Look for the system "Armbian (U-Boot)" starts.  Reads only, of the disks
@@ -1213,15 +1214,21 @@ PlatformFindUBootSystem (
   HasEmmc           = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
   mUBootSystemCount = BootEntryUBootSystems (HasEmmc ? Emmc.DevicePath : NULL, mUBootSystems);
   mUBootStarts      = BootEntryUBootStarts (mUBootSystems, mUBootSystemCount);
+  mUBootTakesDrive  = (BOOLEAN)((mUBootSystemCount > 1) && ArmbianOnceSplTakesDrive ());
 }
 
+/**
+  PlatformArmbianName () for mUBootSystems[Which].
+**/
+STATIC
 CONST CHAR16 *
-PlatformArmbianName (
+PlatformUBootSystemName (
+  IN  UINTN         Which,
   IN  CONST CHAR8   *Language  OPTIONAL,
   OUT CONST CHAR16  **Detail
   )
 {
-  STATIC CHAR16  Name[48];
+  STATIC CHAR16  Names[BootEntryDriveMax][48];
   STATIC CHAR16  Via[32];
   CONST CHAR16   *Drive;
   CHAR16         *SdCard;
@@ -1230,12 +1237,12 @@ PlatformArmbianName (
 
   *Detail = NULL;
   Strings = PlatformBmStrings ();
-  if (mUBootStarts >= mUBootSystemCount) {
+  if (Which >= mUBootSystemCount) {
     return NULL;
   }
 
   SdCard = NULL;
-  switch (mUBootSystems[mUBootStarts].Drive) {
+  switch (mUBootSystems[Which].Drive) {
     case BootEntryDriveSd:
       SdCard = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_SD_CARD), Language) : NULL;
       Drive  = (SdCard != NULL) ? SdCard : L"SD card";
@@ -1256,7 +1263,7 @@ PlatformArmbianName (
       return NULL;
   }
 
-  UnicodeSPrint (Name, sizeof (Name), L"%s (%s)", mUBootSystems[mUBootStarts].Armbian ? L"Armbian" : L"Linux", Drive);
+  UnicodeSPrint (Names[Which], sizeof (Names[Which]), L"%s (%s)", mUBootSystems[Which].Armbian ? L"Armbian" : L"Linux", Drive);
   if (SdCard != NULL) {
     FreePool (SdCard);
   }
@@ -1272,7 +1279,55 @@ PlatformArmbianName (
   }
 
   *Detail = Via;
-  return Name;
+  return Names[Which];
+}
+
+CONST CHAR16 *
+PlatformArmbianName (
+  IN  CONST CHAR8   *Language  OPTIONAL,
+  OUT CONST CHAR16  **Detail
+  )
+{
+  return PlatformUBootSystemName (mUBootStarts, Language, Detail);
+}
+
+CONST CHAR16 *
+PlatformArmbianOther (
+  IN OUT UINTN         *Next,
+  IN     CONST CHAR8   *Language  OPTIONAL,
+  OUT    CONST CHAR16  **Detail,
+  OUT    UINT8         *Drive
+  )
+{
+  CONST CHAR16  *Name;
+
+  while (mUBootTakesDrive && (*Next < mUBootSystemCount)) {
+    *Drive = (UINT8)mUBootSystems[*Next].Drive;
+    Name   = (*Next != mUBootStarts) ? PlatformUBootSystemName (*Next, Language, Detail) : NULL;
+    (*Next)++;
+    if (Name != NULL) {
+      return Name;
+    }
+  }
+
+  return NULL;
+}
+
+VOID
+PlatformArmbianGoTo (
+  IN UINT8  Drive
+  )
+{
+  //
+  // Volatile: it is for the application, which is started next.
+  //
+  gRT->SetVariable (
+         ARMBIAN_ONCE_DRIVE_VARIABLE,
+         &gRockchipArmbianOnceFileGuid,
+         (Drive != 0) ? EFI_VARIABLE_BOOTSERVICE_ACCESS : 0,
+         (Drive != 0) ? sizeof (Drive) : 0,
+         &Drive
+         );
 }
 
 /**

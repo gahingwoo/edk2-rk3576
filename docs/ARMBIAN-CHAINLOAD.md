@@ -60,7 +60,7 @@ the SPL):
 | 8 | version, 1 |
 | 12 | target: 1 SD card FIT at 0x4000; 2 eMMC slot; 3 eMMC FIT at 0x4000 |
 | 16 | slot sector (0x10000 for target 2, else 0) |
-| 20 | reserved |
+| 20 | drive to look for the system on: 0 any, 1 SD card, 2 eMMC, 3 NVMe, 4 SATA, 5 USB; only an SPL with the text `OnceDrive/1` acts on it, by setting `boot_targets` in `/config/bootcmd` |
 | 508 | CRC-32 (IEEE, `crc32(0, ...)` / `CalculateCrc32`) of bytes 0..507 |
 
 ## The SPL side
@@ -129,6 +129,10 @@ card first, and on a disk `bootflow scan` looks at the partitions with the
 legacy boot attribute, else at the first (`BootEntryUBootStarts()`).
 "Armbian" needs `armbianEnv.txt`, `armbian-release` or a label `armbi*`, else
 it is "Linux". When a drive U-Boot may start comes before, the plain name stays.
+
+With such an SPL and systems on more than one drive, the list has an entry for
+each. They are the same Boot#### option: the boot manager leaves the drive in
+the volatile variable `ArmbianOnceDrive` for the application.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
 (too slow for every boot), so Armbian living only in an eMMC partition gets

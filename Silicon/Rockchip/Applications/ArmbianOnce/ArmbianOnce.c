@@ -417,6 +417,40 @@ CopyFromRootFs (
   return Status;
 }
 
+//
+// The drive the boot manager's list was asked for, BootEntryDriveUnknown for
+// the one U-Boot takes by itself.
+//
+STATIC UINT8  mDrive = BootEntryDriveUnknown;
+
+/**
+  Take the boot manager's choice of a drive.
+**/
+STATIC
+VOID
+TakeDrive (
+  VOID
+  )
+{
+  STATIC CONST CHAR16  *Names[BootEntryDriveMax] = { L"", L"SD card", L"eMMC", L"NVMe drive", L"SATA drive", L"USB drive" };
+
+  UINT8  Drive;
+  UINTN  Size;
+
+  Size = sizeof (Drive);
+  if (  EFI_ERROR (gRT->GetVariable (ARMBIAN_ONCE_DRIVE_VARIABLE, &gRockchipArmbianOnceFileGuid, NULL, &Size, &Drive))
+     || (Size != sizeof (Drive)))
+  {
+    return;
+  }
+
+  gRT->SetVariable (ARMBIAN_ONCE_DRIVE_VARIABLE, &gRockchipArmbianOnceFileGuid, 0, 0, NULL);
+  if ((Drive != BootEntryDriveUnknown) && (Drive < BootEntryDriveMax)) {
+    mDrive = Drive;
+    Print (L"It starts the system on the %s.\n", Names[Drive]);
+  }
+}
+
 STATIC
 EFI_STATUS
 WriteRequest (
@@ -440,6 +474,7 @@ WriteRequest (
   Request.Version    = ARMBIAN_ONCE_VERSION;
   Request.Target     = Target;
   Request.SlotSector = (Target == ARMBIAN_ONCE_TARGET_EMMC_SLOT) ? ARMBIAN_ONCE_SLOT_LBA : 0;
+  Request.Drive      = mDrive;
   Request.Crc32      = CalculateCrc32 (&Request, OFFSET_OF (ARMBIAN_ONCE_REQUEST, Crc32));
 
   return DiskWriteVerify (Emmc, Offset, sizeof (Request), &Request);
@@ -462,6 +497,7 @@ RequestOnce (
 
   Print (L"\nArmbian (U-Boot): the next boot runs Armbian's own U-Boot, once.\n\n");
 
+  TakeDrive ();
   if (!BootEntryUBootSystemIsHere ()) {
     Print (L"No Armbian found on any connected drive. Nothing was changed.\n");
     WaitForKey ();

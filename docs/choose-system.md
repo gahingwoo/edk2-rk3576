@@ -75,10 +75,10 @@ and Armbian together.
 - The name says on which drive the Armbian is: SD card, eMMC, NVMe or USB.
   Another Linux is called Linux. When the firmware cannot tell the drive, the
   name is Armbian (U-Boot), as it always is in the Boot Manager.
-- One Armbian at a time: with Armbian on both the SD card and the eMMC there
-  is still one Armbian entry, and the SD card's U-Boot is used. Its
-  U-Boot usually starts the SD card's system too. Take the card out to start
-  the Armbian on the eMMC.
+- With an Armbian on more than one drive, the list has an entry for each. The
+  Boot Manager and the default use the first one: SD card, then eMMC, NVMe,
+  USB. With an older boot loader only the first is listed; an update of the
+  whole firmware brings the others.
 - A restart that an OS asks for ("restart into", BootNext) goes there
   without the list.
 - While a Windows installation runs, there is no list, and a line above the

@@ -213,6 +213,33 @@ PlatformArmbianName (
   );
 
 /**
+  The systems on the other drives that "Armbian (U-Boot)" can start instead,
+  one a call; none with an SPL that cannot (PlatformBm.c).
+
+  @param[in,out] Next    0 for the first call
+  @param[out]    Detail  as PlatformArmbianName ()
+  @param[out]    Drive   for PlatformArmbianGoTo ()
+
+  @return  its name, or NULL after the last one
+**/
+CONST CHAR16 *
+PlatformArmbianOther (
+  IN OUT UINTN         *Next,
+  IN     CONST CHAR8   *Language  OPTIONAL,
+  OUT    CONST CHAR16  **Detail,
+  OUT    UINT8         *Drive
+  );
+
+/**
+  Before "Armbian (U-Boot)" is started: Drive, or 0 for the one its U-Boot
+  takes by itself (PlatformBm.c).
+**/
+VOID
+PlatformArmbianGoTo (
+  IN UINT8  Drive
+  );
+
+/**
   TRUE when Option is "Armbian (U-Boot)" (PlatformBm.c).
 **/
 BOOLEAN

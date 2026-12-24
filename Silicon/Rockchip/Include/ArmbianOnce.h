@@ -42,13 +42,24 @@
 //
 #define ARMBIAN_ONCE_SPL_TAG  "ArmbianOnce/1"
 
+//
+// In an SPL that acts on Drive too; an older one ignores it.
+//
+#define ARMBIAN_ONCE_SPL_DRIVE_TAG  "OnceDrive/1"
+
+//
+// The boot manager's choice of a drive for the application: a UINT8, volatile,
+// vendor GUID gRockchipArmbianOnceFileGuid.
+//
+#define ARMBIAN_ONCE_DRIVE_VARIABLE  L"ArmbianOnceDrive"
+
 #pragma pack(1)
 typedef struct {
   CHAR8     Magic[8];
   UINT32    Version;
   UINT32    Target;
   UINT32    SlotSector;     // ARMBIAN_ONCE_SLOT_LBA for TARGET_EMMC_SLOT, else 0
-  UINT32    Reserved;
+  UINT32    Drive;          // BOOT_ENTRY_DRIVE to look for the system on, 0 for U-Boot's own order
   UINT8     Pad[484];
   UINT32    Crc32;          // CRC-32 (IEEE) of the 508 bytes before it
 } ARMBIAN_ONCE_REQUEST;
