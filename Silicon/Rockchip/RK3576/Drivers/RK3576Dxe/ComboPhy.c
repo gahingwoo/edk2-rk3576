@@ -30,6 +30,7 @@
 #include "../../Include/Soc.h"
 #include "RK3576DxeFormSetGuid.h"
 #include "ComboPhy.h"
+#include "SettingStored.h"
 
 /* PHY MMIO bases */
 #ifndef COMBPHY0_BASE
@@ -352,10 +353,10 @@ SetupComboPhyVariables (
   if (EFI_ERROR (Status) || (Size != sizeof (UINT32)) ||
       !FixedPcdGetBool (PcdComboPhy0Switchable)) {
     Status = PcdSet32S (PcdComboPhy0Mode, FixedPcdGet32 (PcdComboPhy0ModeDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   } else {
     Status = PcdSet32S (PcdComboPhy0Mode, Var32);
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -372,10 +373,10 @@ SetupComboPhyVariables (
   if (EFI_ERROR (Status) || (Size != sizeof (UINT32)) ||
       !FixedPcdGetBool (PcdComboPhy1Switchable)) {
     Status = PcdSet32S (PcdComboPhy1Mode, FixedPcdGet32 (PcdComboPhy1ModeDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   } else {
     Status = PcdSet32S (PcdComboPhy1Mode, Var32);
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   DEBUG ((DEBUG_INFO, "RK3576Dxe: ComboPHY0 mode=%u, PHY1 mode=%u (Switchable: PHY0=%u PHY1=%u)\n",

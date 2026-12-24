@@ -25,20 +25,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "ConfigTable.h"
-
-//
-// A setting that cannot be written is not a reason to stop.  The release
-// images are built with asserts that halt (PcdDebugPropertyMask 0x2F), and
-// this runs before there is a picture: with a full variable store the first
-// start after an update, which adds settings, would hang for good.  The
-// consumers read the PCD, which then gives the build's default.
-//
-#define SETTING_STORED(Status) \
-  do { \
-    if (EFI_ERROR (Status)) { \
-      DEBUG ((DEBUG_ERROR, "RK3576Dxe: %a: line %u: a setting was not stored: %r\n", __func__, (UINT32)__LINE__, (Status))); \
-    } \
-  } while (FALSE)
+#include "SettingStored.h"
 
 typedef struct {
   UINT32    Id;
