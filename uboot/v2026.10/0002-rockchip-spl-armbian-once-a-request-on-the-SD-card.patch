@@ -46,7 +46,7 @@ index 4b44a2d..fb6dd36 100644
 +
  config SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD
  	string "bootcmd for the other U-Boot, set through /config/bootcmd"
- 	default "setenv bootmeths script extlinux; bootflow scan -lb"
+ 	default "setenv bootmeths script extlinux; bootflow scan -lb; echo No system to start. Going back to the UEFI firmware.; sleep 5; reset"
 diff --git a/arch/arm/mach-rockchip/spl-armbian-once.c b/arch/arm/mach-rockchip/spl-armbian-once.c
 index ca37655..f54bb30 100644
 --- a/arch/arm/mach-rockchip/spl-armbian-once.c

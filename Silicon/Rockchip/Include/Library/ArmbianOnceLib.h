@@ -147,9 +147,10 @@ ArmbianOnceConnectSd (
   );
 
 /**
-  Whether "Armbian (U-Boot)" has something to boot now, from sector reads
-  only (no file system is searched):
+  Whether "Armbian (U-Boot)" has something to boot now:
 
+  - a system that U-Boot can start on any connected disk
+    (BootEntryUBootSystemIsHere), looked for last, and
   - an SPL that takes requests on the eMMC or the SD card, and
   - a U-Boot FIT at sector 0x4000 of the SD card, or at sector 0x4000 of
     the eMMC (this firmware then runs from the SD card), or at sector
@@ -164,8 +165,9 @@ ArmbianOnceConnectSd (
 
   @param[out] Where  a static description of what was found, or NULL
 
-  @retval EFI_SUCCESS     there is a U-Boot to boot
-  @retval EFI_NOT_FOUND   there is none
+  @retval EFI_SUCCESS     there is a U-Boot to boot, and a system for it
+  @retval EFI_NOT_FOUND   there is no U-Boot
+  @retval EFI_NO_MEDIA    there is a U-Boot, and no system for it
   @retval EFI_UNSUPPORTED the SPL does not take requests
 **/
 EFI_STATUS

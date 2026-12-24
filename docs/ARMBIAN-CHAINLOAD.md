@@ -92,7 +92,9 @@ On every boot, at the first MMC device it tries, the SPL:
      the firmware (otherwise an Armbian card would take every boot). With no
      firmware on the eMMC the card boots as a rescue card;
 4. on the foreign path only, sets `/config/bootcmd` in the loaded U-Boot's DT
-   to `setenv bootmeths script extlinux; bootflow scan -lb`
+   to `setenv bootmeths script extlinux; bootflow scan -lb`, then a reset
+   after 5 seconds, so that a U-Boot that finds nothing does not stay at its
+   prompt
    (`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`; empty disables it). See R2.
 
 A FIT whose hashes fail is skipped, so a damaged Armbian FIT ends in the
@@ -106,21 +108,28 @@ firmware.
 `ArmbianOnceProbe()` (`ArmbianOnceLib`). The option is listed when the SPL
 takes requests and an arm64 U-Boot FIT (`os = "u-boot"`, `arch = "arm64"`,
 no image for another architecture) is at sector 0x4000 of the SD card, the
-eMMC (firmware on SD), a USB or NVMe disk, or already in the eMMC slot.
-Otherwise the Boot#### variable is deleted. A U-Boot whose image loads
+eMMC (firmware on SD), a USB or NVMe disk, or already in the eMMC slot, and
+a connected disk has a system for it: `boot.scr`, `boot.scr.uimg` or
+`extlinux/extlinux.conf` in `/` or `/boot` of any volume, or an ext or btrfs
+file system the firmware cannot open (`BootEntryLib` of edk2-extras). The
+slot outlives its Armbian, so the U-Boot alone says nothing.
+Otherwise the Boot#### variable is deleted. With Armbian as the default the
+check waits up to 3 s for a slow disk. A U-Boot whose image loads
 outside RK3576 DRAM (another SoC) is not listed. When the U-Boot is on the
 SD card the option is named `SD card U-Boot (<system>)`, `<system>` from
 `/etc/armbian-release` (`Armbian VERSION DISTRIBUTION_CODENAME`) or
 `PRETTY_NAME` of `os-release` on the card, else `SD card U-Boot`; otherwise
 `Armbian (U-Boot)`. The name is rewritten when it changes. Without a card the probe reads a
-sector or two of the eMMC only.
+sector or two of the eMMC, and with a U-Boot found it opens a few files.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
 (too slow for every boot), so Armbian living only in an eMMC partition gets
 the option once the slot has been filled.
 
 The option is not active (boot order never picks it), has no hotkey, and is
-kept last in BootOrder. Variables are written only on change. It can also be
+kept off the front of BootOrder, unless it is the default. With no Windows on
+any disk it is active behind all options but the network, so the only system
+there is starts when nothing else does. Variables are written only on change. It can also be
 reached as BootNext (`efibootmgr -n` from Linux booted through this firmware,
 with "Save OS Variable Changes to eMMC" on).
 

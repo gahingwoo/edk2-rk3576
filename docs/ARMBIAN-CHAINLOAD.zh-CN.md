@@ -72,7 +72,7 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
    - 没有请求：如果 eMMC 上有固件，就跳过 SD 卡上的外来 FIT（否则插着 Armbian 卡时每次都会从卡启动）。
      eMMC 上没有固件时，卡照常启动，可以当救援卡；
 4. 只在外来路径上，把加载的 U-Boot 的 DT 里的 `/config/bootcmd` 设为
-   `setenv bootmeths script extlinux; bootflow scan -lb`（`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`；留空即禁用）。见 R2。
+   `setenv bootmeths script extlinux; bootflow scan -lb`，后面再加 5 秒后重启，找不到系统的 U-Boot 不会停在提示符（`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`；留空即禁用）。见 R2。
 
 哈希校验失败的 FIT 会被跳过，所以损坏的 Armbian FIT 最后会启动固件。
 
@@ -81,15 +81,17 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 `Silicon/Rockchip/Applications/ArmbianOnce` 编译进设置了 `RK_ARMBIAN_ONCE_ENABLE` 的板子（TaishanPi 3M、ROCK 4D、CM5-IO）。
 每次启动，磁盘连接之后，`PlatformBootManagerLib` 会连接 SD 控制器并调用 `ArmbianOnceProbe()`（`ArmbianOnceLib`）。
 当 SPL 支持请求，并且在 SD 卡、eMMC（固件在 SD 卡上时）、USB 或 NVMe 盘的 0x4000 扇区，或已经在 eMMC 槽位里，
-有一个 arm64 U-Boot FIT（`os = "u-boot"`、`arch = "arm64"`，没有其他架构的镜像）时，列出这个启动项。
+有一个 arm64 U-Boot FIT（`os = "u-boot"`、`arch = "arm64"`，没有其他架构的镜像），而且某个已连接的磁盘上有 U-Boot 能启动的系统时，列出这个启动项。
+系统是指任一卷的 `/` 或 `/boot` 里有 `boot.scr`、`boot.scr.uimg` 或 `extlinux/extlinux.conf`，或者固件打不开的 ext、btrfs 文件系统
+（edk2-extras 的 `BootEntryLib`）。Armbian 删掉后槽位里的 U-Boot 还在，所以只看 U-Boot 不够。默认系统是 Armbian 时最多等慢速磁盘 3 秒。
 否则删除对应的 Boot#### 变量。加载地址不在 RK3576 DRAM 里的 U-Boot（别的 SoC）不列出。U-Boot 在 SD 卡上时，
 启动项叫 `SD card U-Boot (<系统>)`，`<系统>` 取自卡上的 `/etc/armbian-release`（`Armbian VERSION DISTRIBUTION_CODENAME`）
-或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区。
+或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区；找到 U-Boot 后再打开几个文件。
 
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。
 
-这个启动项不是 active 的（启动顺序不会选到它），没有热键，始终放在 BootOrder 最后。只在有变化时才写变量。
+这个启动项不是 active 的（启动顺序不会选到它），没有热键，除非它是默认系统，否则不会在 BootOrder 最前。任何磁盘上都没有 Windows 时，它是 active 的，排在网络以外的所有启动项后面：别的都启动不了时，就启动这个唯一的系统。只在有变化时才写变量。
 也可以通过 BootNext 选它（从经本固件启动的 Linux 里 `efibootmgr -n`，并打开 "Save OS Variable Changes to eMMC"）。
 
 应用程序：

@@ -14,7 +14,7 @@
 set -euo pipefail
 
 HARNESS_URL=https://github.com/gahingwoo/edk2-extras
-HARNESS_COMMIT=5f6425c7f242041684870f7e85e81c413f3c22d9
+HARNESS_COMMIT=6ad987192a421ceef59738cf34ae6fdd452836b7
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"
@@ -52,5 +52,5 @@ fi
 if [ "$WHAT" != build ]; then
     FV="$ROOT/Build/QemuTest/DEBUG_GCC/FV"
     PYTHONPATH="$HARNESS/QemuTestPkg/Scripts" python3 "$ROOT/scripts/tests/qemu-boot/test.py" \
-        --code "$FV/QEMU_EFI.fd" --vars "$FV/QEMU_VARS.fd" --out "$ROOT/out/qemu-boot" "$@"
+        --code "$FV/QEMU_EFI.fd" --vars "$FV/QEMU_VARS.fd" --out "$ROOT/out/qemu-boot" --budget 540 "$@"
 fi

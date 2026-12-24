@@ -22,6 +22,7 @@
   ArmbianOnce.c
 
 [Packages]
+  ExtrasPkg/ExtrasPkg.dec
   MdeModulePkg/MdeModulePkg.dec
   MdePkg/MdePkg.dec
   Silicon/Rockchip/RockchipPkg.dec
@@ -30,6 +31,7 @@
   ArmbianOnceLib
   BaseLib
   BaseMemoryLib
+  BootEntryLib
   DebugLib
   DevicePathLib
   FdtLib

@@ -29,8 +29,9 @@ left in the slot no longer takes over every boot.
 
 On the other U-Boot's path the SPL sets /config/bootcmd in that
 U-Boot's control device tree to "setenv bootmeths script extlinux;
-bootflow scan -lb", so its EFI boot manager does not start an EFI
-loader on another disk (Windows on the eMMC) before the boot script.
+bootflow scan -lb" and a reset, so its EFI boot manager does not start an
+EFI loader on another disk (Windows on the eMMC) before the boot script, and
+a U-Boot that finds nothing does not stay at its prompt.
 SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD="" leaves it alone.
 
 Uses board_spl_mmc_get_uboot_raw_sector() and spl_perform_board_fixups().
@@ -38,17 +39,17 @@ Needs SPL_MMC_WRITE.
 
 Signed-off-by: gahingwoo <gahing@gahingwoo.com>
 ---
- arch/arm/mach-rockchip/Kconfig            |  43 ++++
+ arch/arm/mach-rockchip/Kconfig            |  44 ++++
  arch/arm/mach-rockchip/Makefile           |   1 +
  arch/arm/mach-rockchip/spl-armbian-once.c | 266 ++++++++++++++++++++++
- 3 files changed, 310 insertions(+)
+ 3 files changed, 311 insertions(+)
  create mode 100644 arch/arm/mach-rockchip/spl-armbian-once.c
 
 diff --git a/arch/arm/mach-rockchip/Kconfig b/arch/arm/mach-rockchip/Kconfig
 index 1a2e7847..4b44a2df 100644
 --- a/arch/arm/mach-rockchip/Kconfig
 +++ b/arch/arm/mach-rockchip/Kconfig
-@@ -636,6 +636,49 @@ config SPL_ROCKCHIP_COMMON_BOARD
+@@ -636,6 +636,50 @@ config SPL_ROCKCHIP_COMMON_BOARD
  	  load and boot Trust ATF/U-Boot firmware, and DRAM init if there is
  	  no TPL for the board.
  
@@ -85,12 +86,13 @@ index 1a2e7847..4b44a2df 100644
 +
 +config SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD
 +	string "bootcmd for the other U-Boot, set through /config/bootcmd"
-+	default "setenv bootmeths script extlinux; bootflow scan -lb"
++	default "setenv bootmeths script extlinux; bootflow scan -lb; echo No system to start. Going back to the UEFI firmware.; sleep 5; reset"
 +	help
 +	  Put into the other U-Boot's control device tree when it is booted.
 +	  U-Boot runs /config/bootcmd instead of its bootcmd variable.  The
 +	  default keeps the EFI boot manager and EFI bootmeths from starting
-+	  an EFI loader on another disk before the boot script is found.
++	  an EFI loader on another disk before the boot script is found, and
++	  goes back to the firmware when there is none (Ctrl-C stops it).
 +	  Empty to leave that U-Boot as it is.
 +
 +endif

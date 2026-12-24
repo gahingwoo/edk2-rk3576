@@ -15,7 +15,7 @@ import uuid
 import zlib
 
 import qemuboot
-from qemuboot import (BASIC, DOWN, ENTER, ESC, F1, F2, F10, NV_BS, UP, Disk, Partition, add_case, bcd, case, choose,
+from qemuboot import (BASIC, DOWN, ENTER, ESC, F1, F2, F10, LINUX, NV_BS, UP, Disk, Partition, add_case, bcd, case, choose,
                       edid, file_node, hd_node, load_option, to_setup, END)
 
 FORMSET = uuid.UUID("8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c")          # gRK3576DxeFormSetGuid
@@ -361,6 +361,217 @@ def os_indications(m):
     m.start()
     m.expect(r"PlatformPickOs: not shown")
     m.expect(qemuboot.FRONT_PAGE)
+
+
+# ---- systems that are not there (any more) ----
+
+def gone(number=7):
+    """A partition of no disk in this machine."""
+    part = Partition({})
+    part.number, part.start = number, 2048
+    return part
+
+
+def remembered(m, part):
+    """The default is the Windows on part, and first in the boot order."""
+    return [("Boot0009", option(part, BOOTMGFW, "Windows away")), ("BootOrder", b"\x09\0"),
+            ("DefaultBootTarget", hd_node(part) + file_node(BOOTMGFW) + END, BOOT_VARS, NV_BS)]
+
+
+@case("replaced", systems=1)
+def replaced(m):
+    """An installer wrote a new partition table over the disk: the old entry and the default go."""
+    m.start()
+    m.expect(r"BootEntryDeleteGone: the disk of 1 partition\(s\) remembered: Success")
+    m.expect("TESTLOADER: volume Windows 1")
+    m.expect("TESTLOADER: done")
+    m.rewrite(0, Disk("nvme", [windows(m, "Windows 2")]))
+    m.qmp("system_reset")
+    m.expect(r'BootEntryDeleteGone: Boot[0-9A-F]+ "Windows 1" is deleted: its partition 1', timeout=40)
+    m.expect(r"has no boot option and its partition is gone, forgotten: Success")
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.expect("TESTLOADER: volume Windows 2")
+
+
+@case("default-unplugged", systems=2, picker_timeout=3, variables=lambda m: remembered(m, gone()))
+def default_unplugged(m):
+    """Its entry stays, and the system that is there starts."""
+    m.start()
+    for _ in range(2):
+        m.expect(r'BootEntryDeleteGone: Boot0009 "Windows away" stays', timeout=40)
+        m.expect(r"the default is not here, Boot[0-9A-F]+ .* comes after it")
+        m.expect(SHOWN % 2)
+        m.expect("still not here")
+        m.expect(r'starting Boot[0-9A-F]+ "Windows \d \(\w+\)" \(the default\)')
+        m.expect("TESTLOADER: done")
+        m.qmp("system_reset")
+
+
+def slow_disk(m):
+    m.slow = windows(m, "Windows slow")
+    return [Disk("usb-later", [m.slow])]
+
+
+@case("default-slow", systems=2, disks=slow_disk, variables=lambda m: remembered(m, m.slow))
+def default_slow(m):
+    """The default's drive appears while the list is shown."""
+    m.start()
+    m.expect(SHOWN % 2)
+    m.expect(PICKER)
+    m.plug(2)
+    m.expect("the default's partition is here now", timeout=30)
+    m.expect("TESTLOADER: volume Windows slow")
+
+
+def broken_disk(m):
+    return [Disk("virtio", [Partition({"EFI/Microsoft/Boot/bootmgfw.efi": b"not a loader" * 100,
+                                       "EFI/Microsoft/Boot/BCD": bcd("Windows broken")})])]
+
+
+@case("choice-dead", systems=2, disks=broken_disk)
+def choice_dead(m):
+    """One sentence, and the list again; what is chosen then starts."""
+    m.start()
+    m.expect(SHOWN % 3)
+    number = m.expect(r"(\d)\. Windows broken").group(1)
+    m.send(number)
+    m.expect(r"Windows broken \(\w+\) did not start\.")
+    m.expect("Press any key to go back to the list")
+    m.screenshot("sentence")
+    m.send(" ")
+    m.expect(r"PlatformPickOs: 3 systems, default -?\d+, \d+ s, again")
+    m.expect(PICKER)
+    m.quiet(2)
+    m.send(number)
+    m.expect(r"did not start\.")
+    m.send(" ")
+    m.expect(PICKER)
+    m.send("2" if number == "1" else "1")
+    started(m, r"Windows \d")
+
+
+@case("choice-dead-setup", systems=2, disks=broken_disk, language=b"zh-Hans\0")
+def choice_dead_setup(m):
+    """Esc in the list that came back opens setup."""
+    m.start()
+    m.expect(SHOWN % 3)
+    m.send(m.expect(r"(\d)\. Windows broken").group(1))
+    m.expect("\u6ca1\u6709\u542f\u52a8")
+    m.screenshot("sentence")
+    m.send(" ")
+    m.expect(PICKER_ZH)
+    m.send(ESC)
+    m.expect(qemuboot.FRONT_PAGE)
+
+
+@case("boot-manager-dead", systems=1, variables=lambda m: [
+    ("Boot0009", option(gone(), BOOTMGFW, "Windows away")), ("BootOrder", b"\x09\0")])
+def boot_manager_dead(m):
+    """The same from the Boot Manager."""
+    m.start()
+    to_setup(m)
+    choose(m, "Boot Manager", "This selection will take you to the Boot Manager")
+    choose(m, "Windows away", r"HD\(7,")
+    m.expect(r"Windows away cannot start: it is not on any connected drive\.")
+    m.expect("Press any key to continue")
+    m.screenshot("sentence")
+    m.send(" ")
+    m.expect("Boot Manager Menu")
+
+
+# ---- Armbian (U-Boot): the U-Boot in the eMMC slot, and a system for it ----
+
+SLOT = 0x10000
+ARMBIAN = {"boot/boot.scr": b"boot script"}
+
+
+def uboot_fit():
+    """The head of a FIT with an arm64 U-Boot for the RK3576 in it."""
+    names, tree = b"", b""
+
+    def prop(name, value):
+        nonlocal names, tree
+        tree += struct.pack(">III", 3, len(value), len(names)) + value.ljust((len(value) + 3) & ~3, b"\0")
+        names += name + b"\0"
+
+    def begin(name):
+        nonlocal tree
+        tree += struct.pack(">I", 1) + (name + b"\0").ljust((len(name) + 4) & ~3, b"\0")
+
+    begin(b"")
+    begin(b"images")
+    begin(b"uboot")
+    prop(b"os", b"u-boot\0")
+    prop(b"arch", b"arm64\0")
+    prop(b"load", struct.pack(">I", 0x40800000))
+    prop(b"data-size", struct.pack(">I", 4096))
+    prop(b"data-offset", struct.pack(">I", 0))
+    tree += struct.pack(">IIII", 2, 2, 2, 9)
+    head = 40 + 16
+    return struct.pack(">10I", 0xD00DFEED, head + len(tree) + len(names), head, head + len(tree), 40, 17, 16, 0,
+                       len(names), len(tree)) + b"\0" * 16 + tree + names
+
+
+def emmc(*partitions):
+    """The eMMC, with an SPL that takes requests and a U-Boot in the slot."""
+    return Disk("mmio", partitions, areas={100: b"ArmbianOnce/1", SLOT: uboot_fit()})
+
+
+ARMBIAN_DEFAULT = [("DefaultBootOs", b"\5", FORMSET)]
+
+
+@case("armbian-gone", disks=lambda m: [emmc(windows(m, "Windows 11"))], variables=ARMBIAN_DEFAULT)
+def armbian_gone(m):
+    """2026-12-24: Windows was written over Armbian, the U-Boot and the default stayed."""
+    m.start()
+    m.expect(r"PlatformSyncArmbianOnceOption: not listed \(No Media\), U-Boot on the eMMC slot, and no system for it")
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.expect("TESTLOADER: volume Windows 11")
+
+
+@case("armbian-there", variables=ARMBIAN_DEFAULT, picker_timeout=3,
+      disks=lambda m: [emmc(windows(m, "Windows 11"), Partition(ARMBIAN, kind=LINUX))])
+def armbian_there(m):
+    m.start()
+    m.expect(r"PlatformSyncArmbianOnceOption: listed \(Success\), U-Boot on the eMMC slot, the default")
+    m.expect(r"PlatformPickOs: 2 systems, default 0")
+    m.expect(r"1\. Armbian \(U-Boot\)")
+    m.expect("Request written")
+    m.expect(SHOWN % 2, timeout=40)                     # no SPL here takes the request
+
+
+@case("armbian-other-disk", variables=ARMBIAN_DEFAULT,
+      disks=lambda m: [emmc(windows(m, "Windows 11")), Disk("nvme", [Partition({"boot.scr": b"x"}, kind=LINUX)])])
+def armbian_other_disk(m):
+    m.start()
+    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+
+
+@case("armbian-unreadable", variables=ARMBIAN_DEFAULT, disks=lambda m: [
+    emmc(windows(m, "Windows 11"), Partition(b"\0" * 1080 + b"\x53\xef", kind=LINUX))])
+def armbian_unreadable(m):
+    """A Linux file system the firmware cannot open may be an Armbian."""
+    m.start()
+    m.expect("a Linux file system that cannot be read here")
+    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+
+
+@case("armbian-slow", variables=ARMBIAN_DEFAULT, disks=lambda m: [
+    emmc(windows(m, "Windows 11")), Disk("usb-later", [Partition(ARMBIAN, kind=LINUX)])])
+def armbian_slow(m):
+    m.start()
+    m.expect("no system for U-Boot, waiting for a slow disk")
+    m.plug(1)
+    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+
+
+@case("armbian-only", disks=lambda m: [emmc(Partition(ARMBIAN, kind=LINUX))])
+def armbian_only(m):
+    """The only system there is starts, after everything else was tried."""
+    m.start()
+    m.expect(r"made active \(the only system\)")
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.expect("Request written", timeout=80)
 
 
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----

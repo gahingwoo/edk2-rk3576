@@ -1,0 +1,107 @@
+diff --git a/MdeModulePkg/Library/BootManagerUiLib/BootManager.c b/MdeModulePkg/Library/BootManagerUiLib/BootManager.c
+--- a/MdeModulePkg/Library/BootManagerUiLib/BootManager.c
++++ b/MdeModulePkg/Library/BootManagerUiLib/BootManager.c
+@@ -865,6 +865,58 @@ BmInitialBootModeInfo (
+   mBmModeInitialized = TRUE;
+ }
+ 
++/**
++  Say in one sentence that a boot option did not start, and wait for a key.
++
++  @param Option  The boot option, with the status EfiBootManagerBoot () left.
++**/
++STATIC
++VOID
++BmSayNotStarted (
++  IN EFI_BOOT_MANAGER_LOAD_OPTION  *Option
++  )
++{
++  EFI_STRING_ID  Token;
++  EFI_STRING     Format;
++  EFI_STRING     AnyKey;
++  EFI_INPUT_KEY  Key;
++  UINTN          Index;
++
++  //
++  // HD(...)/file is on whatever disk has that partition.  Not found: none
++  // that is connected has it.
++  //
++  Token = STRING_TOKEN (STR_BM_DID_NOT_START);
++  if (  (Option->Status == EFI_NOT_FOUND)
++     && (DevicePathType (Option->FilePath) == MEDIA_DEVICE_PATH)
++     && (DevicePathSubType (Option->FilePath) == MEDIA_HARDDRIVE_DP))
++  {
++    Token = STRING_TOKEN (STR_BM_NOT_ON_ANY_DRIVE);
++  }
++
++  Format = HiiGetString (gBootManagerPrivate.HiiHandle, Token, NULL);
++  AnyKey = HiiGetString (gBootManagerPrivate.HiiHandle, STRING_TOKEN (STR_ANY_KEY_CONTINUE), NULL);
++  if ((Format != NULL) && (AnyKey != NULL)) {
++    Print (L"\n  ");
++    Print (Format, (Option->Description != NULL) ? Option->Description : L"?");
++    Print (L"\n\n  %s\n", AnyKey);
++  }
++
++  while (!EFI_ERROR (gST->ConIn->ReadKeyStroke (gST->ConIn, &Key))) {
++  }
++
++  gBS->WaitForEvent (1, &gST->ConIn->WaitForKey, &Index);
++  gST->ConIn->ReadKeyStroke (gST->ConIn, &Key);
++
++  if (Format != NULL) {
++    FreePool (Format);
++  }
++
++  if (AnyKey != NULL) {
++    FreePool (AnyKey);
++  }
++}
++
+ /**
+   This call back function is registered with Boot Manager formset.
+   When user selects a boot option, this call back function will
+@@ -896,7 +948,6 @@ BootManagerCallback (
+ {
+   EFI_BOOT_MANAGER_LOAD_OPTION  *BootOption;
+   UINTN                         BootOptionCount;
+-  EFI_INPUT_KEY                 Key;
+ 
+   if (Action == EFI_BROWSER_ACTION_FORM_OPEN) {
+     //
+@@ -941,12 +992,11 @@ BootManagerCallback (
+   EfiBootManagerBoot (&BootOption[QuestionId - 1]);
+   BmSetConsoleMode (TRUE);
+ 
+-  if (EFI_ERROR (BootOption[QuestionId - 1].Status)) {
+-    gST->ConOut->OutputString (
+-                   gST->ConOut,
+-                   HiiGetString (gBootManagerPrivate.HiiHandle, STRING_TOKEN (STR_ANY_KEY_CONTINUE), NULL)
+-                   );
+-    gST->ConIn->ReadKeyStroke (gST->ConIn, &Key);
++  //
++  // EFI_ABORTED: it was left with a key, or has said itself what is wrong.
++  //
++  if (EFI_ERROR (BootOption[QuestionId - 1].Status) && (BootOption[QuestionId - 1].Status != EFI_ABORTED)) {
++    BmSayNotStarted (&BootOption[QuestionId - 1]);
+   }
+ 
+   EfiBootManagerFreeLoadOptions (BootOption, BootOptionCount);
+diff --git a/MdeModulePkg/Library/BootManagerUiLib/BootManagerStrings.uni b/MdeModulePkg/Library/BootManagerUiLib/BootManagerStrings.uni
+--- a/MdeModulePkg/Library/BootManagerUiLib/BootManagerStrings.uni
++++ b/MdeModulePkg/Library/BootManagerUiLib/BootManagerStrings.uni
+@@ -39,6 +39,15 @@
+ #string STR_BM_RESET_ALL_SETTINGS      #language en-US  "Reset All Settings"
+                                        #language fr-FR  "Reset All Settings"
+                                        #language zh-Hans "\wide重置所有设置\narrow"
++//
++// patches/0026: a boot option that did not start; %s is its name.
++//
++#string STR_BM_NOT_ON_ANY_DRIVE        #language en-US  "%s cannot start: it is not on any connected drive."
++                                       #language fr-FR  "%s cannot start: it is not on any connected drive."
++                                       #language zh-Hans "%s \wide无法启动：已连接的硬盘上都没有它。\narrow"
++#string STR_BM_DID_NOT_START           #language en-US  "%s did not start."
++                                       #language fr-FR  "%s did not start."
++                                       #language zh-Hans "%s \wide没有启动。\narrow"
+ #string STR_AND                        #language en-US  " and "
+                                        #language fr-FR  " et "
+ #string STR_BOOT_OPTION_BANNER         #language en-US  "Boot Manager Menu"

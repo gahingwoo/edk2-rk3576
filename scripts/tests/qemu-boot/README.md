@@ -1,8 +1,8 @@
 # Boot tests in QEMU
 
-`Platform/QemuTest` is a firmware image for QEMU's `virt` machine with this repository's board independent parts: the display driver (mode choice, rotation), the touch driver, the on-screen keyboard, the Chinese font, the system picker, the setup pages, USB disk mode and the patches to EDK2. `QemuBoardDxe` stands in for the hardware below them: an HDMI port, a DSI panel, its touch controller.
+`Platform/QemuTest` is a firmware image for QEMU's `virt` machine with this repository's board independent parts: the display driver (mode choice, rotation), the touch driver, the on-screen keyboard, the Chinese font, the system picker, the setup pages, USB disk mode and the patches to EDK2. `QemuBoardDxe` stands in for the hardware below them: an HDMI port, a DSI panel, its touch controller, the eMMC controller of a disk.
 
-`test.py` boots it once per test and drives it over the serial console, QEMU's monitor and a fake touch screen: screen sizes and rotations, a monitor that comes and goes, no screen, 0 to 11 systems, an installer card, an installer on a PC that asks for the disk (USB disk mode), that mode from the list and on F3, the setup marker, BootNext, keys too early, damaged variables, Chinese. Any assert or exception fails the test. The CI job is `qemu-boot`; its artifact has the console text and the screenshots.
+`test.py` boots it once per test and drives it over the serial console, QEMU's monitor and a fake touch screen: screen sizes and rotations, a monitor that comes and goes, no screen, 0 to 11 systems, an installer card, an installer on a PC that asks for the disk (USB disk mode), that mode from the list and on F3, the setup marker, BootNext, systems that were replaced or whose drive is unplugged or slow, Armbian's U-Boot with and without an Armbian, keys too early, damaged variables, Chinese. Any assert or exception fails the test. The CI job is `qemu-boot`; its artifact has the console text and the screenshots.
 
 ```sh
 scripts/tests/qemu-boot/run.sh                       # build, then all tests

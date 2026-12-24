@@ -4,7 +4,7 @@
 
 `third_party/edk2/` 是上游 [tianocore/edk2](https://github.com/tianocore/edk2)
 的 submodule，由 `scripts/setup-host.sh` 固定在 edk2-stable202602。在里面直接改的东西，
-checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 25 个：
+checkout 一重置就没了，所以对它的每一处修改都以补丁文件的形式保存在这里。一共 26 个：
 几个修复（没有它们固件照样能编译，但运行不正常）；菜单依赖的简体中文字符串，以及首页、弹窗和鼠标方面的改动；
 还有两个 UART 跟踪补丁，只在需要时才打。
 
@@ -237,6 +237,11 @@ USB 和 eMMC 控制器的 DMA 缓冲由这个驱动提供。没有按缓存行�
 write-combining 内存里的中转缓冲。AArch64 不保证这些访问和启动设备、读取完成状态的访问之间的顺序，
 而这个驱动访问寄存器时不像 `MmioWrite32()` 那样带屏障。补丁在拷入之后和拷出之前各加一个 `MemoryFence()`。
 这是读代码发现的，没有对应的故障记录。
+
+### `0026-BootManagerUiLib-say-why-a-boot-option-did-not-start.patch`
+
+启动项启动不了时，启动管理器原来只闪一下 "Press any key to continue..."，并不等按键。现在用一句话说明
+它没有启动，或者已连接的硬盘上都没有它，然后等按键。返回 `EFI_ABORTED` 的应用已经自己说明过原因。
 
 ## 可选的补丁（`--with-debug`）
 

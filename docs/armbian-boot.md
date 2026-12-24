@@ -22,7 +22,7 @@ Next boot:        BootROM -> SPL (reads the request, erases it) -> Armbian's TF-
 It works once. The next reboot, power cycle or crash starts the UEFI
 firmware again, unless Armbian is the default boot entry
 ([choosing the system at boot](choose-system.md)). The entry is only listed when the firmware finds an Armbian
-U-Boot it can start.
+U-Boot it can start, and an Armbian on a connected drive.
 
 When that U-Boot is on the SD card, the entry is named after the card,
 with the system on it when the card says which, for example
@@ -90,6 +90,8 @@ eMMC. Getting the firmware back then needs MaskROM ([flashing](flash.md)).
 **The entry is not in the boot manager.**
 
 - The firmware is older than 0.5.0.
+- No connected drive has an Armbian any more, for example after Windows was
+  written over it.
 - The SD card or USB disk went in after power-on. The firmware looks once
   per boot. Reboot.
 - The card or disk has no Armbian U-Boot, for example an image with a
@@ -119,3 +121,6 @@ DSI screen on this path has not been tested.
 **I want Armbian to start by default.** Set "Default System" to Armbian
 (U-Boot) in Boot Settings ([choosing the system at boot](choose-system.md)).
 It works while the entry is listed.
+
+**"No system to start. Going back to the UEFI firmware."** Armbian's U-Boot
+found no Armbian. The board restarts after 5 seconds.
