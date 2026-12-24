@@ -1,0 +1,72 @@
+From: gahingwoo <gahing@gahingwoo.com>
+Subject: [PATCH] rockchip: spl: armbian-once: send the other U-Boot to one
+ drive
+
+The request can name the drive (SD card, eMMC, NVMe, SATA, USB) the other
+U-Boot is to look for its system on: boot_targets is set to that one in
+/config/bootcmd. 0, which older firmware writes, leaves its own order.
+
+"OnceDrive/1" in the SPL tells the firmware that it can ask for this.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+diff --git a/arch/arm/mach-rockchip/spl-armbian-once.c b/arch/arm/mach-rockchip/spl-armbian-once.c
+--- a/arch/arm/mach-rockchip/spl-armbian-once.c
++++ b/arch/arm/mach-rockchip/spl-armbian-once.c
+@@ -61,7 +61,7 @@
+ 	__le32	version;
+ 	__le32	target;
+ 	__le32	slot_sector;
+-	__le32	reserved;
++	__le32	drive;		/* index in ao_drives, 0 for any */
+ 	u8	pad[484];
+ 	__le32	crc32;		/* crc32(0, bytes 0..507) */
+ } __packed;
+@@ -71,6 +71,18 @@
+ /* Also the string the firmware looks for to tell that this SPL can do it. */
+ static const char ao_tag[] = "ArmbianOnce/1";
+ 
++/* This string tells the firmware that the drive in the request counts. */
++static const char ao_drive_tag[] = "OnceDrive/1";
++
++/*
++ * The boot target of each drive the other U-Boot can be sent to, in the order
++ * it goes through them by itself (BOOT_TARGETS in rockchip-common.h).
++ */
++static const char *const ao_drives[] = {
++	NULL, "mmc1", "mmc0", "nvme", "scsi", "usb",
++};
++
++static u32 ao_drive;
+ static bool ao_done;
+ static bool ao_requested;
+ static u32 ao_target;
+@@ -181,6 +193,9 @@
+ 	if (blk_dread(bd, AO_REQ_SECTOR, 1, req) != 1 || !ao_request_valid(req))
+ 		return;
+ 	target = le32_to_cpu(req->target);
++	ao_drive = le32_to_cpu(req->drive);
++	if (ao_drive >= ARRAY_SIZE(ao_drives))
++		ao_drive = 0;
+ 
+ 	/*
+ 	 * Consume the request before anything is loaded.  If that does not
+@@ -285,10 +300,18 @@
+ {
+ 	const char *cmd = CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD;
+ 	void *blob = spl_image_fdt_addr(spl_image);
++	char one[256];
+ 	int node, ret;
+ 
+ 	if (!ao_last_foreign || !blob || !*cmd)
+ 		return;
++
++	if (ao_drives[ao_drive]) {
++		printf("%s: only %s\n", ao_drive_tag, ao_drives[ao_drive]);
++		snprintf(one, sizeof(one), "setenv boot_targets %s; %s",
++			 ao_drives[ao_drive], cmd);
++		cmd = one;
++	}
+ 
+ 	/*
+ 	 * U-Boot runs /config/bootcmd from its control device tree in place
