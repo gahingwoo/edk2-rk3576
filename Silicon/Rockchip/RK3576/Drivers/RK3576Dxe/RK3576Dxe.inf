@@ -122,6 +122,10 @@
   gRK3576TokenSpaceGuid.PcdAcpiPwrKeyDefault
   gRK3576TokenSpaceGuid.PcdAcpiSaradcSupported
   gRK3576TokenSpaceGuid.PcdAcpiSaradcDefault
+  gRK3576TokenSpaceGuid.PcdAcpiVencSupported
+  gRK3576TokenSpaceGuid.PcdAcpiVencDefault
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPortSupported
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPortDefault
   gRK3576TokenSpaceGuid.PcdAcpiLedsSupported
   gRK3576TokenSpaceGuid.PcdAcpiLedsDefault
   gRK3576TokenSpaceGuid.PcdRk806I2cBase
@@ -182,6 +186,8 @@
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey
   gRK3576TokenSpaceGuid.PcdAcpiLeds
   gRK3576TokenSpaceGuid.PcdAcpiSaradc
+  gRK3576TokenSpaceGuid.PcdAcpiVenc
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPort
   gRK3576TokenSpaceGuid.PcdFdtSupportOverrides
   gRK3576TokenSpaceGuid.PcdFdtOverrideFixup
   gRK3576TokenSpaceGuid.PcdFdtOverrideBasePath

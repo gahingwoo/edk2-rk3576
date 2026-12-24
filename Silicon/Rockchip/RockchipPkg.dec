@@ -307,3 +307,8 @@
   gRockchipTokenSpaceGuid.PcdDefaultBootOs|0|UINT8|0x05000013
   # Setup "OS Selection Timeout": the variable OsPickerTimeout (RK3576Dxe formset)
   gRockchipTokenSpaceGuid.PcdOsPickerTimeout|3|UINT8|0x05000015
+
+[PcdsDynamicEx]
+  # The OS drives the I2C controller the RTC is on, so the runtime time
+  # services keep off it (Hym8563RealTimeClockLib); set before an OS starts
+  gRockchipTokenSpaceGuid.PcdRtcBusUsedByOs|FALSE|BOOLEAN|0x50000080

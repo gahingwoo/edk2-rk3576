@@ -438,6 +438,60 @@ SetupConfigTableVariables (
   }
 
   //
+  // AcpiVenc: the video encoder for the OS (Venc.asl).  Shown only on a board
+  // whose AcpiTables have it (AcpiVencSupported).
+  //
+  Var8   = FixedPcdGetBool (PcdAcpiVencSupported) ? 1 : 0;
+  Status = gRT->SetVariable (
+                  L"AcpiVencSupported",
+                  &gRK3576DxeFormSetGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                  sizeof (Var8),
+                  &Var8
+                  );
+  ASSERT_EFI_ERROR (Status);
+
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"AcpiVenc",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status)) {
+    Status = PcdSet8S (PcdAcpiVenc, FixedPcdGet8 (PcdAcpiVencDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  //
+  // AcpiUsbcPort: the USB-C port chip for the OS (the board's UsbC.asl).  Shown
+  // only on a board that has it (AcpiUsbcPortSupported).
+  //
+  Var8   = FixedPcdGetBool (PcdAcpiUsbcPortSupported) ? 1 : 0;
+  Status = gRT->SetVariable (
+                  L"AcpiUsbcPortSupported",
+                  &gRK3576DxeFormSetGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                  sizeof (Var8),
+                  &Var8
+                  );
+  ASSERT_EFI_ERROR (Status);
+
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"AcpiUsbcPort",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status)) {
+    Status = PcdSet8S (PcdAcpiUsbcPort, FixedPcdGet8 (PcdAcpiUsbcPortDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  //
   // Publish which FDT compat modes are actually supported (have an embedded DTB).
   // The HII form grays out the selector when only one mode is available.
   //

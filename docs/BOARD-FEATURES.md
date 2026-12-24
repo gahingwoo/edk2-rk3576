@@ -38,6 +38,8 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | Power button (experimental) (`PcdAcpiPwrKeySupported`) | Disabled | Disabled | hidden |
 | Board LEDs (experimental) (`PcdAcpiLedsSupported`) | Disabled | Disabled | Disabled |
 | ADC keys (experimental) (`PcdAcpiSaradcSupported`) | hidden | hidden | Enabled |
+| Video encoder (experimental) (`PcdAcpiVencSupported`) | hidden | hidden | Disabled |
+| USB-C port driver (experimental) (`PcdAcpiUsbcPortSupported`) | hidden | hidden | Disabled |
 
 \* shown only when RK3576Dxe sets the variable at boot (a probe, not a build setting)
 

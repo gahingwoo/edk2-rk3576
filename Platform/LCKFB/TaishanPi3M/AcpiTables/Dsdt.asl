@@ -25,8 +25,8 @@
  *    - XHC2 and ATA0..ATA2.  The CM5-IO includes them as _STA = 0 stubs whose
  *      addresses are RK3588's; a disabled device with a wrong address adds
  *      nothing.
- *    - FUSB302 (I2C2 0x22, dts:636-673): no Windows driver, and nothing here
- *      runs a Type-C port manager.  The firmware reads it once at
+ *    - FUSB302 (I2C2 0x22, dts:636-673): in an SSDT of its own, UsbC.asl,
+ *      behind a setup option.  Without it the firmware reads it once at
  *      ExitBootServices for the USBDP lane mapping and the VBUS switch,
  *      then leaves Rp on the attached CC line with VBUS on (a sink found)
  *      or the chip reset with VBUS off (anything else).

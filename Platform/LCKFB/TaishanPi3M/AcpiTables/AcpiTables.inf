@@ -63,6 +63,11 @@
   $(RK_COMMON_ACPI_DIR)/Npu.asl
   # Video decoder SSDT, installed only when enabled in setup (PcdAcpiVdec).
   $(RK_COMMON_ACPI_DIR)/Vdec.asl
+  # Video encoder SSDT, installed only when enabled in setup (PcdAcpiVenc).
+  $(RK_COMMON_ACPI_DIR)/Venc.asl
+  # USB-C port chip SSDT, installed only when enabled in setup
+  # (PcdAcpiUsbcPort).
+  UsbC.asl
   # Hardware watchdog WDAT, installed only when enabled in setup
   # (PcdHwWatchdog).
   $(RK_COMMON_ACPI_DIR)/Wdat.aslc

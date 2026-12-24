@@ -60,7 +60,9 @@
  *    on the TaishanPi 3M that bus also carries the FUSB302 USB-C controller.
  *    So the chip is used at runtime only when ExitBootServicesHookDxe
  *    identified the OS loader as Windows: under ACPI Windows has no driver
- *    for the RTC (HYMB0001) or for anything else on I2C2.  For Linux the
+ *    for the RTC (HYMB0001) or for anything else on I2C2, unless "USB-C port
+ *    driver" is on in setup (PcdRtcBusUsedByOs): then the virtual clock is
+ *    used.  For Linux the
  *    services return EFI_UNSUPPORTED while the chip is present, so that
  *    rtc-efi stays out of the way of rtc-hym8563, which binds from the
  *    device tree or from HYMB0001.  For any other OS, and whenever the chip
@@ -146,6 +148,11 @@ STATIC EFI_I2C_MASTER_PROTOCOL  *mI2cMaster;
 // Decided at ExitBootServices from the OS loader that called it.
 //
 STATIC EXIT_BOOT_SERVICES_OS_TYPE  mOsType = ExitBootServicesOsUnknown;
+
+//
+// The OS drives this I2C controller too (PcdRtcBusUsedByOs).
+//
+STATIC BOOLEAN  mBusUsedByOs;
 
 STATIC VOID       *mI2cMasterRegistration;
 STATIC VOID       *mOsNotifyRegistration;
@@ -514,7 +521,7 @@ RtcUsable (
     return TRUE;
   }
 
-  return mOsType == ExitBootServicesOsWindows;
+  return (mOsType == ExitBootServicesOsWindows) && !mBusUsedByOs;
 }
 
 /**
@@ -967,7 +974,8 @@ ExitBootServicesOsHandler (
   IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
   )
 {
-  mOsType = Context->OsType;
+  mOsType      = Context->OsType;
+  mBusUsedByOs = PcdGetBool (PcdRtcBusUsedByOs);
 
   if (mI2cMaster == NULL) {
     return;
@@ -976,6 +984,7 @@ ExitBootServicesOsHandler (
   DEBUG ((
     DEBUG_INFO,
     "Hym8563Rtc: runtime time services %a\n",
+    ((mOsType == ExitBootServicesOsWindows) && mBusUsedByOs) ? "use the virtual clock (Windows drives this I2C bus)" :
     (mOsType == ExitBootServicesOsWindows) ? "use the chip (Windows: no OS driver for it)" :
     (mOsType == ExitBootServicesOsLinux) ? "return EFI_UNSUPPORTED (Linux drives the chip itself)" :
     "use the virtual clock (OS not identified)"

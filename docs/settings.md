@@ -48,6 +48,8 @@ several.
 | RK3576 Platform Configuration > ACPI / Device Tree | Power button (experimental) | `AcpiPwrKey` | Disabled, Enabled | Disabled | Disabled | hidden |
 | RK3576 Platform Configuration > ACPI / Device Tree | Board LEDs (experimental) | `AcpiLeds` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | ADC keys (experimental) | `AcpiSaradc` | Disabled, Enabled | hidden | hidden | Enabled |
+| RK3576 Platform Configuration > ACPI / Device Tree | Video encoder (experimental) | `AcpiVenc` | Disabled, Enabled | hidden | hidden | Disabled |
+| RK3576 Platform Configuration > ACPI / Device Tree | USB-C port driver (experimental) | `AcpiUsbcPort` | Disabled, Enabled | hidden | hidden | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Compatibility Mode | `FdtCompatMode` | Vendor, Mainline | Mainline | Mainline | Mainline |
 | RK3576 Platform Configuration > ACPI / Device Tree | Force UEFI GOP Display | `FdtForceGop` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Support DTB override & overlays | `FdtSupportOverrides` | Disabled, Enabled | Disabled | Disabled | Disabled |
@@ -108,6 +110,8 @@ several.
 | `AcpiPwrKey` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiLeds` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `AcpiSaradc` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `AcpiVenc` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
+| `AcpiUsbcPort` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `FdtCompatMode` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 4 |
 | `FdtForceGop` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |
 | `FdtSupportOverrides` | `8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c` | NV, BS, RT | 1 |

@@ -29,6 +29,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  PcdLib
   TimeBaseLib
   TimerLib
   UefiBootServicesTableLib
@@ -48,6 +49,9 @@
   gRockchipTokenSpaceGuid.PcdRtc8563Bus
   gRockchipTokenSpaceGuid.PcdRtc8563Address
   gRockchipTokenSpaceGuid.PcdRtc8563ClkoutEnable
+
+[Pcd]
+  gRockchipTokenSpaceGuid.PcdRtcBusUsedByOs          ## CONSUMES
 
 [BuildOptions]
   *_*_*_CC_FLAGS = -DBUILD_EPOCH=$(SOURCE_DATE_EPOCH)

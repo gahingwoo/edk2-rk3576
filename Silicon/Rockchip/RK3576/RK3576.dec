@@ -107,7 +107,7 @@
   gRK3576TokenSpaceGuid.PcdGpuRail775Supported|FALSE|BOOLEAN|0x00010904
   gRK3576TokenSpaceGuid.PcdGpuRail775Default|0|UINT8|0x00010905
   # "Windows graphics driver" (PcdAcpiGpu): ACPI_GPU_* in VarStoreData.h
-  gRK3576TokenSpaceGuid.PcdAcpiGpuDefault|1|UINT8|0x00010906
+  gRK3576TokenSpaceGuid.PcdAcpiGpuDefault|1|UINT8|0x00010941
   # NPU (RKNN) for an ACPI OS: the setup option (PcdAcpiNpu, default
   # PcdAcpiNpuDefault) decides whether RK3576Dxe sets the NPU rail, powers
   # the NPU domains and sets its clock (Npu.c), and whether
@@ -168,7 +168,7 @@
   # The FACS, which Windows reads to hibernate (AcpiTables/Facs.aslc):
   # "Hibernation (experimental)" (PcdAcpiHibernate, default
   # PcdAcpiHibernateDefault).
-  gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault|0|UINT8|0x00010A20
+  gRK3576TokenSpaceGuid.PcdAcpiHibernateDefault|0|UINT8|0x00010971
   # Hardware watchdog for an ACPI OS (setup option PcdHwWatchdog, default
   # PcdHwWatchdogDefault, off): RK3576AcpiPlatformDxe prepares WDT_NS and
   # installs the WDAT (AcpiTables/Wdat.aslc) that Windows' in-box watchdog
@@ -201,6 +201,17 @@
   #
   gRK3576TokenSpaceGuid.PcdAcpiSaradcSupported|FALSE|BOOLEAN|0x00010A11
   gRK3576TokenSpaceGuid.PcdAcpiSaradcDefault|0|UINT8|0x00010A12
+  # Video encoder (rkvenc0, VEPU510, AcpiTables/Venc.asl, OEM table ID
+  # "RKVENC") for an ACPI OS: "Video encoder (experimental)" (PcdAcpiVenc,
+  # default PcdAcpiVencDefault) on a board that lists the table. The table
+  # itself powers the core; off, nothing touches it.
+  gRK3576TokenSpaceGuid.PcdAcpiVencSupported|FALSE|BOOLEAN|0x00010950
+  gRK3576TokenSpaceGuid.PcdAcpiVencDefault|0|UINT8|0x00010951
+  # The USB-C port's FUSB302 and 5 V switch for woa-rockchip's rkusbcpd
+  # (the board's UsbC.asl, OEM table ID "RKUSBC"): "USB-C port driver
+  # (experimental)" (PcdAcpiUsbcPort, default PcdAcpiUsbcPortDefault).
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPortSupported|FALSE|BOOLEAN|0x00010980
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPortDefault|0|UINT8|0x00010981
   #
   # Board LEDs for an ACPI OS (setup option PcdAcpiLeds, default
   # PcdAcpiLedsDefault, off; shown only where PcdAcpiLedsSupported is TRUE,
@@ -337,17 +348,19 @@
   gRK3576TokenSpaceGuid.PcdGpuRail775|0|UINT8|0x00000902
   gRK3576TokenSpaceGuid.PcdAcpiNpu|0|UINT8|0x00000305
   # "Windows graphics driver", ACPI_GPU_* in VarStoreData.h
-  gRK3576TokenSpaceGuid.PcdAcpiGpu|1|UINT8|0x0000030A
+  gRK3576TokenSpaceGuid.PcdAcpiGpu|1|UINT8|0x00000940
   gRK3576TokenSpaceGuid.PcdAcpiVdec|0|UINT8|0x00000304
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi|0|UINT8|0x00000306
   gRK3576TokenSpaceGuid.PcdPin40Uart|0|UINT8|0x00000307
   gRK3576TokenSpaceGuid.PcdPin40RhProxy|0|UINT8|0x00000308
   gRK3576TokenSpaceGuid.PcdUsbcDp|0|UINT8|0x00000309
-  gRK3576TokenSpaceGuid.PcdAcpiHibernate|0|UINT8|0x00000A20
+  gRK3576TokenSpaceGuid.PcdAcpiHibernate|0|UINT8|0x00000970
   gRK3576TokenSpaceGuid.PcdHwWatchdog|0|UINT8|0x00000A00
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|0|UINT8|0x00000A01
   gRK3576TokenSpaceGuid.PcdAcpiLeds|0|UINT8|0x00000A02
   gRK3576TokenSpaceGuid.PcdAcpiSaradc|0|UINT8|0x00000A10
+  gRK3576TokenSpaceGuid.PcdAcpiVenc|0|UINT8|0x00000950
+  gRK3576TokenSpaceGuid.PcdAcpiUsbcPort|0|UINT8|0x00000980
   gRK3576TokenSpaceGuid.PcdDisplayBrightness|60|UINT8|0x00000400
   gRK3576TokenSpaceGuid.PcdFdtForceGop|0|UINT8|0x00000352
   gRK3576TokenSpaceGuid.PcdFdtSupportOverrides|0|UINT8|0x00000353
@@ -374,4 +387,4 @@
 [PcdsDynamicEx]
   # Hide the display and the GPU from Windows this start (the list of systems
   # sets it, RK3576AcpiPlatformDxe reads it at ExitBootServices)
-  gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce|FALSE|BOOLEAN|0x20000001
+  gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce|FALSE|BOOLEAN|0x20000003

@@ -534,6 +534,14 @@ FanModeOnPoint (
 #define SARADC_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'S', 'A', 'R', 'A', 'D', 'C')
 
 //
+// The video encoder (Venc.asl, \_SB.VENC) and the USB-C port chip (the
+// board's UsbC.asl, \_SB.I2C2.PDC0), each with its option on, on a board that
+// has the table.
+//
+#define VENC_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'V', 'E', 'N', 'C', ' ', ' ')
+#define USBC_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'U', 'S', 'B', 'C', ' ', ' ')
+
+//
 // UNTESTED EXPERIMENT for the 0x5C bugcheck with CpuIdle.asl ("RKLPI"; see
 // its "Windows: bugcheck 0x5C").  Hypothesis: the HAL refuses an idle state
 // that loses core context because the GTDT names no timer that keeps
@@ -735,6 +743,32 @@ AcpiTableCheck (
     }
 
     DEBUG ((DEBUG_ERROR, "AcpiPlatform: ADC keys on, installing the SARADC SSDT (\\_SB.ADC0)\n"));
+  }
+
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == VENC_SSDT_OEM_TABLE_ID))
+  {
+    if (!FixedPcdGetBool (PcdAcpiVencSupported) || (PcdGet8 (PcdAcpiVenc) == 0)) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: video encoder off in setup, its SSDT not installed\n"));
+      return FALSE;
+    }
+
+    DEBUG ((DEBUG_INFO, "AcpiPlatform: video encoder on, installing its SSDT (RKCP0510)\n"));
+  }
+
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == USBC_SSDT_OEM_TABLE_ID))
+  {
+    if (!FixedPcdGetBool (PcdAcpiUsbcPortSupported) || (PcdGet8 (PcdAcpiUsbcPort) == 0)) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C port driver off in setup, its SSDT not installed\n"));
+      return FALSE;
+    }
+
+    //
+    // The RTC is on that I2C bus (Hym8563RealTimeClockLib).
+    //
+    PcdSetBoolS (PcdRtcBusUsedByOs, TRUE);
+    DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C port driver on, installing its SSDT (RKCP7302)\n"));
   }
 
   if ((AcpiHeader->Signature == EFI_ACPI_5_1_GENERIC_TIMER_DESCRIPTION_TABLE_SIGNATURE) &&

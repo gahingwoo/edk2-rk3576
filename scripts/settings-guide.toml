@@ -354,6 +354,18 @@ what_zh = "让 Windows 驱动控制板上的指示灯。"
 when_en = "You want a heartbeat or disk light."
 when_zh = "想要心跳灯或硬盘灯时。"
 
+[text.AcpiVenc]
+what_en = "Turns on the H.264 video encoder for the Windows driver rkvenc."
+what_zh = "为 Windows 驱动 rkvenc 打开 H.264 视频编码器。"
+when_en = "You installed that driver and want hardware video encoding."
+when_zh = "装了这个驱动、想用硬件编码视频时。"
+
+[text.AcpiUsbcPort]
+what_en = "Lets the Windows driver rkusbcpd switch the 5 V of the USB-C port."
+what_zh = "让 Windows 驱动 rkusbcpd 控制 USB-C 接口的 5 V 供电。"
+when_en = "You installed that driver and want to plug in USB-C disks while Windows runs. Windows then does not store the time in the board's clock."
+when_zh = "装了这个驱动、想在 Windows 运行时插 USB-C 硬盘时。启用后 Windows 不会把时间写进板子的时钟。"
+
 [text.AcpiSaradc]
 what_en = "Makes the Recovery key the Windows power button: hold it for 4 seconds. A short press does nothing."
 what_zh = "把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。"

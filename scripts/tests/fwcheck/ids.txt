@@ -24,6 +24,7 @@ RKCP0383  woa vdpu383
 RKCP0806  woa rk3576-null: RK806 PMIC, named only
 RKCP0ADC  woa rk3xsaradc
 RKCP0D40  woa dwcsdhc: eMMC
+RKCP0510  woa rkvenc: optional driver, off in setup by default
 RKCP1ED0  woa rkled
 RKCP2416  woa rkeeprom
 RKCP3001  woa rk3xi2c
@@ -36,6 +37,7 @@ RKCP3576  woa rknpu
 RKCP4345  woa bcm4345bt
 RKCP4362  woa bcm4345bt
 RKCP6543  woa dwc_eqos
+RKCP7302  woa rkusbcpd: optional driver, off in setup by default
 RKCP7402  woa maliwddm
 RKCP7403  woa malivop
 RKCP806B  woa rk806pwrkey

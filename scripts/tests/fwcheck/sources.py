@@ -15,6 +15,8 @@
 #     it would be drawn blank (gen-zh-hans-font.py check; needs the edk2-extras
 #     submodule, and is left out without it)
 #   - an .inf lists a source file that is not there
+#   - two PCDs of one .dec have the same token (two branches took the next free
+#     one): build.py stops there with error 3000
 #
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -58,6 +60,15 @@ def inf_sources(root, path, top, elsewhere):
                 continue
             if not any(os.path.exists(os.path.join(d, f)) for d in (os.path.dirname(path), root, top)):
                 yield f'{os.path.relpath(path, root)}: no source file {f}'
+
+
+def tokens(root, path):
+    """PCDs of one .dec with the same token space and token number."""
+    seen = {}
+    for raw in open(path, encoding='utf-8', errors='replace'):
+        m = re.match(r'\s*(g\w+Guid)\.(\w+)\s*\|.*\|\s*(0x[0-9A-Fa-f]+)\s*$', dsc.strip(raw))
+        if m and seen.setdefault((m[1], int(m[3], 16)), m[2]) != m[2]:
+            yield f'{os.path.relpath(path, root)}: {m[2]} has the token {m[3]} of {seen[m[1], int(m[3], 16)]}'
 
 
 # "git clone <url>" of the default branch, and a download of a moving branch.
@@ -113,6 +124,8 @@ def main():
         for p in glob.glob(os.path.join(r, 'Platform', '**', '*.inf'), recursive=True) \
                 + glob.glob(os.path.join(r, 'Silicon', '**', '*.inf'), recursive=True):
             problems += inf_sources(r, p, top, elsewhere)
+        for p in glob.glob(os.path.join(r, '**', '*.dec'), recursive=True):
+            problems += tokens(r, p)
     for pattern in cfg.get('scripts', []):
         for p in sorted(glob.glob(os.path.join(top, pattern), recursive=True)):
             problems += moving(p, os.path.relpath(p, top))
