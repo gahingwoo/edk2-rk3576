@@ -481,6 +481,10 @@ def sec_feature_matrix(ctx):
     labels = feature_labels()
     rows = []
     for key in docs[0]["features"]:
+        # As in the release notes: a feature features.py has no label for in
+        # FEATURES (WHEN_BUILT there) is not told of until an image has it.
+        if key not in labels and not any(d["features"].get(key, {}).get("built") for d in docs):
+            continue
         label = FEATURE_ZH.get(key, labels.get(key, key)) if lang == "zh" else labels.get(key, key)
         cells = []
         for d in docs:
