@@ -165,6 +165,13 @@ EmmcSdMmcCapability (
     Capability->Ddr50       = 0;
     Capability->Sdr104      = 0;
     Capability->Hs400       = 0;
+  } else if (Capability->BaseClkFreq < 200) {
+    //
+    // The CRU makes the clock (DwcSdhciSetClockRate), whatever the register
+    // says.  SdMmcPciHcDxe never asks for more than its base clock.
+    //
+    Capability->BaseClkFreq = 200;
+    *BaseClkFreq            = 200;
   }
 
   return EFI_SUCCESS;

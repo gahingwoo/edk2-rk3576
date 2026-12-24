@@ -33,6 +33,7 @@ import struct
 import subprocess
 import sys
 import uuid
+import zlib
 
 SCHEMA = 1            # features.json and FEATURES.json
 SETTINGS_SCHEMA = 1   # the "settings" section
@@ -40,6 +41,8 @@ SETTINGS_SCHEMA = 1   # the "settings" section
 ACPI_TABLES_GUID = '7e374e25-8e01-4fee-87f2-390c23c606cd'
 PLATFORM_SETUP_CLASS = '93039971-8545-4b04-b45e-32eb8326040e'   # listed under Device Manager
 FRONT_PAGE_CLASS = 'e58809f8-fbc1-48e2-883a-a30fdc4b441e'       # gEfiIfrFrontPageGuid: on the front page
+
+TEST_USB_ID = (0x1209, 0x0001)          # pid.codes: for tests, never given to others
 
 # (key, label for the notes table)
 FEATURES = [
@@ -812,6 +815,20 @@ def find_image_fv(img, fv_bytes):
         return f.read().find(fv_bytes) >= 0
 
 
+def usb_disk_write(mode, usb_id, places):
+    """Whether an installer may write the board through USB disk mode: the mode
+    is in the firmware, every image has the card that says so (sector 60,
+    edk2-extras docs/USB-DISK-AUTO.md), and the disk has a USB ID of its own.
+    Maskrom Studio offers USB 3 when a release says so, and only then."""
+    versions = set()
+    for b in places:
+        good = b[:8] == b'USBDINFO' and zlib.crc32(b[:508]) == struct.unpack_from('<I', b, 508)[0]
+        versions.add(struct.unpack_from('<I', b, 16)[0] if good else 0)
+    request = min(versions, default=0)
+    built = bool(mode) and usb_id not in (None, TEST_USB_ID) and request >= 1
+    return {'built': built, 'request': request} if built else {'built': False}
+
+
 def board(args):
     root = args.root
     conf_path = os.path.join(root, 'boards', f'{args.board}.conf')
@@ -850,7 +867,7 @@ def board(args):
     spl_sd = spl.get('CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_SD_REQUEST') == 'y'
 
     bl33 = open(os.path.join(fvdir, 'BL33_AP_UEFI.Fv'), 'rb').read()
-    images = []
+    images, places = [], []
     for f in sorted(os.listdir(outdir)):
         mm = re.match(r'^' + re.escape(plat) + r'-([a-z]+)\.img$', f)
         if not mm:
@@ -858,6 +875,9 @@ def board(args):
         p = os.path.join(outdir, f)
         if not find_image_fv(p, bl33):
             die(f'{f} does not contain Build/{plat}/RELEASE_GCC/FV/BL33_AP_UEFI.Fv; package it again')
+        with open(p, 'rb') as fh:
+            fh.seek(60 * 512)
+            places.append(fh.read(512).ljust(512, b'\0'))
         images.append({'file': f, 'medium': mm.group(1), 'size': os.path.getsize(p), 'sha256': sha256(p)})
     if not images:
         die(f'no {plat}-<medium>.img in {outdir}; run scripts/package.sh {args.board} first')
@@ -903,6 +923,10 @@ def board(args):
         'httpBoot': {'built': has('HttpBootDxe'),
                      'default': on_off(pcd('PcdNetworkStackEnabledDefault', 0) and pcd('PcdNetworkStackHttpBootEnabledDefault', 0))},
         'secureBoot': {'built': has('SecureBootConfigDxe')},
+        'usbDiskWrite': usb_disk_write(
+            has('UsbDiskModeDxe'),
+            (pcd('PcdUsbDiskVendorId'), pcd('PcdUsbDiskProductId')) if pcd('PcdUsbDiskProductId') is not None else None,
+            places),
     }
     for k, v in f.items():
         if not v['built']:
@@ -946,6 +970,10 @@ def board(args):
 
 # ---------------------------------------------------------------- release
 
+# A row of the notes only once an image has it: until then nobody is told of it.
+WHEN_BUILT = [('usbDiskWrite', 'Written over USB 3 by an installer')]
+
+
 def cell(v):
     if not v['built']:
         return 'no'
@@ -957,8 +985,10 @@ def cell(v):
 def notes_table(doc):
     boards = list(doc['boards'])
     rows = ['| Feature | ' + ' | '.join(boards) + ' |', '|---|' + '---|' * len(boards)]
-    for key, label in FEATURES:
-        rows.append(f'| {label} | ' + ' | '.join(cell(doc['boards'][b]['features'][key]) for b in boards) + ' |')
+    none = {'built': False}
+    features = lambda b, key: doc['boards'][b]['features'].get(key, none)
+    for key, label in FEATURES + [x for x in WHEN_BUILT if any(features(b, x[0])['built'] for b in boards)]:
+        rows.append(f'| {label} | ' + ' | '.join(cell(features(b, key)) for b in boards) + ' |')
     return '\n'.join(rows) + '\n'
 
 

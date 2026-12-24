@@ -25,6 +25,7 @@
 #include <Protocol/RockchipDsiPanel.h>
 
 #include "LcdGraphicsOutputDxe.h"
+#include "BgrtNative.h"
 #include "DisplayPolicy.h"
 #include "EdidLimits.h"
 
@@ -52,6 +53,7 @@ STATIC BOOLEAN       mRotationEnded;
 STATIC BOOLEAN       mRotationKnown;
 STATIC UINT16        mRotation;
 STATIC EFI_IMAGE_START  mOriginalStartImage;
+STATIC BOOLEAN          mLogoDue;     // ReadyToBoot has come, its image has not started
 
 STATIC
 VOID
@@ -1104,7 +1106,10 @@ LcdGraphicsStartImage (
 {
   EFI_STATUS  Status;
   BOOLEAN     Ended = FALSE;
+  BOOLEAN     Logo;
 
+  Logo     = mLogoDue;
+  mLogoDue = FALSE;
   if ((mLcdInstance != NULL) && !mRotationEnded &&
       (mLcdInstance->Gop.Mode->Mode < mLcdInstance->Gop.Mode->MaxMode) &&
       (LcdGraphicsEffectiveRotation () != 0) &&
@@ -1114,6 +1119,9 @@ LcdGraphicsStartImage (
     mRotationEnded = TRUE;
     LcdGraphicsApplyRotation ();
     Ended = TRUE;
+    if (Logo) {
+      BgrtDrawNative (&mLcdInstance->Gop);
+    }
   }
 
   Status = mOriginalStartImage (ImageHandle, ExitDataSize, ExitData);
@@ -1125,6 +1133,21 @@ LcdGraphicsStartImage (
   }
 
   return Status;
+}
+
+/**
+  The boot manager starts a boot option next.  Only that image gets the logo,
+  not one that is started from the Shell later.
+**/
+STATIC
+VOID
+EFIAPI
+LcdGraphicsReadyToBoot (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  mLogoDue = TRUE;
 }
 
 VOID
@@ -1147,6 +1170,7 @@ LcdGraphicsOutputDxeInitialize (
   )
 {
   EFI_STATUS  Status;
+  EFI_EVENT   ReadyToBootEvent;
   EFI_EVENT   EndOfDxeEvent;
 
   Status = gBS->LocateProtocol (
@@ -1166,6 +1190,16 @@ LcdGraphicsOutputDxeInitialize (
                   NULL,
                   &gEfiEndOfDxeEventGroupGuid,
                   &EndOfDxeEvent
+                  );
+  ASSERT_EFI_ERROR (Status);
+
+  Status = gBS->CreateEventEx (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  LcdGraphicsReadyToBoot,
+                  NULL,
+                  &gEfiEventReadyToBootGuid,
+                  &ReadyToBootEvent
                   );
   ASSERT_EFI_ERROR (Status);
 

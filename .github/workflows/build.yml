@@ -6,6 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      boards:
+        description: 'Boards, as a JSON list'
+        type: string
+        default: '["cm5io", "rock4d", "tspi3m"]'
+      options:
+        description: 'Options of scripts/build.sh for a test build, such as --usb-disk'
+        type: string
+        default: ''
       version:
         description: "Version string of a release build, for example 0.6.3; empty: git describe"
         default: ""
@@ -30,6 +38,8 @@ jobs:
         run: make -C scripts/tests/osk-toggle-host run
       - name: Connector and mode for the picture (DisplayPolicy.h, HdmiHpd.h)
         run: make -C scripts/tests/display-policy-host run
+      - name: Logo above the list of systems (LogoLayout.h)
+        run: make -C scripts/tests/logo-layout-host run
       - name: Display Mode kept, migrated once, and within the monitor's EDID
         run: make -C scripts/tests/display-mode-host run
       - name: Recovery key in the SPL (dnl-key.h of the U-Boot patch)
@@ -60,7 +70,7 @@ jobs:
       # CI at all before the restructure, only ROCK 4D and a NanoPi target
       # that is no longer in this tree.
       matrix:
-        board: [cm5io, rock4d, tspi3m]
+        board: ${{ fromJSON(inputs.boards || '["cm5io", "rock4d", "tspi3m"]') }}
         # A run started by hand also builds EDK2's DEBUG target.  Those
         # images are an artifact of their own (<board>-debug); every job
         # below works on the RELEASE ones.
@@ -109,7 +119,9 @@ jobs:
       - name: Build ${{ matrix.board }}
         env:
           FW_VERSION: ${{ inputs.version }}
-        run: scripts/build.sh ${{ matrix.board }}
+          OPTIONS: ${{ inputs.options }}
+        # shellcheck disable=SC2086
+        run: scripts/build.sh ${{ matrix.board }} $OPTIONS
 
       - name: Build the SPL for ${{ matrix.board }}
         # Only boards with SPL_DEFCONFIG in boards/<board>.conf; the others
@@ -119,8 +131,9 @@ jobs:
 
       - name: Package ${{ matrix.board }}
         env:
-          # these images are published: no USB disk mode with the test USB ID
-          REFUSE_TEST_USB_ID: 'yes'
+          # these images are published: no USB disk mode with the test USB ID.
+          # A test build with options never is.
+          REFUSE_TEST_USB_ID: ${{ inputs.options == '' && 'yes' || '' }}
         run: scripts/package.sh ${{ matrix.board }}
 
       - name: The ${{ matrix.board }} eMMC image fits its smallest eMMC
@@ -159,7 +172,7 @@ jobs:
   release-dry-run:
     name: Release files (dry run)
     needs: firmware
-    if: "!(github.event_name == 'push' && github.ref == 'refs/heads/main')"
+    if: "!(github.event_name == 'push' && github.ref == 'refs/heads/main') && !inputs.options"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -238,6 +251,7 @@ jobs:
   docs-generated:
     name: Generated docs against the build
     needs: firmware
+    if: "!inputs.options"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -47,6 +47,13 @@
   # separate change with its own build to check.
   DEFINE RK_SD_ENABLE            = TRUE
   DEFINE RK_EMMC_ENABLE          = TRUE
+  # HS200 (200 MHz, tuned) instead of high speed (52 MHz) for the eMMC in the
+  # firmware: scripts/build.sh tspi3m --emmc-hs200.  Not tried on a board.  An
+  # eMMC that does not come up this way is not there at all until the next
+  # firmware, so it stays off until it has started cold many times.
+!ifndef EMMC_HS200_ENABLE
+  DEFINE EMMC_HS200_ENABLE       = FALSE
+!endif
   DEFINE RK_NOR_FLASH_ENABLE     = TRUE
   DEFINE RK_FVB_ENABLE           = TRUE
   # The battery-backed RTC: HYM8563S (U71) at 0x51 on I2C2, schematic page
@@ -111,7 +118,12 @@
   # on that board's eMMC (see CM5IO.dsc for the history).  The controller is
   # the same; the eMMC part and its routing are not.  NOT CHECKED on this board.
   gRockchipTokenSpaceGuid.PcdDwcSdhciForceDefaultSpeed|FALSE
+!if $(EMMC_HS200_ENABLE) == TRUE
+  gRockchipTokenSpaceGuid.PcdDwcSdhciForceHighSpeed|FALSE
+  gRockchipTokenSpaceGuid.PcdDwcSdhciDisableHs400|TRUE
+!else
   gRockchipTokenSpaceGuid.PcdDwcSdhciForceHighSpeed|TRUE
+!endif
   gRockchipTokenSpaceGuid.PcdDwcSdhciNonDllStrbinDelay|0xa
   gRockchipTokenSpaceGuid.PcdDwcSdhciDisableSdma|FALSE
 

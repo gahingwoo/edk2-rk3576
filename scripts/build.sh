@@ -13,6 +13,9 @@
 #   scripts/build.sh <board> --usb-disk
 #                                     # with USB disk mode, not for a release
 #                                     # (USB_DISK_ENABLE in Rockchip.dsc.inc)
+#   scripts/build.sh tspi3m --emmc-hs200
+#                                     # the eMMC at 200 MHz, not for a release
+#                                     # (EMMC_HS200_ENABLE in TaishanPi3M.dsc)
 #   BUILD_TARGET=DEBUG scripts/build.sh <board>
 #                                     # EDK2's DEBUG target; the default,
 #                                     # RELEASE, logs and asserts here too
@@ -24,7 +27,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUILD_TARGET="${BUILD_TARGET:-RELEASE}"
 BOARD="${1:-}"
-[ -n "$BOARD" ] || die "usage: $0 <board> [clean] [--usb-disk]   (boards/: $(cd "$ROOT/boards" && ls *.conf | sed 's/\.conf//' | tr '\n' ' '))"
+[ -n "$BOARD" ] || die "usage: $0 <board> [clean] [--usb-disk] [--emmc-hs200]   (boards/: $(cd "$ROOT/boards" && ls *.conf | sed 's/\.conf//' | tr '\n' ' '))"
 CONF="$ROOT/boards/$BOARD.conf"
 [ -f "$CONF" ] || die "no such board config: $CONF"
 
@@ -34,11 +37,12 @@ CONF="$ROOT/boards/$BOARD.conf"
 : "${DSC_FILE:?$CONF must set DSC_FILE}"
 
 CLEAN=""
-USB_DISK_FLAGS=()
+OPTION_FLAGS=()
 for ARG in "${@:2}"; do
     case "$ARG" in
         clean) CLEAN=yes ;;
-        --usb-disk) USB_DISK_FLAGS=(-D USB_DISK_ENABLE=TRUE) ;;
+        --usb-disk) OPTION_FLAGS+=(-D USB_DISK_ENABLE=TRUE) ;;
+        --emmc-hs200) OPTION_FLAGS+=(-D EMMC_HS200_ENABLE=TRUE) ;;
         *) die "unknown argument: $ARG" ;;
     esac
 done
@@ -127,7 +131,7 @@ build -s -n "$(nproc)" -a AARCH64 -t GCC \
       -p "$DSC_FILE" \
       -b "$BUILD_TARGET" \
       -D FIRMWARE_VER="rk3576-${PLATFORM_NAME}-${FW_REV}" \
-      "${USB_DISK_FLAGS[@]}" \
+      "${OPTION_FLAGS[@]}" \
       2>&1 | tee "$LOG"
 rc="${PIPESTATUS[0]}"
 set -e

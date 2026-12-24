@@ -30,6 +30,7 @@
   BootSettingsVfr.vfr
   CpuMaxFreqAsk.c
   DefaultBoot.c
+  LogoLayout.h
   OsPicker.c
   PlatformBm.c
   PlatformBm.h
@@ -114,6 +115,8 @@
   gEfiIfrBootMaintenanceGuid            ## formset class: listed in Boot Maintenance Manager
 
 [Protocols]
+  gEdkiiPlatformLogoProtocolGuid
+  gEfiSimpleTextInputExProtocolGuid
   gExtrasUsbDiskAutoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid

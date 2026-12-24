@@ -21,7 +21,10 @@ does not work, the board uses USB 2 by itself. The page says which.
 
 ## Use it
 
-1. Device Manager > USB Disk Mode > Choose the Storage.
+1. At power on, take the last entry of the list of systems, **Connect this
+   board's disks to a computer (USB)**. With one system there is no list: press
+   **F3** during the logo countdown. Device Manager > USB Disk Mode is the same.
+   Then Choose the Storage.
 2. Look at the size and the partitions: is it the right storage?
 3. **Start, Read Only** to make a copy, **Start, the PC Can Write** to write
    an image.

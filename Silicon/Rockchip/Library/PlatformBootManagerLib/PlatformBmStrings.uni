@@ -31,6 +31,9 @@
 #string STR_PICKER_GOING_ON    #language en-US "Going on to the boot menu in %u s."
 #string STR_PICKER_CONTINUE    #language en-US "Continue normal boot"
 #string STR_PICKER_SETUP       #language en-US "Enter Setup"
+#string STR_PICKER_USB_DISK    #language en-US "Connect this board's disks to a computer (USB)"
+// Under the logo, when there is no list.
+#string STR_USB_DISK_HINT      #language en-US "F3: connect this board's disks to a computer (USB)"
 // Instead of the list; %s is the kind of medium (SD, USB).
 #string STR_PICKER_SETUP_RUNS  #language en-US "Windows setup is not done yet: no list of systems this time."
 #string STR_PICKER_INSTALLER   #language en-US "Starting the Windows installer (%s). Take it out to get the list of systems."
@@ -67,6 +70,8 @@
 #string STR_PICKER_GOING_ON    #language zh-Hans "%u \wide秒后转到启动菜单。\narrow"
 #string STR_PICKER_CONTINUE    #language zh-Hans "\wide继续常规启动\narrow"
 #string STR_PICKER_SETUP       #language zh-Hans "\wide进入固件设置\narrow"
+#string STR_PICKER_USB_DISK    #language zh-Hans "\wide把板子的存储连接到电脑（\narrowUSB\wide）\narrow"
+#string STR_USB_DISK_HINT      #language zh-Hans "F3\wide：把板子的存储连接到电脑（\narrowUSB\wide）\narrow"
 #string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"
 #string STR_PICKER_INSTALLER   #language zh-Hans "\wide正在启动\narrow Windows \wide安装盘（\narrow%s\wide）。要列出系统，请先拔出它。\narrow"
 

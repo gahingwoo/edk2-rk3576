@@ -21,6 +21,7 @@
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
+  ExtrasPkg/ExtrasPkg.dec
   MdeModulePkg/MdeModulePkg.dec
   MdePkg/MdePkg.dec
   OvmfPkg/OvmfPkg.dec
@@ -32,6 +33,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  DevicePathLib
   MemoryAllocationLib
   PcdLib
   QemuFwCfgLib
@@ -45,6 +47,8 @@
   gEfiDevicePathProtocolGuid
   gEfiI2cMasterProtocolGuid
   gEfiSimpleTextInputExProtocolGuid
+  gExtrasDiskHandoverProtocolGuid
+  gExtrasUsbDiskPlatformProtocolGuid
   gQemuTestMailboxProtocolGuid
   gRockchipConnectorProtocolGuid
   gRockchipCrtcProtocolGuid

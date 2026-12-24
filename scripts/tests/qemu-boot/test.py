@@ -12,6 +12,7 @@ import random
 import struct
 import sys
 import uuid
+import zlib
 
 import qemuboot
 from qemuboot import (BASIC, DOWN, ENTER, ESC, F1, F2, F10, NV_BS, UP, Disk, Partition, add_case, bcd, case, choose,
@@ -32,19 +33,20 @@ HDMI_GONE, HDMI_EDID, HDMI_NO_EDID = 0, 1, 2
 
 def prepare(m, hdmi=(1920, 1080), panel=(800, 1280, 270), attached=False, rotation=None, language=None,
             systems=(), disks=(), devices=(), variables=(), picker_timeout=8, asked=True,
-            store=None):
+            store=None, usb_disk=True):
     """
     hdmi      the monitor's size, or HDMI_GONE / HDMI_NO_EDID
     systems   that many Windows, or their names
     variables (name, data) or (name, data, vendor GUID[, attributes])
     store     changes the bytes of the whole variable store
+    usb_disk  a port for USB disk mode; without one the firmware has none
     """
     if isinstance(hdmi, tuple):
         m.fw_cfg["opt/qemutest/edid"] = edid(*hdmi)
         hdmi = HDMI_EDID
     m.panel = panel
     m.fw_cfg["opt/qemutest/display"] = struct.pack("<IIIII", hdmi, int(attached), *panel)
-    m.fw_cfg["opt/qemutest/flags"] = struct.pack("<I", USB_PORT)
+    m.fw_cfg["opt/qemutest/flags"] = struct.pack("<I", USB_PORT if usb_disk else 0)
     m.devices += ["ramfb", *devices]
     if isinstance(systems, int):
         systems = ["Windows %d" % (i + 1) for i in range(systems)]
@@ -102,6 +104,53 @@ def boot_settings(m):
 
 
 # ---- screens: the picker, the setup pages and an OS loader on each ----
+
+def need(right, fault):
+    if not right:
+        raise qemuboot.Failed(fault)
+
+
+def lit(m, x, y, w, h):
+    """How much of a part of the screen, as the panel scans it, is not black."""
+    width, height, data = m.pixels()
+    need(x >= 0 and y >= 0 and x + w <= width and y + h <= height, "outside of %dx%d" % (width, height))
+    points = [(i, j) for j in range(y, y + h, 2) for i in range(x, x + w, 2)]
+    return sum(max(data[3 * (j * width + i):3 * (j * width + i) + 3]) > 32 for i, j in points) / len(points)
+
+
+def logo_above_list(m, turned):
+    """The logo of ArmVirtQemu, 193x58, above the list."""
+    # The \s: a number is read only once the console has all of it.
+    w, h, x, y = map(int, m.expect(r"PickerDrawLogo: (\d+)x(\d+) at (\d+),(\d+)\s").groups())
+    m.quiet(0.3)
+    if not turned:
+        need(lit(m, x, y, w, h) > 0.5, "no logo above the list")
+
+
+def logo(m, turned):
+    """Above the list, and in its own place when the system starts."""
+    m.start()
+    logo_above_list(m, turned)
+    m.screenshot("picker")
+    m.send(ENTER)
+    if turned:
+        x, y = map(int, m.expect(r"BgrtDrawNative: BGRT status 1, logo at (\d+),(\d+)\s").groups())
+    width, height = map(int, m.expect(r"TESTLOADER: screen (\d+)x(\d+)\s").groups())
+    share = lit(m, width // 2 - 90, height // 2 - 24, 180, 48)
+    m._shot("loader")
+    need(share > 0.5, "no logo for the OS loader")
+    if turned:
+        need(abs(2 * x + 193 - width) <= 2 and abs(2 * y + 58 - height) <= 2, "BGRT at %d,%d" % (x, y))
+    m.expect("came back")
+
+
+for shown, turned, setup in (
+        ("hdmi", False, dict()),
+        ("hdmi-640x480", False, dict(hdmi=(640, 480))),
+        ("hdmi-r90", True, dict(rotation=90)),
+        ("panel", True, dict(attached=True))):
+    add_case(lambda m, turned=turned: logo(m, turned), "logo-" + shown, systems=2, **setup)
+
 
 def tour(m, systems=2):
     m.start()
@@ -197,12 +246,12 @@ def systems_2_pick(m):
     started(m, name)
 
 
-@case("systems-2-wrap", systems=2)
+@case("systems-2-wrap", systems=2, usb_disk=False)
 def systems_2_wrap(m):
-    """Up from the first entry is the last one, Enter Setup."""
+    """Up from the first entry is the last one: Enter Setup, without USB disk mode."""
     m.start()
     m.expect(SHOWN % 2)
-    m.expect("Enter Setup")
+    m.expect("Enter Setup", refuse="this board's disks")
     m.send(UP, UP, DOWN, DOWN, UP, ENTER)
     m.expect(qemuboot.FRONT_PAGE)
 
@@ -237,7 +286,7 @@ def systems_9_small(m):
     m.start()
     m.expect(SHOWN % 9)
     m.screenshot("picker")
-    m.send(UP, UP, UP, ENTER)
+    m.send(UP, UP, UP, UP, ENTER)
     started(m, "installer")
 
 
@@ -569,6 +618,164 @@ def usb_disk(m):
     m.send(ENTER, gap=1)
     m.expect("Show to the PC")
     m.screenshot("confirm")
+
+
+F3 = "\x1bOR"
+USB_ENTRY = r"5\. Connect this board's disks to a computer"
+USB_PAGES = "UsbDiskMode: pages opened"
+
+
+def usb_pages(m):
+    """What the menu asks: which storage, read only or not."""
+    m.expect(USB_PAGES)
+    m.expect("A PC sees the storage of this board")
+    m.screenshot("pages")
+    m.send(ENTER, gap=1)
+    m.send(ENTER, gap=1)
+    m.expect("Start, Read Only")
+    m.expect("Start, the PC Can Write")
+    m.screenshot("read-or-write")
+
+
+@case("usb-disk-picker", systems=2, limit=150)
+def usb_disk_picker(m):
+    """The last entry: its pages, back to the list, and then a read-only session."""
+    m.start()
+    m.expect(PICKER)
+    m.expect(USB_ENTRY)
+    m.screenshot("picker")
+    m.send(UP, ENTER, gap=1)
+    m.expect("PlatformPickOs: USB disk mode")
+    usb_pages(m)
+    m.send(ESC, ESC, ESC, gap=1.5)
+    m.expect("UsbDiskMode: pages left: Success")
+    m.expect(PICKER)
+    m.expect("> " + USB_ENTRY)
+    m.screenshot("back")
+    m.quiet(10)                                         # no countdown any more
+    m.refuse("PlatformPickOs: starting")
+    m.send("5")
+    usb_pages(m)
+    m.send(DOWN, UP, ENTER, gap=1)
+    m.expect(r"UsbDiskMode: NVMe, \d+ blocks of 512 bytes, read only", timeout=20)
+    m.screenshot("session")
+
+
+@case("usb-disk-picker-timeout", systems=2, picker_timeout=3)
+def usb_disk_picker_timeout(m):
+    m.start()
+    m.expect(USB_ENTRY)
+    m.expect(r'starting Boot[0-9A-F]+ ".*" \(the default\)', refuse=USB_PAGES)
+    m.expect("TESTLOADER: done", refuse=USB_PAGES)
+
+
+@case("usb-disk-picker-chinese", systems=2, language=b"zh-Hans\0")
+def usb_disk_picker_chinese(m):
+    m.start()
+    m.expect(PICKER_ZH)
+    m.expect("\u628a\u677f\u5b50\u7684\u5b58\u50a8\u8fde\u63a5\u5230\u7535\u8111")
+    m.screenshot("picker")
+
+
+@case("usb-disk-key", systems=1, variables=[("Timeout", struct.pack("<H", 10))])
+def usb_disk_key(m):
+    """One system, no list: F3 under the logo; Esc goes on to that system, not to Setup."""
+    m.start()
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.quiet(1)
+    m.screenshot("hint")
+    m.send(F3)
+    usb_pages(m)
+    m.send(ESC, ESC, ESC, gap=1.5)
+    m.expect("UsbDiskMode: pages left: Success")
+    m.quiet(1)
+    m.screenshot("countdown")
+    m.expect("TESTLOADER: volume Windows 1", timeout=30, refuse=qemuboot.FRONT_PAGE)
+
+
+@case("usb-disk-key-without", systems=1, usb_disk=False)
+def usb_disk_key_without(m):
+    m.start()
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.send(F3)
+    m.expect("TESTLOADER: volume Windows 1", refuse="UsbDiskMode|F3 opens")
+
+
+# ---- an installer on a PC asks for the disk (edk2-extras docs/USB-DISK-AUTO.md) ----
+
+TAKEN = "UsbDiskMode: request, storage"
+
+
+def sealed(data):
+    data = data.ljust(508, b"\0")
+    return data + struct.pack("<I", zlib.crc32(data))
+
+
+def usb_request(timeout=30, version=1, flags=1):
+    """NVMe, the PC can write unless `flags` say otherwise, a plain restart at the timeout."""
+    return sealed(struct.pack("<8sIIII16s", b"USBDAUTO", version, 3, flags, timeout, bytes(range(16, 32))))
+
+
+USB_CARD = sealed(b"USBDINFO" + struct.pack("<III", 1, 0x35760001, 1))
+
+
+class FirmwareDisk(Disk):
+    """The disk the firmware came from, with these sectors on it."""
+
+    def __init__(self, partitions, sectors):
+        super().__init__("nvme", partitions)
+        self.sectors = sectors
+
+    def write(self, path, scratch):
+        super().write(path, scratch)
+        with open(path, "r+b") as f:
+            for lba, data in self.sectors.items():
+                f.seek(lba * 512)
+                f.write(data)
+
+
+def firmware_disk(sectors):
+    """Two Windows: the list of systems would come, and must not be in the way."""
+    return lambda m: [FirmwareDisk([windows(m, "Windows 1"), windows(m, "Windows 2")], sectors)]
+
+
+@case("usb-disk-request", disks=firmware_disk({56: usb_request(), 60: USB_CARD}), limit=150)
+def usb_disk_request(m):
+    """Before the list, once; nobody comes, so the next start is a normal one."""
+    m.start()
+    m.expect(TAKEN + " 3, flags 0x1, 30 s", refuse=PICKER)
+    m.expect("QEMUTEST: disk handed over")
+    m.expect("UsbDiskMode: NVMe, 131072 blocks of 512 bytes, the PC can write")
+    m.expect("QEMUTEST: USB port taken from the host stack")
+    m.screenshot("session")
+    m.expect(r"UsbDiskMode: over, reason \d+, flush Success", timeout=60)
+    m.expect(r"UsbDiskMode: not asked for: no request at sector 56 \(the card", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-card-alone", disks=firmware_disk({60: USB_CARD}))
+def usb_disk_card(m):
+    """2026-12-24, TaishanPi 3M: the card was written and no request."""
+    m.start()
+    m.expect(r"UsbDiskMode: not asked for: no request at sector 56 \(the card", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-person", disks=firmware_disk({56: usb_request(version=2, flags=8), 60: USB_CARD}), limit=150)
+def usb_disk_person(m):
+    """Somebody wants to copy files: read only, and again only once."""
+    m.start()
+    m.expect(TAKEN + " 3, flags 0x8, 30 s", refuse=PICKER)
+    m.expect("UsbDiskMode: NVMe, 131072 blocks of 512 bytes, read only")
+    m.expect(r"UsbDiskMode: over, reason \d+, flush Success", timeout=60)
+    m.expect(PICKER, refuse=TAKEN)
+
+
+@case("usb-disk-bad-request", disks=firmware_disk({56: usb_request(version=9), 60: USB_CARD}))
+def usb_disk_bad_request(m):
+    m.start()
+    m.expect("UsbDiskMode: not asked for: the request at sector 56 is damaged", refuse=TAKEN)
+    m.expect(PICKER, refuse=TAKEN)
 
 
 # ---- saved variables that are damaged ----
