@@ -33,19 +33,20 @@ HDMI_GONE, HDMI_EDID, HDMI_NO_EDID = 0, 1, 2
 
 def prepare(m, hdmi=(1920, 1080), panel=(800, 1280, 270), attached=False, rotation=None, language=None,
             systems=(), disks=(), devices=(), variables=(), picker_timeout=8, asked=True,
-            store=None):
+            store=None, usb_disk=True):
     """
     hdmi      the monitor's size, or HDMI_GONE / HDMI_NO_EDID
     systems   that many Windows, or their names
     variables (name, data) or (name, data, vendor GUID[, attributes])
     store     changes the bytes of the whole variable store
+    usb_disk  a port for USB disk mode; without one the firmware has none
     """
     if isinstance(hdmi, tuple):
         m.fw_cfg["opt/qemutest/edid"] = edid(*hdmi)
         hdmi = HDMI_EDID
     m.panel = panel
     m.fw_cfg["opt/qemutest/display"] = struct.pack("<IIIII", hdmi, int(attached), *panel)
-    m.fw_cfg["opt/qemutest/flags"] = struct.pack("<I", USB_PORT)
+    m.fw_cfg["opt/qemutest/flags"] = struct.pack("<I", USB_PORT if usb_disk else 0)
     m.devices += ["ramfb", *devices]
     if isinstance(systems, int):
         systems = ["Windows %d" % (i + 1) for i in range(systems)]
@@ -244,12 +245,12 @@ def systems_2_pick(m):
     started(m, name)
 
 
-@case("systems-2-wrap", systems=2)
+@case("systems-2-wrap", systems=2, usb_disk=False)
 def systems_2_wrap(m):
-    """Up from the first entry is the last one, Enter Setup."""
+    """Up from the first entry is the last one: Enter Setup, without USB disk mode."""
     m.start()
     m.expect(SHOWN % 2)
-    m.expect("Enter Setup")
+    m.expect("Enter Setup", refuse="this board's disks")
     m.send(UP, UP, DOWN, DOWN, UP, ENTER)
     m.expect(qemuboot.FRONT_PAGE)
 
@@ -284,7 +285,7 @@ def systems_9_small(m):
     m.start()
     m.expect(SHOWN % 9)
     m.screenshot("picker")
-    m.send(UP, UP, UP, ENTER)
+    m.send(UP, UP, UP, UP, ENTER)
     started(m, "installer")
 
 
@@ -616,6 +617,87 @@ def usb_disk(m):
     m.send(ENTER, gap=1)
     m.expect("Show to the PC")
     m.screenshot("confirm")
+
+
+F3 = "\x1bOR"
+USB_ENTRY = r"5\. Connect this board's disks to a computer"
+USB_PAGES = "UsbDiskMode: pages opened"
+
+
+def usb_pages(m):
+    """What the menu asks: which storage, read only or not."""
+    m.expect(USB_PAGES)
+    m.expect("A PC sees the storage of this board")
+    m.screenshot("pages")
+    m.send(ENTER, gap=1)
+    m.send(ENTER, gap=1)
+    m.expect("Start, Read Only")
+    m.expect("Start, the PC Can Write")
+    m.screenshot("read-or-write")
+
+
+@case("usb-disk-picker", systems=2, limit=150)
+def usb_disk_picker(m):
+    """The last entry: its pages, back to the list, and then a read-only session."""
+    m.start()
+    m.expect(PICKER)
+    m.expect(USB_ENTRY)
+    m.screenshot("picker")
+    m.send(UP, ENTER, gap=1)
+    m.expect("PlatformPickOs: USB disk mode")
+    usb_pages(m)
+    m.send(ESC, ESC, ESC, gap=1.5)
+    m.expect("UsbDiskMode: pages left: Success")
+    m.expect(PICKER)
+    m.expect("> " + USB_ENTRY)
+    m.screenshot("back")
+    m.quiet(10)                                         # no countdown any more
+    m.refuse("PlatformPickOs: starting")
+    m.send("5")
+    usb_pages(m)
+    m.send(DOWN, UP, ENTER, gap=1)
+    m.expect(r"UsbDiskMode: NVMe, \d+ blocks of 512 bytes, read only", timeout=20)
+    m.screenshot("session")
+
+
+@case("usb-disk-picker-timeout", systems=2, picker_timeout=3)
+def usb_disk_picker_timeout(m):
+    m.start()
+    m.expect(USB_ENTRY)
+    m.expect(r'starting Boot[0-9A-F]+ ".*" \(the default\)', refuse=USB_PAGES)
+    m.expect("TESTLOADER: done", refuse=USB_PAGES)
+
+
+@case("usb-disk-picker-chinese", systems=2, language=b"zh-Hans\0")
+def usb_disk_picker_chinese(m):
+    m.start()
+    m.expect(PICKER_ZH)
+    m.expect("\u628a\u677f\u5b50\u7684\u5b58\u50a8\u8fde\u63a5\u5230\u7535\u8111")
+    m.screenshot("picker")
+
+
+@case("usb-disk-key", systems=1, variables=[("Timeout", struct.pack("<H", 10))])
+def usb_disk_key(m):
+    """One system, no list: F3 under the logo; Esc goes on to that system, not to Setup."""
+    m.start()
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.quiet(1)
+    m.screenshot("hint")
+    m.send(F3)
+    usb_pages(m)
+    m.send(ESC, ESC, ESC, gap=1.5)
+    m.expect("UsbDiskMode: pages left: Success")
+    m.quiet(1)
+    m.screenshot("countdown")
+    m.expect("TESTLOADER: volume Windows 1", timeout=30, refuse=qemuboot.FRONT_PAGE)
+
+
+@case("usb-disk-key-without", systems=1, usb_disk=False)
+def usb_disk_key_without(m):
+    m.start()
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.send(F3)
+    m.expect("TESTLOADER: volume Windows 1", refuse="UsbDiskMode|F3 opens")
 
 
 # ---- an installer on a PC asks for the disk (edk2-extras docs/USB-DISK-AUTO.md) ----

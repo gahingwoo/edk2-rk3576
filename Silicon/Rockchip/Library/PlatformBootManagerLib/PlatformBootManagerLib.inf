@@ -116,6 +116,7 @@
 
 [Protocols]
   gEdkiiPlatformLogoProtocolGuid
+  gEfiSimpleTextInputExProtocolGuid
   gExtrasUsbDiskAutoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid

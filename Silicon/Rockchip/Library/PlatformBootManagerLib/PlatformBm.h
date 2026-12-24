@@ -268,4 +268,38 @@ PlatformUsbDiskAuto (
   VOID
   );
 
+/**
+  Whether this firmware has USB disk mode, for somebody at the board.
+**/
+BOOLEAN
+PlatformUsbDiskBuilt (
+  VOID
+  );
+
+/**
+  From now on F3 is noted, for PlatformUsbDiskKey.
+**/
+VOID
+PlatformUsbDiskWatchKey (
+  VOID
+  );
+
+/**
+  Open USB disk mode's setup pages.  A session ends with a restart; returns,
+  with an empty screen, when the pages were left.
+**/
+VOID
+PlatformUsbDiskOpen (
+  VOID
+  );
+
+/**
+  PlatformUsbDiskOpen when F3 was typed.  TRUE: it was, and the pages were
+  left again.
+**/
+BOOLEAN
+PlatformUsbDiskKey (
+  VOID
+  );
+
 #endif // PLATFORM_BM_H_

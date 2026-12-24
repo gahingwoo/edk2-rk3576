@@ -15,7 +15,11 @@
  *
  *  After the systems and a blank line come two actions: "Continue normal
  *  boot" leaves the picker to the boot manager (the logo countdown, the
- *  boot order, the hotkeys), "Enter Setup" opens the front page.
+ *  boot order, the hotkeys), "Enter Setup" opens the front page.  In a
+ *  firmware with USB disk mode a third one is last, "Connect this board's
+ *  disks to a computer (USB)", also on F3 (UsbDiskAuto.c): it opens that
+ *  mode's pages, and the list is back when they are left.  It is never the
+ *  default, and the countdown never starts it.
  *
  *    - Up/Down (a drag on the touch screen) move, Enter (a tap) starts the
  *      highlighted one, 1 to 9 start that one (the actions too); any key
@@ -137,6 +141,7 @@ typedef enum {
   PickerGoingOn,      // %u the seconds
   PickerContinue,
   PickerSetup,
+  PickerUsbDisk,
   PickerTextCount
 } PICKER_TEXT;
 
@@ -149,6 +154,7 @@ STATIC CONST EFI_STRING_ID  mTextIds[PickerTextCount] = {
   STRING_TOKEN (STR_PICKER_GOING_ON),
   STRING_TOKEN (STR_PICKER_CONTINUE),
   STRING_TOKEN (STR_PICKER_SETUP),
+  STRING_TOKEN (STR_PICKER_USB_DISK),
 };
 
 STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
@@ -160,6 +166,7 @@ STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
   L"Going on to the boot menu in %u s.",
   L"Continue normal boot",
   L"Enter Setup",
+  L"Connect this board's disks to a computer (USB)",
 };
 
 STATIC CHAR16  *mText[PickerTextCount];
@@ -168,7 +175,7 @@ STATIC CHAR16  *mText[PickerTextCount];
 // Lines of text above and below the list of systems.
 //
 #define PICKER_HEADER_LINES  2    // the title and a blank line
-#define PICKER_ACTION_LINES  3    // a blank line and the two actions
+#define PICKER_ACTION_LINES  1    // a blank line, and then the actions
 #define PICKER_FOOTER_LINES  2    // a blank line and PickerWhere
 
 //
@@ -176,7 +183,7 @@ STATIC CHAR16  *mText[PickerTextCount];
 //
 #define PICKER_ACTION_CONTINUE  0
 #define PICKER_ACTION_SETUP     1
-#define PICKER_ACTIONS          2
+#define PICKER_ACTION_USB_DISK  2 // only with USB disk mode in the firmware
 
 //
 // UefiBootManagerLib's hotkey event (BmHotkey.c), in this same module
@@ -884,6 +891,7 @@ VOID
 PickerDraw (
   IN PICKER_SYSTEM  *Systems,
   IN UINTN          SystemCount,
+  IN UINTN          ItemCount,
   IN UINTN          Default,
   IN UINTN          Choice,
   IN UINTN          Column,
@@ -924,13 +932,13 @@ PickerDraw (
 
   Out->SetAttribute (Out, EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
   PickerLine (Column, Y++, L"", Width);
-  for (Index = SystemCount; Index < SystemCount + PICKER_ACTIONS; Index++) {
+  for (Index = SystemCount; Index < ItemCount; Index++) {
     Out->SetCursorPosition (Out, Column, Y++);
     Out->SetAttribute (Out, (Index == Choice) ? EFI_TEXT_ATTR (EFI_BLACK, EFI_LIGHTGRAY) : EFI_TEXT_ATTR (EFI_LIGHTGRAY, EFI_BLACK));
     UnicodeSPrint (Line, sizeof (Line), L"  %c %d. ", (Index == Choice) ? L'>' : L' ', (INT32)Index + 1);
     PickerAppend (
       Line,
-      PickerText ((Index - SystemCount == PICKER_ACTION_CONTINUE) ? PickerContinue : PickerSetup),
+      PickerText (PickerContinue + (Index - SystemCount)),
       (Width > 8) ? Width - 8 : 1
       );
     Out->OutputString (Out, Line);
@@ -1220,6 +1228,8 @@ PlatformPickOs (
   BOOLEAN                          Hotkey;
   BOOLEAN                          Redraw;
 
+  PlatformUsbDiskKey ();                      // typed before there was a list
+
   Timeout = PickerTimeout ();
   if ((Timeout == 0) || (gST->ConIn == NULL) || (gST->ConOut == NULL)) {
     DEBUG ((DEBUG_INFO, "%a: off\n", __func__));
@@ -1240,7 +1250,7 @@ PlatformPickOs (
 
   InstallerCount = PickerAddInstallers (Systems, SystemCount, PICKER_MAX_SYSTEMS, Installers);
   SystemCount   += InstallerCount;
-  ItemCount      = SystemCount + PICKER_ACTIONS;
+  ItemCount      = SystemCount + (PlatformUsbDiskBuilt () ? PICKER_ACTION_USB_DISK : PICKER_ACTION_SETUP) + 1;
 
   Setup  = SetupRuns (Options, Count, &SetupKind);
   Hotkey = PickerFlushKeys ();
@@ -1283,7 +1293,7 @@ PlatformPickOs (
 
   Width  = MIN (Columns > 2 ? Columns - 2 : Columns, 78);
   Column = (Columns - Width) / 2;
-  ListRows = PICKER_HEADER_LINES + SystemCount + PICKER_ACTION_LINES + PICKER_FOOTER_LINES + 2;
+  ListRows = PICKER_HEADER_LINES + ItemCount + PICKER_ACTION_LINES + PICKER_FOOTER_LINES + 2;
 
   Status = gBS->CreateEvent (EVT_TIMER, TPL_CALLBACK, NULL, NULL, &Timer);
   if (EFI_ERROR (Status)) {
@@ -1314,7 +1324,7 @@ PlatformPickOs (
     // a page of text, would draw the whole list for each character.
     //
     if (Redraw) {
-      PickerDraw (Systems, SystemCount, Default, Choice, Column, Row, Width, SecondsLeft, Counting);
+      PickerDraw (Systems, SystemCount, ItemCount, Default, Choice, Column, Row, Width, SecondsLeft, Counting);
       Redraw = FALSE;
     }
 
@@ -1362,7 +1372,25 @@ PlatformPickOs (
         Leave = TRUE;
         break;
       default:
+        if ((Key.ScanCode == SCAN_F3) && (ItemCount > SystemCount + PICKER_ACTION_USB_DISK)) {
+          Start = SystemCount + PICKER_ACTION_USB_DISK;
+        }
+
         break;
+    }
+
+    if ((Start != PICKER_NO_DEFAULT) && (Start == SystemCount + PICKER_ACTION_USB_DISK)) {
+      //
+      // Only a key gets here.  Back from the pages: the list as it was, and
+      // the countdown stays off.
+      //
+      DEBUG ((DEBUG_INFO, "%a: USB disk mode\n", __func__));
+      PlatformUsbDiskOpen ();
+      Out->EnableCursor (Out, FALSE);
+      Row    = PickerDrawLogo (Rows, ListRows);
+      Choice = Start;
+      Start  = PICKER_NO_DEFAULT;
+      Redraw = TRUE;
     }
   }
 
