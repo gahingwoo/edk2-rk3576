@@ -96,7 +96,7 @@ does not write. Remove it:
      into the old firmware.
 
 In the commands below, put the name of the file you downloaded in place of
-`<Board>-emmc-edk2-<ver>.img`, for example `TaishanPi3M-emmc-edk2-0.6.3.img`,
+`<Board>-emmc-edk2-<ver>.img`, for example `TaishanPi3M-emmc-edk2-0.7.0.img`,
 and the SD card's device in place of `/dev/sdX` (find it with `lsblk`; `dd`
 overwrites whatever you name).
 

@@ -19,7 +19,12 @@ and attach it to an [issue](https://github.com/gahingwoo/edk2-rk3576/issues).
 | TaishanPi 3M screen: backlight only, touch works | The DSI ribbon is loose. Power off and re-seat it. |
 | Ventoy stick does not boot WinPE | Ventoy's UDF driver hits a synchronous exception on this firmware. Write the WinPE image directly. |
 | Windows 11 24H2 does not start | RK3576 is ARMv8.0; 24H2 needs ARMv8.1. Use 23H2. |
-| TaishanPi 3M: the first-run setup of Windows stays on a white screen | Driver package 0.8.1 ([known issues](known-issues.md)). Install with a newer woa-rockchip package. |
+| Windows setup or desktop stays white or black | The graphics driver hangs. Restart and choose "no graphics driver, once" in the [list of systems](choose-system.md#at-boot) (firmware 0.7.0 or later), finish the setup, then install driver package 0.8.3 or later: [the steps](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/troubleshooting.md#white-page-in-the-first-setup). |
+| Windows shows a blue recovery screen | [What to do](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/troubleshooting.md#blue-recovery-screen). |
+| How do I update the Windows drivers | `install.cmd /online <board>` from the new driver package: [updating the drivers](https://github.com/gahingwoo/woa-rockchip/blob/main/docs/INSTALL.md#updating-the-drivers). |
+| How do I update the firmware without losing Windows, Armbian or the settings | [Updating the firmware and keeping everything else](flash.md#updating-the-firmware-and-keeping-everything-else). |
+| Windows and Armbian on one board | Install both; the firmware lists them at power on: [choosing the system](choose-system.md). |
+| Reading or writing the board's disk from a PC | TaishanPi 3M: [USB disk mode](dev/usb-disk-mode.md). |
 | Black screen with a keyboard icon after plugging HDMI in during the start | Update the firmware to 0.6.3 or later. |
 | Windows stops at boot with bugcheck 0x5C | Set "CPU Idle States" to Disabled (the default) in setup. |
 | ROCK 4D, Windows: Ethernet link up, no DHCP address | Update the firmware to 0.5.0 or later (it sets the RTL8211F RGMII delays). |

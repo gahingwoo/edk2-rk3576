@@ -70,7 +70,7 @@ TaishanPi 3M 的 eMMC：Windows 11，以及由本固件启动的 Armbian，两�
    - `db` 之后等几秒；紧接着的 `wl` 可能报 `Write LBA failed`。
    - `rd` 之前确认 `wl` 到了 100%。写入失败时板子照样重启，跑的还是旧固件。
 
-下面的命令里，把 `<板子>-emmc-edk2-<版本>.img` 换成你下载的文件名，例如 `TaishanPi3M-emmc-edk2-0.6.3.img`；
+下面的命令里，把 `<板子>-emmc-edk2-<版本>.img` 换成你下载的文件名，例如 `TaishanPi3M-emmc-edk2-0.7.0.img`；
 把 `/dev/sdX` 换成 SD 卡的设备名（用 `lsblk` 查；`dd` 会覆盖你写的那个设备）。
 
 ## 写入完整映像
