@@ -73,7 +73,7 @@
   # Device Manager > USB Disk Mode (third_party/edk2-extras,
   # docs/dev/usb-disk-mode.md), the USB port it uses and the card that tells
   # an installer on a PC about it (scripts/package.sh).  Off in releases until
-  # it has a USB ID of its own: PcdUsbDiskProductId is the test ID 1209:0001,
+  # it has a USB ID of its own: 1209:0001 is a test ID
   # which must not be given to others; 1209:ED2D is asked for in
   # https://github.com/pidcodes/pidcodes.github.com/pull/1490.
   # scripts/build.sh <board> --usb-disk turns it on.
@@ -81,6 +81,8 @@
 !ifndef USB_DISK_ENABLE
   DEFINE USB_DISK_ENABLE                = FALSE
 !endif
+  DEFINE USB_DISK_VENDOR_ID             = 0x1209
+  DEFINE USB_DISK_PRODUCT_ID            = 0x0001
 !ifndef RK_X86_EMULATOR_ENABLE
   DEFINE RK_X86_EMULATOR_ENABLE         = TRUE
 !endif
@@ -738,6 +740,8 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
       # with the restart the mode ends with.
       DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
     <PcdsFixedAtBuild>
+      gExtrasPkgTokenSpaceGuid.PcdUsbDiskVendorId|$(USB_DISK_VENDOR_ID)
+      gExtrasPkgTokenSpaceGuid.PcdUsbDiskProductId|$(USB_DISK_PRODUCT_ID)
       # DRD0's DMA below 4 GiB, as DwcEqosSnpDxe's.
       gEmbeddedTokenSpaceGuid.PcdDmaDeviceOffset|0x00000000
       gEmbeddedTokenSpaceGuid.PcdDmaDeviceLimit|0xffffffff

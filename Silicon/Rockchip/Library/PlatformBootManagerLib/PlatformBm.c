@@ -1293,7 +1293,9 @@ PlatformArmbianName (
   may run (PlatformOsSetupPending), whose restarts must reach that OS.  With
   no Windows on any disk it is active too, but behind the other disks
   (PlatformDemoteBootOptions): when nothing else starts, the only system there
-  is does.  The variables are only written when something changes.
+  is does.  Not while the remembered default is a Windows whose drive did not
+  come up this time: that is not a board with only Armbian.  The variables are
+  only written when something changes.
 **/
 STATIC
 VOID
@@ -1343,7 +1345,7 @@ PlatformSyncArmbianOnceOption (
   }
 
   Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
-  OnlyOne = !Default && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformOsSetupPending ();
+  OnlyOne = !Default && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformDefaultWindowsIsAway () && !PlatformOsSetupPending ();
 
   mArmbianLast = (BOOLEAN)(OnlyOne && !EFI_ERROR (Status));
 

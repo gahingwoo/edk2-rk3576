@@ -384,6 +384,36 @@ WbpDpSameTarget (const wbp_u8 *A, wbp_u32 Asize, const wbp_u8 *B, wbp_u32 Bsize)
   }
 }
 
+/*
+ * Non-zero when the path (Size bytes of buffer) starts the Windows boot
+ * manager from a partition: HD(...)/\EFI\Microsoft\Boot\bootmgfw.efi.
+ */
+WBP_INLINE int
+WbpDpIsWindows (const wbp_u8 *Dp, wbp_u32 Size)
+{
+  static const char  Name[] = "\\efi\\microsoft\\boot\\bootmgfw.efi";
+  wbp_u8             Node[4 + 2 * sizeof (Name)];
+  wbp_u32            Index;
+  wbp_u32            Off;
+
+  Size = WbpDpSize (Dp, Size);
+  Off  = (Size == 0) ? 0 : WbpDpFindHd (Dp, Size);
+  if (Off == Size) {
+    return 0;
+  }
+
+  Node[0] = WBP_DP_MEDIA;
+  Node[1] = WBP_DP_MEDIA_FILE;
+  Node[2] = (wbp_u8)sizeof (Node);
+  Node[3] = 0;
+  for (Index = 0; Index < sizeof (Name); Index++) {
+    Node[4 + 2 * Index] = (wbp_u8)Name[Index];
+    Node[5 + 2 * Index] = 0;
+  }
+
+  return WbpDpSameNode (Node, Dp + Off + WbpDpNodeLen (Dp + Off));
+}
+
 /* ---- which entry is the default ---- */
 
 /*

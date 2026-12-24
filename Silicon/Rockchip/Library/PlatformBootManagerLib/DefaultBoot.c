@@ -674,6 +674,25 @@ PlatformDefaultIsArmbian (
   return DefaultMode () == WBP_DEFAULT_ARMBIAN;
 }
 
+BOOLEAN
+PlatformDefaultWindowsIsAway (
+  VOID
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Target;
+  BOOLEAN                   Away;
+
+  Target = DefaultReadTarget ();
+  if (Target == NULL) {
+    return FALSE;
+  }
+
+  Away = WbpDpIsWindows ((CONST wbp_u8 *)Target, (wbp_u32)GetDevicePathSize (Target)) &&
+         !BootEntryPartitionIsHere (Target);
+  FreePool (Target);
+  return Away;
+}
+
 UINTN
 PlatformWindowsOptionEsp (
   IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option

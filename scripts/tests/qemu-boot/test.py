@@ -670,6 +670,15 @@ def armbian_only(m):
     m.expect("Request written", timeout=80)
 
 
+@case("armbian-windows-away", disks=lambda m: [emmc(Partition(ARMBIAN, kind=LINUX))],
+      variables=lambda m: remembered(m, gone()))
+def armbian_windows_away(m):
+    """The default is a Windows whose drive did not come up: Armbian does not start by itself."""
+    m.start()
+    m.expect("the default is not here, and no other Windows is")
+    m.expect(r"PlatformSyncArmbianOnceOption: listed \(Success\)", refuse="the only system")
+
+
 def armbian(kind=LINUX, **more):
     return Partition({**ARMBIAN, "boot/armbianEnv.txt": b"verbosity=1"}, kind=kind, **more)
 

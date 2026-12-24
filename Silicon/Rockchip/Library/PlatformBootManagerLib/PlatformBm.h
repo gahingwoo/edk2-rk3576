@@ -128,6 +128,16 @@ PlatformDefaultIsArmbian (
   );
 
 /**
+  TRUE when the remembered default is a Windows whose partition is not
+  connected: its drive is slow or unplugged (DefaultBoot.c).  After
+  PlatformApplyDefaultBootEntry, which forgets one that is gone.
+**/
+BOOLEAN
+PlatformDefaultWindowsIsAway (
+  VOID
+  );
+
+/**
   TRUE when Option boots one of the Windows installations
   PlatformSyncWindowsBootOptions found this boot (DefaultBoot.c).
 **/

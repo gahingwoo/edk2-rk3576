@@ -314,8 +314,17 @@ fi
 FV_MAP="$(dirname "$FV")/FVMAIN.Fv.txt"
 [ -s "$FV_MAP" ] || die "no $FV_MAP: cannot tell what is in the image"
 if grep -qi "7996aeaa-3617-45cc-9767-1bd82fc91f74" "$FV_MAP"; then
-    if grep -rqE 'PcdUsbDiskProductId[[:space:]]*\|[[:space:]]*0xED2D' "$ROOT/Silicon/Rockchip/Rockchip.dsc.inc"; then
-        ok "USB disk mode is in the image"
+    # The ID the module was compiled with
+    AUTOGEN="$(dirname "$FV")/../AARCH64/ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeDxe/DEBUG/AutoGen.h"
+    USB_ID="$(python3 - "$AUTOGEN" <<'EOF'
+import re, sys
+text = open(sys.argv[1]).read()
+print(':'.join('%04x' % int(re.search(r'#define _PCD_VALUE_PcdUsbDisk%sId\s+(\w+?)U?\s' % which, text).group(1), 0)
+               for which in ('Vendor', 'Product')))
+EOF
+    )" || die "could not read the USB ID of USB disk mode from $AUTOGEN"
+    if [ "$USB_ID" != 1209:0001 ]; then
+        ok "USB disk mode is in the image, USB ID $USB_ID"
     else
         [ -z "${REFUSE_TEST_USB_ID:-}" ] || die "USB disk mode with the test USB ID 1209:0001 must not be given to others"
         info "NOT FOR A RELEASE: USB disk mode with the test USB ID 1209:0001"
