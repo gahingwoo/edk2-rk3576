@@ -16,19 +16,22 @@
  *
  *  GPIO pins (Windows pin number = position below; board pin; SoC pin):
  *
- *     0  pin 7   GPIO4_A6       8  pin 29  GPIO2_C0
- *     1  pin 11  GPIO4_A4       9  pin 31  GPIO2_B0
- *     2  pin 12  GPIO0_B5      10  pin 32  GPIO2_C7
- *     3  pin 13  GPIO2_C6      11  pin 33  GPIO4_A7
- *     4  pin 15  GPIO0_C7      12  pin 35  GPIO0_D2
- *     5  pin 16  GPIO0_C6      13  pin 36  GPIO2_D7
- *     6  pin 18  GPIO3_A3      14  pin 38  GPIO3_A2
- *     7  pin 22  GPIO2_D6
+ *     0  pin 7   GPIO4_A6       7  pin 29  GPIO2_C0
+ *     1  pin 11  GPIO4_A4       8  pin 31  GPIO2_B0
+ *     2  pin 12  GPIO0_B5       9  pin 32  GPIO2_C7
+ *     3  pin 13  GPIO2_C6      10  pin 33  GPIO4_A7
+ *     4  pin 15  GPIO0_C7      11  pin 35  GPIO0_D2
+ *     5  pin 16  GPIO0_C6      12  pin 38  GPIO3_A2
+ *     6  pin 18  GPIO3_A3
  *
  *    and, while "40-pin UART" is off:
  *
- *    15  pin 8   GPIO2_D0      17  pin 37  GPIO2_A6
- *    16  pin 10  GPIO2_D1      18  pin 40  GPIO2_A7
+ *    13  pin 8   GPIO2_D0      15  pin 37  GPIO2_A6
+ *    14  pin 10  GPIO2_D1      16  pin 40  GPIO2_A7
+ *
+ *  Pins 22 (GPIO2_D6) and 36 (GPIO2_D7) are PWM2 ch6 and ch7 under the same
+ *  option (Pin40Pwm.asl) and are not GPIOs here; that moved pins 29..40
+ *  down from the numbering used before (8..18 became 7..16).
  *
  *  The controllers are the DSDT's (Gpio.asl GPI0..GPI4, I2c.asl I2C7 and
  *  I2C8, Spi.asl SPI1).  SPI clock limits are rk3xspi's: 200 MHz divided by
@@ -76,13 +79,11 @@ DefinitionBlock ("Pin40RhProxy.aml", "SSDT", 2, "RKCP  ", "RKRHPX  ", 1)
     RHPX_GPIO ("\\_SB.GPI0", GPIO_PIN_PC7) \
     RHPX_GPIO ("\\_SB.GPI0", GPIO_PIN_PC6) \
     RHPX_GPIO ("\\_SB.GPI3", GPIO_PIN_PA3) \
-    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD6) \
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PC0) \
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PB0) \
     RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PC7) \
     RHPX_GPIO ("\\_SB.GPI4", GPIO_PIN_PA7) \
     RHPX_GPIO ("\\_SB.GPI0", GPIO_PIN_PD2) \
-    RHPX_GPIO ("\\_SB.GPI2", GPIO_PIN_PD7) \
     RHPX_GPIO ("\\_SB.GPI3", GPIO_PIN_PA2)
 
 #define RHPX_BOARD_UART_GPIOS \

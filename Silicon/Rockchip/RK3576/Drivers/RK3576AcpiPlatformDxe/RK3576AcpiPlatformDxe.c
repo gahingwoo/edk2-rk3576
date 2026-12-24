@@ -506,6 +506,7 @@ FanModeOnPoint (
 //
 #define PIN40_UART_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'U', 'A', 'R', 'T', '4', '0')
 #define PIN40_RHPX_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'R', 'H', 'P', 'X', ' ', ' ')
+#define PIN40_PWM_SSDT_OEM_TABLE_ID   SIGNATURE_64 ('R', 'K', 'P', 'W', 'M', '4', '0', ' ')
 
 //
 // The RK806 power key SSDT (AcpiTables/PwrKey.asl, OEM table ID "RKPWRKEY",
@@ -708,6 +709,21 @@ AcpiTableCheck (
       "AcpiPlatform: 40-pin GPIO/I2C/SPI on, installing the RhProxy SSDT (\\_SB.RHPX, UART pins %a)\n",
       Uart ? "left out" : "listed as GPIOs"
       ));
+  }
+
+  //
+  // PWM channels on the header (Pin40Pwm.asl, boards that have one): same
+  // option as the RhProxy SSDT.
+  //
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == PIN40_PWM_SSDT_OEM_TABLE_ID))
+  {
+    if (!FixedPcdGetBool (PcdPin40Supported) || (PcdGet8 (PcdPin40RhProxy) == 0)) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: 40-pin GPIO/I2C/SPI off in setup, header PWM SSDT not installed\n"));
+      return FALSE;
+    }
+
+    DEBUG ((DEBUG_ERROR, "AcpiPlatform: 40-pin GPIO/I2C/SPI on, installing the header PWM SSDT\n"));
   }
 
   if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&

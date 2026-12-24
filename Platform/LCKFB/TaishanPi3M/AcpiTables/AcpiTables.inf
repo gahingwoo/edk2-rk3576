@@ -46,6 +46,9 @@
   # the UARTs (PcdPin40Uart) and RhProxy for GPIO/I2C/SPI (PcdPin40RhProxy).
   Pin40Uart.asl
   Pin40RhProxy.asl
+  # PWM on header pins 22 and 36, installed with the RhProxy SSDT
+  # (PcdPin40RhProxy).
+  Pin40Pwm.asl
   $(RK_COMMON_ACPI_DIR)/Madt.aslc
   $(RK_COMMON_ACPI_DIR)/Fadt.aslc
   # FACS, installed only when "Hibernation (experimental)" is on

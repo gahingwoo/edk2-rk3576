@@ -213,6 +213,23 @@ RK3576Pin40Init (
     for (Index = 0; Index < Cfg->SpiCount; Index++) {
       Pin40SpiClock (Cfg->Spi[Index]);
     }
+    /*
+     * A board that puts PWM2 channels on the header lists their pins with
+     * the buses, named "pwm2_...".  PWM2: CLK_PWM2 from xin24m (CLKSEL_CON(74)
+     * [7:6] = 2), PCLK_PWM2 and CLK_PWM2 gates CLKGATE_CON(20) bits 4 and 5,
+     * the same writes Rk3576PwmLib.c makes for the fan and the backlight.
+     */
+    for (Index = 0; Index < Cfg->BusPinCount; Index++) {
+      CONST CHAR8  *N = Cfg->BusPins[Index].Name;
+
+      if ((N != NULL) && (N[0] == 'p') && (N[1] == 'w') && (N[2] == 'm') && (N[3] == '2')) {
+        MmioWrite32 (CRU_CLKSEL_CON (74), (0x3U << (16 + 6)) | (2U << 6));
+        CruBitClear (CRU_CLKGATE_CON (20), 4);
+        CruBitClear (CRU_CLKGATE_CON (20), 5);
+        break;
+      }
+    }
+
     Pin40ApplyPins (Cfg->BusPins, Cfg->BusPinCount, FALSE);
     /*
      * The GPIO pins get their GPIO function only.  Direction, level and pull
