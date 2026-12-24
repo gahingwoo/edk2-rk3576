@@ -229,6 +229,9 @@ _SB.RHPX hid=MSFT8000 cid=MSFT8000 uid=1
   Revision=06  PM Profile=06  Boot Flags (decoded below)=0008  Flags (decoded below)=00100021
   ARM Flags (decoded below)=0001  FADT Minor Revision=03
 
+[Facs.aslc]
+  Length=00000040  Version=02
+
 [Gtdt.aslc]
   Revision=02  Counter Block Address=FFFFFFFFFFFFFFFF  Secure EL1 Interrupt=0000001D  EL1 Flags (decoded below)=00000002  Non-Secure EL1 Interrupt=0000001E  NEL1 Flags (decoded below)=00000002  Virtual Timer Interrupt=0000001B  VT Flags (decoded below)=00000002  Non-Secure EL2 Interrupt=0000001A  NEL2 Flags (decoded below)=00000002  Counter Read Block Address=FFFFFFFFFFFFFFFF
 

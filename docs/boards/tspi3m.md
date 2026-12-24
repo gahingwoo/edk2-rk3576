@@ -29,7 +29,8 @@ and USB-C under Windows need firmware [0.5.0](https://github.com/gahingwoo/edk2-
 ## Before you start
 
 - Serial console (optional): 1500000 8N1.
-- MaskROM: no button. Short the two `MSK` pads directly under the `RK3576`
+- MaskROM: with firmware 0.6.3 or later, hold the RECOVERY key while powering
+  on and let go after two seconds. Otherwise short the two `MSK` pads directly under the `RK3576`
   silkscreen while powering on, with the USB-C port marked `OTG+DP` connected
   to the computer. A board running this firmware also enters MaskROM with F4
   during the boot countdown.
@@ -75,12 +76,12 @@ on when power is applied.
 
 | Button | Before the OS | Under Windows (ACPI) | Under Linux (device tree) |
 |---|---|---|---|
-| RECOVERY | nothing | power button: does what Windows' Power Options say | `KEY_VENDOR` |
+| RECOVERY | held for one second at power on: MaskROM (0.6.3 or later) | power button: does what Windows' Power Options say | `KEY_VENDOR` |
 | RESET | resets the board | resets the board | resets the board |
 
 RECOVERY as the power button needs the woa-rockchip driver rk3xsaradc and the
-setup option "ADC keys (experimental)" (on by default here). Holding it during
-boot does nothing: a key counts only after it has been seen released. If
+setup option "ADC keys (experimental)" (on by default here). Windows ignores a
+key that was already down when it started, until it is released. If
 Windows has trouble with the ADC device, turn the option off and the firmware
 leaves the ADC alone.
 

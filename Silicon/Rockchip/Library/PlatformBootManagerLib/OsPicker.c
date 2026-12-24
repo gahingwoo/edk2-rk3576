@@ -25,6 +25,11 @@
  *      Reset All Settings) and otherwise counts down as usual;
  *    - at the end of the countdown the default starts.
  *
+ *  The boot logo is above the list, smaller on a small screen
+ *  (LogoLayout.h).  When a system is chosen the list goes and the logo is
+ *  drawn where it is without a list, the place the BGRT names, so that the
+ *  OS loader finds it on the screen.
+ *
  *  It takes the place of the countdown: what it starts is started from
  *  here.  A choice does not change the default (BootOrder is not touched),
  *  so the next boot offers the default again.  When what was started comes
@@ -79,6 +84,7 @@
 #include <Library/BaseLib.h>
 #include <Library/BootLogoLib.h>
 #include <Library/DebugLib.h>
+#include <Library/MemoryAllocationLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootManagerLib.h>
@@ -86,10 +92,12 @@
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/GraphicsOutput.h>
+#include <Protocol/PlatformLogo.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/SimpleTextIn.h>
 #include <Protocol/SimpleTextOut.h>
 
+#include "LogoLayout.h"
 #include "PlatformBm.h"
 #include "WindowsBootPlan.h"
 
@@ -954,6 +962,171 @@ PickerClear (
   gST->ConOut->ClearScreen (gST->ConOut);
 }
 
+/**
+  The board's logo without its black border, or NULL.  The caller frees
+  Bitmap.
+**/
+STATIC
+EFI_GRAPHICS_OUTPUT_BLT_PIXEL *
+PickerLogo (
+  OUT EFI_IMAGE_INPUT  *Image,
+  OUT UINTN            *Left,
+  OUT UINTN            *Top,
+  OUT UINTN            *Width,
+  OUT UINTN            *Height
+  )
+{
+  EDKII_PLATFORM_LOGO_PROTOCOL           *PlatformLogo;
+  EDKII_PLATFORM_LOGO_DISPLAY_ATTRIBUTE  Attribute;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL          *Pixel;
+  UINT32                                 Instance;
+  INTN                                   OffsetX;
+  INTN                                   OffsetY;
+  UINTN                                  X;
+  UINTN                                  Y;
+  UINTN                                  Right;
+  UINTN                                  Bottom;
+
+  Instance = 0;
+  if (EFI_ERROR (gBS->LocateProtocol (&gEdkiiPlatformLogoProtocolGuid, NULL, (VOID **)&PlatformLogo)) ||
+      EFI_ERROR (PlatformLogo->GetImage (PlatformLogo, &Instance, Image, &Attribute, &OffsetX, &OffsetY)))
+  {
+    return NULL;
+  }
+
+  *Left  = Image->Width;
+  *Top   = Image->Height;
+  Right  = 0;
+  Bottom = 0;
+  Pixel  = Image->Bitmap;
+  for (Y = 0; Y < Image->Height; Y++) {
+    for (X = 0; X < Image->Width; X++, Pixel++) {
+      if ((Pixel->Red | Pixel->Green | Pixel->Blue) >= 0x10) {
+        *Left  = MIN (*Left, X);
+        *Top   = MIN (*Top, Y);
+        Right  = MAX (Right, X + 1);
+        Bottom = MAX (Bottom, Y + 1);
+      }
+    }
+  }
+
+  if (Right == 0) {
+    FreePool (Image->Bitmap);
+    return NULL;
+  }
+
+  *Width  = Right - *Left;
+  *Height = Bottom - *Top;
+  return Image->Bitmap;
+}
+
+/**
+  Draw the logo above the list and return the list's first text line.
+  Nothing is said to the BGRT here: the logo is drawn again in its own place
+  before anything starts (BootLogoEnableLogo).
+**/
+STATIC
+UINTN
+PickerDrawLogo (
+  IN UINTN  Rows,
+  IN UINTN  ListRows
+  )
+{
+  EFI_GRAPHICS_OUTPUT_PROTOCOL   *Gop;
+  EFI_IMAGE_INPUT                Image;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *Bitmap;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *Small;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *Pixel;
+  LL_LAYOUT                      Layout;
+  UINTN                          Left;
+  UINTN                          Top;
+  UINTN                          Width;
+  UINTN                          Height;
+  UINTN                          X;
+  UINTN                          Y;
+  UINTN                          I;
+  UINTN                          J;
+  UINT32                         Red;
+  UINT32                         Green;
+  UINT32                         Blue;
+  UINT32                         Area;
+
+  Gop    = NULL;
+  Bitmap = NULL;
+  Left   = 0;
+  Top    = 0;
+  Width  = 0;
+  Height = 0;
+  if (!EFI_ERROR (gBS->HandleProtocol (gST->ConsoleOutHandle, &gEfiGraphicsOutputProtocolGuid, (VOID **)&Gop)) &&
+      (Gop->Mode != NULL) && (Gop->Mode->Info != NULL))
+  {
+    Bitmap = PickerLogo (&Image, &Left, &Top, &Width, &Height);
+  }
+
+  LlPlace (
+    (Bitmap != NULL) ? Gop->Mode->Info->HorizontalResolution : 0,
+    (Bitmap != NULL) ? Gop->Mode->Info->VerticalResolution : 0,
+    (ll_u32)Rows,
+    (ll_u32)ListRows,
+    (ll_u32)Width,
+    (ll_u32)Height,
+    &Layout
+    );
+  if (Bitmap == NULL) {
+    return Layout.Row;
+  }
+
+  Small = NULL;
+  if (Layout.Shrink != 0) {
+    Small = AllocatePool ((UINTN)Layout.Width * Layout.Height * sizeof (*Small));
+  }
+
+  if (Small != NULL) {
+    //
+    // Each pixel shown is the average of Shrink x Shrink of the logo's.
+    //
+    Area = Layout.Shrink * Layout.Shrink;
+    for (Y = 0; Y < Layout.Height; Y++) {
+      for (X = 0; X < Layout.Width; X++) {
+        Red   = 0;
+        Green = 0;
+        Blue  = 0;
+        for (J = 0; J < Layout.Shrink; J++) {
+          Pixel = &Bitmap[(Top + Y * Layout.Shrink + J) * Image.Width + Left + X * Layout.Shrink];
+          for (I = 0; I < Layout.Shrink; I++) {
+            Red   += Pixel[I].Red;
+            Green += Pixel[I].Green;
+            Blue  += Pixel[I].Blue;
+          }
+        }
+
+        Pixel           = &Small[Y * Layout.Width + X];
+        Pixel->Red      = (UINT8)(Red / Area);
+        Pixel->Green    = (UINT8)(Green / Area);
+        Pixel->Blue     = (UINT8)(Blue / Area);
+        Pixel->Reserved = 0;
+      }
+    }
+
+    Gop->Blt (Gop, Small, EfiBltBufferToVideo, 0, 0, Layout.X, Layout.Y, Layout.Width, Layout.Height, (UINTN)Layout.Width * sizeof (*Small));
+    FreePool (Small);
+  }
+
+  FreePool (Bitmap);
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: %ux%u at %u,%u (1/%u), list from line %u\n",
+    __func__,
+    Layout.Width,
+    Layout.Height,
+    Layout.X,
+    Layout.Y,
+    Layout.Shrink,
+    Layout.Row
+    ));
+  return Layout.Row;
+}
+
 UINTN
 PlatformListSystems (
   IN  EFI_BOOT_MANAGER_LOAD_OPTION  *Options,
@@ -1035,6 +1208,7 @@ PlatformPickOs (
   UINTN                            Width;
   UINTN                            Column;
   UINTN                            Row;
+  UINTN                            ListRows;
   UINTN                            Which;
   UINT32                           Number;
   UINT32                           Action;
@@ -1109,8 +1283,7 @@ PlatformPickOs (
 
   Width  = MIN (Columns > 2 ? Columns - 2 : Columns, 78);
   Column = (Columns - Width) / 2;
-  Row    = PICKER_HEADER_LINES + SystemCount + PICKER_ACTION_LINES + PICKER_FOOTER_LINES + 2;
-  Row    = (Rows > Row) ? (Rows - Row) / 2 : 0;
+  ListRows = PICKER_HEADER_LINES + SystemCount + PICKER_ACTION_LINES + PICKER_FOOTER_LINES + 2;
 
   Status = gBS->CreateEvent (EVT_TIMER, TPL_CALLBACK, NULL, NULL, &Timer);
   if (EFI_ERROR (Status)) {
@@ -1125,6 +1298,7 @@ PlatformPickOs (
   PickerLoadTexts ();
   Out->EnableCursor (Out, FALSE);
   PickerClear ();
+  Row = PickerDrawLogo (Rows, ListRows);
 
   Choice      = (Default != PICKER_NO_DEFAULT) ? Default : 0;
   SecondsLeft = Timeout;
@@ -1241,9 +1415,15 @@ PlatformPickOs (
     Systems[Start].Name,
     (Start == Default) ? " (the default)" : ""
     ));
+  //
+  // The list is gone: the logo in the place the BGRT names, which Windows
+  // starts with.
+  //
+  BootLogoEnableLogo ();
   EfiBootManagerBoot (Systems[Start].Option);
   DEBUG ((DEBUG_INFO, "%a: Boot%04x came back: %r\n", __func__, (UINT32)Systems[Start].Option->OptionNumber, Systems[Start].Option->Status));
 
   PickerClear ();
+  BootLogoEnableLogo ();
   PickerFreeOptions (Options, Count, Installers, InstallerCount);
 }

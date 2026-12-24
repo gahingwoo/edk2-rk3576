@@ -106,6 +106,7 @@ Names and defaults in these tables come from the menu's source, and CI checks th
 | **SDIO Wi-Fi (experimental)**<br>SDIO Wi-Fi（实验性） | Only on TaishanPi 3M and CM5-IO. Turns on the Wi-Fi module for the Windows drivers. | Disabled | You want Wi-Fi in Windows. Linux does not need it. |
 | **40-pin UART (experimental)**<br>40针 UART（实验性） | Makes the serial pins of the 40-pin header COM ports in Windows. | Disabled | You connect a serial device to the header under Windows. |
 | **40-pin GPIO/I2C/SPI for apps**<br>40针 GPIO/I2C/SPI 供应用使用 | Lets Windows apps use the GPIO, I2C and SPI pins of the 40-pin header. | Disabled | An app of yours talks to hardware on the header. |
+| **Hibernation (experimental)**<br>休眠（实验性） | Lets Windows hibernate and use Fast Startup. | Disabled | Not for now: it has not been tested on a board. |
 | **Hardware watchdog (experimental)**<br>硬件看门狗（实验性） | Restarts the board when Windows hangs for about 3 minutes. | Disabled | The board runs unattended and must come back by itself. |
 | **Power button (experimental)**<br>电源键（实验性） | Only on CM5-IO and ROCK 4D. Makes a short press of the power button work in Windows. | Disabled | You want to shut down or sleep with the button. |
 | **Board LEDs (experimental)**<br>板载指示灯（实验性） | Lets a Windows driver control the board's LEDs. | Disabled | You want a heartbeat or disk light. |

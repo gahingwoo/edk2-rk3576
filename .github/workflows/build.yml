@@ -14,6 +14,9 @@ on:
         description: 'Options of scripts/build.sh for a test build, such as --usb-disk'
         type: string
         default: ''
+      version:
+        description: "Version string of a release build, for example 0.6.3; empty: git describe"
+        default: ""
 
 jobs:
   # Code that can be checked without a board: the USB PD and DisplayPort
@@ -35,6 +38,8 @@ jobs:
         run: make -C scripts/tests/osk-toggle-host run
       - name: Connector and mode for the picture (DisplayPolicy.h, HdmiHpd.h)
         run: make -C scripts/tests/display-policy-host run
+      - name: Logo above the list of systems (LogoLayout.h)
+        run: make -C scripts/tests/logo-layout-host run
       - name: Display Mode kept, migrated once, and within the monitor's EDID
         run: make -C scripts/tests/display-mode-host run
       - name: Recovery key in the SPL (dnl-key.h of the U-Boot patch)
@@ -113,6 +118,7 @@ jobs:
 
       - name: Build ${{ matrix.board }}
         env:
+          FW_VERSION: ${{ inputs.version }}
           OPTIONS: ${{ inputs.options }}
         # shellcheck disable=SC2086
         run: scripts/build.sh ${{ matrix.board }} $OPTIONS

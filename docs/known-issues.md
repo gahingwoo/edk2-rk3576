@@ -2,7 +2,7 @@
 
 English | [简体中文](known-issues.zh-CN.md)
 
-As of release 0.6.2 (2026-12-02).
+As of release 0.6.4 (December 2026).
 
 | Area | Issue |
 |---|---|

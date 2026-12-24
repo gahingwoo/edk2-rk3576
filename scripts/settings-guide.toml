@@ -324,6 +324,12 @@ what_zh = "让 Windows 应用使用 40 针排针上的 GPIO、I2C 和 SPI。"
 when_en = "An app of yours talks to hardware on the header."
 when_zh = "你的应用要控制接在排针上的硬件时。"
 
+[text.AcpiHibernate]
+what_en = "Lets Windows hibernate and use Fast Startup."
+what_zh = "让 Windows 可以休眠和使用快速启动。"
+when_en = "Not for now: it has not been tested on a board."
+when_zh = "暂时不用：还没有在板子上测试。"
+
 [text.HwWatchdog]
 what_en = "Restarts the board when Windows hangs for about 3 minutes."
 what_zh = "Windows 卡死约 3 分钟后重启本板。"

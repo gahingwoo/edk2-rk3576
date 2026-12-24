@@ -1,0 +1,38 @@
+/** @file
+*  Firmware ACPI Control Structure (FACS)
+*
+*  Windows reads the FACS when it hibernates and when it shuts down with Fast
+*  Startup: PopGetHwConfigurationSignature (ntoskrnl 22621.4317) maps the
+*  32-bit FIRMWARE_CTRL address of the FADT without checking it for 0.
+*  Without a FACS that is physical address 0, which is not memory the OS may
+*  read here, and Windows stops with a WHEA error.
+*
+*  Installed only when "Hibernation (experimental)" is on in setup
+*  (PcdAcpiHibernate, default off).  AcpiTableDxe puts the table below 4 GB
+*  and its address into the FADT.
+*
+*  HardwareSignature stays 0: it is what Windows stores when
+*  PowerSimulateHiberBugcheck 0x40 (woa-rockchip's install script sets it)
+*  makes it skip the read, so a hibernation file from either way resumes.
+*
+*  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <IndustryStandard/Acpi63.h>
+
+EFI_ACPI_6_3_FIRMWARE_ACPI_CONTROL_STRUCTURE  Facs = {
+  EFI_ACPI_6_3_FIRMWARE_ACPI_CONTROL_STRUCTURE_SIGNATURE,   // UINT32  Signature
+  sizeof (EFI_ACPI_6_3_FIRMWARE_ACPI_CONTROL_STRUCTURE),    // UINT32  Length
+  0,                                                        // UINT32  HardwareSignature
+  0,                                                        // UINT32  FirmwareWakingVector
+  0,                                                        // UINT32  GlobalLock
+  0,                                                        // UINT32  Flags
+  0,                                                        // UINT64  XFirmwareWakingVector
+  EFI_ACPI_6_3_FIRMWARE_ACPI_CONTROL_STRUCTURE_VERSION,     // UINT8   Version
+};
+
+//
+// Reference the table being generated to prevent the optimizer from removing the
+// data structure from the executable
+//
+VOID *CONST  ReferenceAcpiTable = &Facs;

@@ -7,7 +7,9 @@ Studio install with both), or two Windows (Windows 10 on the eMMC and
 Windows 11 on an NVMe drive). The list needs firmware
 [0.6.0](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.0) or later;
 Boot Settings, the two extra lines in the list and the Chinese texts need
-[0.6.1](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.1).
+[0.6.1](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.1). The list
+with a Windows installer card or stick left in needs [0.6.3](https://github.com/gahingwoo/edk2-rk3576/releases/tag/0.6.3);
+before that, take the installer out to get the list.
 
 ## At boot
 

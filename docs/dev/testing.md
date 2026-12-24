@@ -36,6 +36,16 @@ message names that image.
 | CM5-IO | firmware 0.5.0 or later | Windows 10 and 11, feature by feature in [woa-rockchip](https://github.com/gahingwoo/woa-rockchip#rk3576-boards)'s table |
 | ROCK 4D | `main` on 2026-11-26 | Windows 11 23H2 from NVMe (installed by Maskrom Studio), 12 GB board. Fedora last run after 0.2.1; 0.2.1's SPL run by a user on a v1.12 board (XMC flash) |
 
+### Release 0.6.3
+
+On 2026-12-23 the CI image of commit d06617f, 0.6.3 without the HDMI fix of
+b41cc20, ran on the TaishanPi 3M: written with the settings and partitions kept, a normal start
+into Armbian, the RECOVERY key held at power on (MaskROM, then an eMMC read),
+and the key let go after 353 ms (a normal start). It started without a
+monitor and with one, and stopped once when HDMI was plugged in while it
+started, which is what b41cc20 fixes. The release notes say what ran with the final
+files. Not run: Windows on the TaishanPi 3M, the CM5-IO and the ROCK 4D.
+
 ## Run on the TaishanPi 3M only
 
 - network time sync, RTC read-out, CPU idle states, the CPU frequency option,
