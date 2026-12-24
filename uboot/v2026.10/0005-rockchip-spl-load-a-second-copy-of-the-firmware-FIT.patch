@@ -1,0 +1,227 @@
+From 6b1feabfd94bcd618ad4bbaa6520f5d82e615306 Mon Sep 17 00:00:00 2001
+From: gahingwoo <gahing@gahingwoo.com>
+Date: Thu, 24 Dec 2026 15:34:47 +1300
+Subject: [PATCH] rockchip: spl: load a second copy of the firmware FIT
+
+The FIT with TF-A and the EDK2 firmware is updated by writing over it.
+If the power goes during that write, the FIT at sector 0x4000 has no
+header or one of its images fails its hash, the load fails, and the
+board cannot start without MaskROM.
+
+When the image at the usual sector of an SD card or eMMC does not load,
+try the FIT whose header is at sector 0x3000 of the same medium
+(SPL_ROCKCHIP_FIT_FALLBACK_SECTOR). An updater writes that copy first
+and the usual one after it, so one of the two is whole at every moment.
+
+The second header sits below the FIT and names its images, and the
+variable store of the first FIT, by data-position: the offsets in a FIT
+are unsigned, so a header cannot name anything below itself. Every
+image in it has to carry a hash, so that images which were not written
+together with the header are never started.
+
+A medium without a second copy behaves as before: the sector holds no
+FIT. A sector another hook asked for (the eMMC slot and the skip of the
+Armbian request) has no second copy.
+
+The Armbian request code counts the firmware as present on the eMMC
+when only the second copy is a FIT, so a U-Boot card left in the slot
+still does not take over a boot while the first copy is being written.
+
+spl_mmc_load() gets a weak board_spl_mmc_get_uboot_fallback_sector(),
+which returns 0 by default.
+
+Needs SPL_FIT_SIGNATURE, and SPL_RAW_IMAGE_SUPPORT off, as the boards
+here have it: with raw images a sector of zeros would be started.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+ arch/arm/mach-rockchip/Kconfig            | 28 ++++++++++++++++++
+ arch/arm/mach-rockchip/Makefile           |  1 +
+ arch/arm/mach-rockchip/spl-armbian-once.c |  8 +++++
+ arch/arm/mach-rockchip/spl-fit-fallback.c | 36 +++++++++++++++++++++++
+ common/spl/spl_mmc.c                      | 16 ++++++++++
+ include/spl.h                             | 14 +++++++++
+ 6 files changed, 103 insertions(+)
+ create mode 100644 arch/arm/mach-rockchip/spl-fit-fallback.c
+
+diff --git a/arch/arm/mach-rockchip/Kconfig b/arch/arm/mach-rockchip/Kconfig
+index d7a00e5..4ec1ea1 100644
+--- a/arch/arm/mach-rockchip/Kconfig
++++ b/arch/arm/mach-rockchip/Kconfig
+@@ -691,6 +691,34 @@ config SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD
+ 
+ endif
+ 
++config SPL_ROCKCHIP_FIT_FALLBACK
++	bool "Load a second copy of the firmware FIT when the first does not load"
++	depends on SPL_ROCKCHIP_COMMON_BOARD && SPL_LOAD_FIT && SPL_MMC
++	depends on SPL_FIT_SIGNATURE && !SPL_RAW_IMAGE_SUPPORT
++	help
++	  The firmware FIT (TF-A and the EDK2 firmware) is updated by writing
++	  over it.  If the power goes during that write, the FIT at the usual
++	  sector has no header or fails a hash, and nothing is left to boot.
++	  With this option the SPL then loads the FIT whose header is at
++	  SPL_ROCKCHIP_FIT_FALLBACK_SECTOR of the same SD card or eMMC.  An
++	  updater writes that copy first and the usual one after it, so one
++	  of the two is whole at every moment.
++
++	  The second header names its images by data-position; every image
++	  in it has to carry a hash, because a copy that was not updated with
++	  the header must not be started.  Without a second copy on the
++	  medium nothing changes: the sector holds no FIT.
++
++config SPL_ROCKCHIP_FIT_FALLBACK_SECTOR
++	hex "Sector of the second FIT header"
++	depends on SPL_ROCKCHIP_FIT_FALLBACK
++	default 0x3000
++	help
++	  6 MiB into the medium: past the five places the boot ROM looks for
++	  an idblock (the last one starts at sector 4160) and below the FIT at
++	  0x4000.  It has to lie below everything its header names, since the
++	  positions in a FIT are unsigned.
++
+ config TPL_ROCKCHIP_COMMON_BOARD
+ 	bool "Rockchip TPL common board file"
+ 	depends on TPL
+diff --git a/arch/arm/mach-rockchip/Makefile b/arch/arm/mach-rockchip/Makefile
+index c6df078..148c885 100644
+--- a/arch/arm/mach-rockchip/Makefile
++++ b/arch/arm/mach-rockchip/Makefile
+@@ -11,6 +11,7 @@ obj-spl-$(CONFIG_SPL_ROCKCHIP_DNL_KEY) += spl-dnl-key.o
+ obj-spl-$(CONFIG_ROCKCHIP_BROM_HELPER) += bootrom.o
+ obj-spl-$(CONFIG_SPL_ROCKCHIP_COMMON_BOARD) += spl.o spl-boot-order.o spl_common.o
+ obj-spl-$(CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE) += spl-armbian-once.o
++obj-spl-$(CONFIG_SPL_ROCKCHIP_FIT_FALLBACK) += spl-fit-fallback.o
+ obj-tpl-$(CONFIG_ROCKCHIP_BROM_HELPER) += bootrom.o
+ obj-tpl-$(CONFIG_TPL_ROCKCHIP_COMMON_BOARD) += tpl.o spl_common.o
+ obj-tpl-$(CONFIG_ROCKCHIP_PX30) += px30-board-tpl.o spl_common.o
+diff --git a/arch/arm/mach-rockchip/spl-armbian-once.c b/arch/arm/mach-rockchip/spl-armbian-once.c
+index f54bb30..7f91de8 100644
+--- a/arch/arm/mach-rockchip/spl-armbian-once.c
++++ b/arch/arm/mach-rockchip/spl-armbian-once.c
+@@ -177,6 +177,14 @@ static void ao_init(void)
+ 	bd = mmc_get_blk_desc(emmc);
+ 	if (!sd_req)
+ 		ao_emmc_fit = ao_classify(bd, CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR);
++#ifdef CONFIG_SPL_ROCKCHIP_FIT_FALLBACK
++	/*
++	 * The firmware is on the eMMC also when only its second copy is a
++	 * FIT: the first was being written when the power went.
++	 */
++	if (!sd_req && ao_emmc_fit == AO_NONE)
++		ao_emmc_fit = ao_classify(bd, CONFIG_SPL_ROCKCHIP_FIT_FALLBACK_SECTOR);
++#endif
+ 
+ 	if (blk_dread(bd, AO_REQ_SECTOR, 1, req) != 1 || !ao_request_valid(req))
+ 		return;
+diff --git a/arch/arm/mach-rockchip/spl-fit-fallback.c b/arch/arm/mach-rockchip/spl-fit-fallback.c
+new file mode 100644
+index 0000000..1c57427
+--- /dev/null
++++ b/arch/arm/mach-rockchip/spl-fit-fallback.c
+@@ -0,0 +1,36 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * A second copy of the firmware FIT.
++ *
++ * The FIT with TF-A and the EDK2 firmware is updated by writing over it.
++ * When the power goes during that write, the FIT at the usual sector has no
++ * header, or one of its images fails its hash, and the load fails.  The SPL
++ * then tries the FIT whose header is at CONFIG_SPL_ROCKCHIP_FIT_FALLBACK_SECTOR.
++ *
++ * An updater writes in this order: the second copy (its images, then its
++ * header), the idblock, the usual copy (its first sector taken away first
++ * and written last).  One of the two is whole at every moment.
++ *
++ * Only the usual sector has a second copy.  A sector another hook asked for
++ * (the slot or the skip of spl-armbian-once.c) is left as it is.
++ */
++
++#include <log.h>
++#include <mmc.h>
++#include <spl.h>
++
++/* Also the string an updater looks for to tell that this SPL can do it. */
++static const char ff_tag[] = "FitFallback/1";
++
++unsigned long board_spl_mmc_get_uboot_fallback_sector(struct mmc *mmc,
++						      unsigned long raw_sect)
++{
++	if (raw_sect != CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR)
++		return 0;
++
++	printf("%s: no FIT loaded from sector %#lx of the %s, trying the copy at %#x\n",
++	       ff_tag, raw_sect, IS_SD(mmc) ? "SD card" : "eMMC",
++	       CONFIG_SPL_ROCKCHIP_FIT_FALLBACK_SECTOR);
++
++	return CONFIG_SPL_ROCKCHIP_FIT_FALLBACK_SECTOR;
++}
+diff --git a/common/spl/spl_mmc.c b/common/spl/spl_mmc.c
+index cc16709..37355d4 100644
+--- a/common/spl/spl_mmc.c
++++ b/common/spl/spl_mmc.c
+@@ -325,6 +325,12 @@ unsigned long __weak spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 	return board_spl_mmc_get_uboot_raw_sector(mmc, raw_sect);
+ }
+ 
++unsigned long __weak board_spl_mmc_get_uboot_fallback_sector(struct mmc *mmc,
++							     unsigned long raw_sect)
++{
++	return 0;
++}
++
+ int default_spl_mmc_emmc_boot_partition(struct mmc *mmc)
+ {
+ 	int part;
+@@ -375,6 +381,7 @@ int spl_mmc_load(struct spl_image_info *spl_image,
+ 	u32 boot_mode;
+ 	int ret = 0;
+ 	__maybe_unused int part = 0;
++	__maybe_unused unsigned long fallback;
+ 	int mmc_dev;
+ 
+ 	/* Perform peripheral init only once for an mmc device */
+@@ -429,6 +436,15 @@ int spl_mmc_load(struct spl_image_info *spl_image,
+ 						spl_mmc_raw_uboot_offset(part));
+ 		if (!ret)
+ 			return 0;
++
++		/* A second copy, for an image that was being written when the power went. */
++		fallback = board_spl_mmc_get_uboot_fallback_sector(mmc, raw_sect);
++		if (fallback) {
++			ret = mmc_load_image_raw_sector(spl_image, bootdev, mmc,
++							fallback);
++			if (!ret)
++				return 0;
++		}
+ #elif defined(CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_USE_PARTITION) || \
+       defined(CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_USE_PARTITION_TYPE)
+ 		ret = mmc_load_image_raw_partition(spl_image, bootdev,
+diff --git a/include/spl.h b/include/spl.h
+index 5078d75..deeaa7a 100644
+--- a/include/spl.h
++++ b/include/spl.h
+@@ -656,6 +656,20 @@ unsigned long arch_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ unsigned long board_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 						 unsigned long raw_sect);
+ 
++/**
++ * board_spl_mmc_get_uboot_fallback_sector() - Raw sector of a second copy of U-Boot
++ *
++ * This is a weak function which by default returns 0: there is no second
++ * copy.  A board that keeps one returns its sector, and it is tried when the
++ * image at @raw_sect did not load.
++ *
++ * @mmc: struct mmc that describes the device where U-Boot resides
++ * @raw_sect: The raw sector number that was tried and did not load
++ * Return: The raw sector of the second copy, 0 for none
++ */
++unsigned long board_spl_mmc_get_uboot_fallback_sector(struct mmc *mmc,
++						      unsigned long raw_sect);
++
+ /**
+  * spl_mmc_get_uboot_raw_sector() - Provide raw sector of the start of U-Boot
+  *
+-- 
+2.43.0
+

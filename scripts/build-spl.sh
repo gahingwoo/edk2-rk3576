@@ -131,6 +131,9 @@ SPL_VER="$(strings -n 20 "$IDB" | grep -o 'U-Boot SPL [0-9][^ ]*' | head -1 || t
 if grep -qx 'CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE=y' "$WORK/build/.config"; then
     grep -qa 'ArmbianOnce/1' "$IDB" || die "SPL_ROCKCHIP_ARMBIAN_ONCE is on but its tag is not in the SPL"
 fi
+if grep -qx 'CONFIG_SPL_ROCKCHIP_FIT_FALLBACK=y' "$WORK/build/.config"; then
+    grep -qa 'FitFallback/1' "$IDB" || die "SPL_ROCKCHIP_FIT_FALLBACK is on but its tag is not in the SPL"
+fi
 
 # What the option promises: the way back to the boot ROM is in the SPL, and
 # what calls it.  Without ROCKCHIP_BROM_HELPER it would build and do nothing.
