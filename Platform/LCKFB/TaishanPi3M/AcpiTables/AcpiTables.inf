@@ -77,6 +77,9 @@
   # LED SSDT, installed only when "Board LEDs" is enabled in
   # setup (PcdAcpiLeds).
   Leds.asl
+  # IMX415 camera module on CSI3 for bring-up; RK3576AcpiPlatformDxe does
+  # not install it (no setup option yet).
+  Camera.asl
   # SARADC SSDT with the Recovery key as the power button, installed only
   # when "ADC keys" is enabled in setup (PcdAcpiSaradc, on by
   # default on this board).

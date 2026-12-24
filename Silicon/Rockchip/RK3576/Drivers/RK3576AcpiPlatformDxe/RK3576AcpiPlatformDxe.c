@@ -526,6 +526,14 @@ FanModeOnPoint (
 #define LEDS_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'L', 'E', 'D', ' ', ' ', ' ')
 
 //
+// The board's camera SSDT (OEM table ID "RKCAM415", \_SB.I2C6.CAM0,
+// RKCP0415 for woa-rockchip rkimx415) is for bring-up and is never
+// installed yet: the setup option (default off), the I2C6 pins and the
+// sensor clock come first.
+//
+#define CAMERA_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'C', 'A', 'M', '4', '1', '5')
+
+//
 // The board's SARADC SSDT (OEM table ID "RKSARADC", \_SB.ADC0, RKCP0ADC
 // for woa-rk3576 rk3xsaradc, the body is AcpiTables/Saradc.asl) is
 // installed only with "ADC keys" on in setup (PcdAcpiSaradc) on
@@ -721,6 +729,13 @@ AcpiTableCheck (
     }
 
     DEBUG ((DEBUG_ERROR, "AcpiPlatform: RK806 power button on, installing the PwrKey SSDT (\\_SB.I2C1.PWRK)\n"));
+  }
+
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == CAMERA_SSDT_OEM_TABLE_ID))
+  {
+    DEBUG ((DEBUG_INFO, "AcpiPlatform: camera SSDT not installed (bring-up only)\n"));
+    return FALSE;
   }
 
   if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
