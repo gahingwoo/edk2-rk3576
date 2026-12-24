@@ -159,6 +159,7 @@ PlatformWindowsOptionEsp (
 typedef struct {
   UINTN           Option;     // its place in the Options array
   CONST CHAR16    *Name;      // what both show
+  CONST CHAR16    *Detail;    // less important, dim behind it, or NULL
 } PLATFORM_SYSTEM;
 
 /**
@@ -192,6 +193,23 @@ PlatformBootStyle (
 VOID
 PlatformInstallBootSettings (
   VOID
+  );
+
+/**
+  What the list calls "Armbian (U-Boot)": the drive of the system its U-Boot
+  starts, "Armbian (NVMe)", or "Linux (NVMe)" when it does not say that it is
+  Armbian, with *Detail "via U-Boot" (PlatformBm.c).  The boot option keeps
+  its description.  Both stay valid until the next call.
+
+  @param[in]  Language  for HiiGetString, NULL: the one set in Setup
+  @param[out] Detail    NULL when NULL is returned
+
+  @return  NULL when the drive cannot be told
+**/
+CONST CHAR16 *
+PlatformArmbianName (
+  IN  CONST CHAR8   *Language  OPTIONAL,
+  OUT CONST CHAR16  **Detail
   );
 
 /**

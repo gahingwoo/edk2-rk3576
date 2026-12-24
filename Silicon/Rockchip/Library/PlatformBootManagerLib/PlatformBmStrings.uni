@@ -34,6 +34,9 @@
 #string STR_PICKER_USB_DISK    #language en-US "Connect this board's disks to a computer (USB)"
 // Under the logo, when there is no list.
 #string STR_USB_DISK_HINT      #language en-US "F3: connect this board's disks to a computer (USB)"
+// "Armbian (%s)" and what is dim behind it; the other drives need no words.
+#string STR_PICKER_SD_CARD     #language en-US "SD card"
+#string STR_PICKER_VIA_UBOOT   #language en-US "via U-Boot"
 // After a choice that did not start; %s is the system's name.
 #string STR_PICKER_GONE        #language en-US "%s cannot start: it is not on any connected drive."
 #string STR_PICKER_FAILED      #language en-US "%s did not start."
@@ -81,6 +84,8 @@
 #string STR_PICKER_GONE        #language zh-Hans "%s \wide无法启动：已连接的硬盘上都没有它。\narrow"
 #string STR_PICKER_FAILED      #language zh-Hans "%s \wide没有启动。\narrow"
 #string STR_PICKER_BACK        #language zh-Hans "\wide按任意键返回列表。\narrow"
+#string STR_PICKER_SD_CARD     #language zh-Hans "SD \wide卡\narrow"
+#string STR_PICKER_VIA_UBOOT   #language zh-Hans "\wide通过\narrow U-Boot"
 #string STR_PICKER_NO_GPU      #language zh-Hans "%s\wide，不使用显卡驱动（仅一次）\narrow"
 #string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"
 #string STR_PICKER_INSTALLER   #language zh-Hans "\wide正在启动\narrow Windows \wide安装盘（\narrow%s\wide）。要列出系统，请先拔出它。\narrow"

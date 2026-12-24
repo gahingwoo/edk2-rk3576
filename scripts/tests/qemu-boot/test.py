@@ -572,7 +572,7 @@ def armbian_there(m):
     m.start()
     m.expect(r"PlatformSyncArmbianOnceOption: listed \(Success\), U-Boot on the eMMC slot, the default")
     m.expect(r"PlatformPickOs: 2 systems, default 0")
-    m.expect(r"1\. Armbian \(U-Boot\)")
+    m.expect(r"1\. Linux \(eMMC\)")                      # nothing says Armbian
     m.expect("Request written")
     m.expect(SHOWN % 2, timeout=40)                     # no SPL here takes the request
 
@@ -609,6 +609,65 @@ def armbian_only(m):
     m.expect(r"made active \(the only system\)")
     m.expect(r"PlatformPickOs: not shown \(1 systems\)")
     m.expect("Request written", timeout=80)
+
+
+def armbian(kind=LINUX, **more):
+    return Partition({**ARMBIAN, "boot/armbianEnv.txt": b"verbosity=1"}, kind=kind, **more)
+
+
+def on(bus, *partitions):
+    return Disk(bus, partitions or [armbian()])
+
+
+# name: what the list says, the disks beside an eMMC with Windows, or that eMMC
+WHERE = {
+    "nvme": (r"Armbian \(NVMe\)", lambda m: [on("nvme")]),
+    "usb": (r"Armbian \(USB\)", lambda m: [on("usb")]),
+    "sd-nvme": (r"Armbian \(SD card\)", lambda m: [on("nvme"), on("sd")]),
+    "other-linux": (r"Linux \(NVMe\)", lambda m: [on("nvme", Partition({
+        "extlinux/extlinux.conf": b"label debian"}, kind=LINUX))]),
+    "label": (r"Armbian \(NVMe\)", lambda m: [on("nvme", Partition(
+        b"\0" * 1080 + b"\x53\xef" + b"\0" * 62 + b"armbi_root", kind=LINUX))]),
+    # a Linux that cannot be read comes before the Armbian: not told, no guess
+    "unsure": (r"Armbian \(U-Boot\)", lambda m: [on("usb"), on("nvme", Partition(
+        b"\0" * 1080 + b"\x53\xef", kind=LINUX))]),
+    "emmc": (r"Armbian \(eMMC\)", None),
+    "emmc-nvme": (r"Armbian \(eMMC\)", lambda m: [on("nvme")]),
+}
+
+
+def where(m, name):
+    m.start()
+    m.expect(SHOWN % 2)
+    m.expect(r"\d\. " + name)
+    m.screenshot("list")
+
+
+for place, (name, more) in WHERE.items():
+    def disks_of(m, place=place, more=more):
+        here = [armbian(bootable=True)] if place.startswith("emmc") else []
+        return [emmc(windows(m, "Windows 11"), *here)] + (more(m) if more else [])
+
+    add_case(lambda m, name=name: where(m, name), "armbian-where-" + place, disks=disks_of)
+
+
+@case("armbian-where-chinese", language=b"zh-Hans\0",
+      disks=lambda m: [emmc(windows(m, "Windows 11")), on("sd")])
+def armbian_where_chinese(m):
+    where(m, "Armbian \\(SD \u5361\\)")
+
+
+@case("armbian-where-changes", variables=ARMBIAN_DEFAULT, picker_timeout=3,
+      disks=lambda m: [emmc(windows(m, "Windows 11")), on("nvme")])
+def armbian_where_changes(m):
+    """Another system on the drive: another name, the same entry, still the default."""
+    m.start()
+    first = m.expect(r'starting Boot([0-9A-F]+) "Armbian \(NVMe\)" \(the default\)').group(1)
+    m.rewrite(1, on("nvme", Partition({"extlinux/extlinux.conf": b"label debian"}, kind=LINUX)))
+    m.expect(SHOWN % 2, timeout=40)
+    second = m.expect(r'starting Boot([0-9A-F]+) "Linux \(NVMe\)" \(the default\)').group(1)
+    if first != second:
+        raise qemuboot.Failed("Boot%s became Boot%s" % (first, second))
 
 
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----

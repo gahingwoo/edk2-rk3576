@@ -14,7 +14,7 @@
 set -euo pipefail
 
 HARNESS_URL=https://github.com/gahingwoo/edk2-extras
-HARNESS_COMMIT=f94cfadccd0892ea2a5cff19c9e7f911334d9278
+HARNESS_COMMIT=79453bc5fdef08bca3002500a4e0a7d56026e78b
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 . "$ROOT/scripts/lib/common.sh"

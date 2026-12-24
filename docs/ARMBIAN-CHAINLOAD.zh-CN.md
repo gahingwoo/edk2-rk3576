@@ -88,6 +88,11 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 启动项叫 `SD card U-Boot (<系统>)`，`<系统>` 取自卡上的 `/etc/armbian-release`（`Armbian VERSION DISTRIBUTION_CODENAME`）
 或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区；找到 U-Boot 后再打开几个文件。
 
+系统列表和启动设置里显示的是所在的盘："Armbian (NVMe)"，后面是 "通过 U-Boot"（`PlatformArmbianName()`）。
+这就是 U-Boot 会启动的那块盘：它的 Rockchip 板子的 `boot_targets` 是 `mmc1 mmc0 nvme scsi usb`，SD 卡最先；在一块盘上，
+`bootflow scan` 只看带 legacy boot 属性的分区，没有时只看第一个（`BootEntryUBootStarts()`）。有 `armbianEnv.txt`、`armbian-release`
+或 `armbi*` 标签才叫 "Armbian"，否则叫 "Linux"。前面还有一块 U-Boot 可能启动的盘时，保留原来的名字。
+
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。
 

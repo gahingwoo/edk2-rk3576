@@ -19,7 +19,7 @@ When the firmware finds two or more systems, it lists them for 3 seconds:
 Choose the system to start
 
   > 1. Windows 10 (eMMC)          (default)
-    2. Armbian (U-Boot)
+    2. Armbian (NVMe)               via U-Boot
     3. Windows 10 (eMMC), no graphics driver (once)
 
     4. Continue normal boot
@@ -72,8 +72,11 @@ and Armbian together.
   U-Boot and an Armbian on a connected drive
   ([Armbian (U-Boot)](armbian-boot.md)). Without them the default works as
   Remembered. With no Windows on any drive, it starts when nothing else does.
+- The name says on which drive the Armbian is: SD card, eMMC, NVMe or USB.
+  Another Linux is called Linux. When the firmware cannot tell the drive, the
+  name is Armbian (U-Boot), as it always is in the Boot Manager.
 - One Armbian at a time: with Armbian on both the SD card and the eMMC there
-  is still one Armbian (U-Boot) entry, and the SD card's U-Boot is used. Its
+  is still one Armbian entry, and the SD card's U-Boot is used. Its
   U-Boot usually starts the SD card's system too. Take the card out to start
   the Armbian on the eMMC.
 - A restart that an OS asks for ("restart into", BootNext) goes there

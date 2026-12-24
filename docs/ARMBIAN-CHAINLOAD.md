@@ -122,6 +122,14 @@ SD card the option is named `SD card U-Boot (<system>)`, `<system>` from
 `Armbian (U-Boot)`. The name is rewritten when it changes. Without a card the probe reads a
 sector or two of the eMMC, and with a U-Boot found it opens a few files.
 
+The list of systems and Boot Settings show the drive instead: "Armbian (NVMe)",
+detail "via U-Boot" (`PlatformArmbianName()`). It is the drive that U-Boot
+starts: `boot_targets` of its Rockchip boards is `mmc1 mmc0 nvme scsi usb`, SD
+card first, and on a disk `bootflow scan` looks at the partitions with the
+legacy boot attribute, else at the first (`BootEntryUBootStarts()`).
+"Armbian" needs `armbianEnv.txt`, `armbian-release` or a label `armbi*`, else
+it is "Linux". When a drive U-Boot may start comes before, the plain name stays.
+
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
 (too slow for every boot), so Armbian living only in an eMMC partition gets
 the option once the slot has been filled.

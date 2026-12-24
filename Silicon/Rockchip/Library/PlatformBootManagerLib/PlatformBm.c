@@ -1189,6 +1189,92 @@ PlatformProbeArmbianOnce (
   return Status;
 }
 
+//
+// The drives with a system for U-Boot, in its order, and the one it starts
+// (mUBootSystemCount: cannot be told).
+//
+STATIC BOOT_ENTRY_UBOOT_SYSTEM  mUBootSystems[BootEntryDriveMax];
+STATIC UINTN                    mUBootSystemCount;
+STATIC UINTN                    mUBootStarts;
+
+/**
+  Look for the system "Armbian (U-Boot)" starts.  Reads only, of the disks
+  that are connected.
+**/
+STATIC
+VOID
+PlatformFindUBootSystem (
+  VOID
+  )
+{
+  ARMBIAN_ONCE_DISK  Emmc;
+  BOOLEAN            HasEmmc;
+
+  HasEmmc           = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
+  mUBootSystemCount = BootEntryUBootSystems (HasEmmc ? Emmc.DevicePath : NULL, mUBootSystems);
+  mUBootStarts      = BootEntryUBootStarts (mUBootSystems, mUBootSystemCount);
+}
+
+CONST CHAR16 *
+PlatformArmbianName (
+  IN  CONST CHAR8   *Language  OPTIONAL,
+  OUT CONST CHAR16  **Detail
+  )
+{
+  STATIC CHAR16  Name[48];
+  STATIC CHAR16  Via[32];
+  CONST CHAR16   *Drive;
+  CHAR16         *SdCard;
+  CHAR16         *Text;
+  EFI_HII_HANDLE Strings;
+
+  *Detail = NULL;
+  Strings = PlatformBmStrings ();
+  if (mUBootStarts >= mUBootSystemCount) {
+    return NULL;
+  }
+
+  SdCard = NULL;
+  switch (mUBootSystems[mUBootStarts].Drive) {
+    case BootEntryDriveSd:
+      SdCard = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_SD_CARD), Language) : NULL;
+      Drive  = (SdCard != NULL) ? SdCard : L"SD card";
+      break;
+    case BootEntryDriveEmmc:
+      Drive = L"eMMC";
+      break;
+    case BootEntryDriveNvme:
+      Drive = L"NVMe";
+      break;
+    case BootEntryDriveSata:
+      Drive = L"SATA";
+      break;
+    case BootEntryDriveUsb:
+      Drive = L"USB";
+      break;
+    default:
+      return NULL;
+  }
+
+  UnicodeSPrint (Name, sizeof (Name), L"%s (%s)", mUBootSystems[mUBootStarts].Armbian ? L"Armbian" : L"Linux", Drive);
+  if (SdCard != NULL) {
+    FreePool (SdCard);
+  }
+
+  Text = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_VIA_UBOOT), Language) : NULL;
+  StrCpyS (Via, ARRAY_SIZE (Via), L"via U-Boot");
+  if (Text != NULL) {
+    if (StrLen (Text) < ARRAY_SIZE (Via)) {
+      StrCpyS (Via, ARRAY_SIZE (Via), Text);
+    }
+
+    FreePool (Text);
+  }
+
+  *Detail = Via;
+  return Name;
+}
+
 /**
   "Armbian (U-Boot)" is listed only while it has something to boot: a U-Boot
   FIT on the SD card (or on the eMMC when this firmware runs from the card,
@@ -1236,6 +1322,10 @@ PlatformSyncArmbianOnceOption (
 
   ArmbianOnceConnectSd ();
   Status = PlatformProbeArmbianOnce (&Where);
+  if (!EFI_ERROR (Status)) {
+    PlatformFindUBootSystem ();
+  }
+
 
   //
   // A U-Boot on the SD card is named after the card, and after the system
