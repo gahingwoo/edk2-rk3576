@@ -76,7 +76,7 @@ on when power is applied.
 
 | Button | Before the OS | Under Windows (ACPI) | Under Linux (device tree) |
 |---|---|---|---|
-| RECOVERY | held for one second at power on: MaskROM (0.6.3 or later) | power button: does what Windows' Power Options say | `KEY_VENDOR` |
+| RECOVERY | held for one second at power on: MaskROM (0.6.3 or later) | power button when held for 4 seconds: does what Windows' Power Options say. A short press does nothing (up to 0.6.4 it switches the board off) | `KEY_VENDOR` |
 | RESET | resets the board | resets the board | resets the board |
 
 RECOVERY as the power button needs the woa-rockchip driver rk3xsaradc and the

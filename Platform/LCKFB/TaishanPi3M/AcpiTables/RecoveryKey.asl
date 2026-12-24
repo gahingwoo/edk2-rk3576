@@ -14,8 +14,8 @@
  *  offered here (PcdAcpiPwrKeySupported is FALSE), and once this firmware
  *  runs the Recovery key has no other use: the BootROM does not read it,
  *  and since d053639 neither does the firmware.  So under Windows it is the
- *  power button, like a laptop's: a short press does what "When I press
- *  the power button" says in Power Options.
+ *  power button: held for 2 to 4 seconds it does what "When I press the
+ *  power button" says in Power Options.
  *
  *  The key (rk3576-lckfb-tspi-3m.dts adc-keys, dts:30-42): channel 1,
  *  keyup-threshold-microvolt 1800000, press-threshold-microvolt 18000,
@@ -23,9 +23,12 @@
  *  usage the driver reports instead of a vendor-page button: Generic
  *  Desktop (page 0x01), System Power Down (0x81), the usage woa-rk3576
  *  rk806pwrkey reports for the PMIC's key on the other boards.  The driver
- *  reports a key only after it has seen the keys released (300 ms) and
- *  then held for two polls (200 ms), so a key held through boot or a
- *  converter that reads 0 V never sends a press.
+ *  reports a key only after it has seen it down in two polls in a row, so
+ *  BOARD_SARADC_POLL_MS 2000 makes this a long press: under 2 s never
+ *  counts, after 4 s at the latest it does.  Somebody who knows it as the
+ *  MaskROM key and taps it does not switch the board off.  The keys also
+ *  have to be seen released first (three polls), so a key held through boot
+ *  or a converter that reads 0 V never sends a press.
  *
  *  What is in this table, and why it is safe to load (a new optional table
  *  once failed to boot Windows on this board, see the RhProxy SSDT): one
@@ -54,6 +57,8 @@ DefinitionBlock ("RecoveryKey.aml", "SSDT", 2, "RKCP  ", "RKSARADC", 1)
 #define BOARD_SARADC_KEYS_CODE       0x168
     // Generic Desktop << 16 | System Power Down
 #define BOARD_SARADC_KEYS_HID_USAGE  0x00010081
+    // two polls: held for 2 to 4 s
+#define BOARD_SARADC_POLL_MS         2000
     include ("Saradc.asl")
   }
 }

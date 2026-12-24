@@ -98,6 +98,7 @@
 |---|---|---|---|
 | **系统配置表模式**<br>Config Table Mode | 用哪种方式向系统描述硬件：Windows 需要 **ACPI**，Linux 使用**设备树**。 | 两者都提供 | 保持**两者都提供**。只选**设备树**时 Windows 不能启动。 |
 | **PCIe ECAM 兼容模式**<br>PCIe ECAM Compatibility Mode | ACPI 模式下怎样向系统提供 PCIe 设备。 | 自动 | 不要改。Windows 以外的系统找不到 NVMe 硬盘时，试试**单设备**。 |
+| **Windows 使用显卡驱动**<br>Windows graphics driver | Windows 使用显卡驱动（wddm-mali），还是自带的基本显示驱动。不影响 Linux。 | 开启 | 因为显卡驱动，Windows 停止响应或没有画面时：选**关闭**，进 Windows 更新或卸载驱动，再选**开启**。**仅下次启动关闭**会自动恢复为**开启**。关闭期间只有一种分辨率，没有 3D，显示器不会自动关闭。 |
 | **风扇模式**<br>Fan Mode | **常开**是全速。**性能**、**均衡**、**静音**由 Windows 在 50、60 或 70 C 时打开风扇。**关闭**则一直不转。 | 常开 | Windows 下风扇太吵时选**均衡**。只有散热片足够大时才选**关闭**。Linux 自己控制风扇。 |
 | **CPU 空闲状态**<br>CPU Idle States | 让空闲的 CPU 核心断电。 | 禁用 | 保持禁用：启用后 Windows 11 启动时蓝屏（0x5C）。 |
 | **NPU（实验性）**<br>NPU (experimental) | 为 Windows 的 NPU 驱动打开 AI 处理器。 | 启用 | 不用 NPU、想省电时禁用。 |
@@ -110,7 +111,7 @@
 | **硬件看门狗（实验性）**<br>Hardware watchdog (experimental) | Windows 卡死约 3 分钟后重启本板。 | 禁用 | 板子无人看管、需要自己恢复时。 |
 | **电源键（实验性）**<br>Power button (experimental) | 只有 CM5-IO 和 ROCK 4D 有。让短按电源键在 Windows 里起作用。 | 禁用 | 想用按键关机或睡眠时。 |
 | **板载指示灯（实验性）**<br>Board LEDs (experimental) | 让 Windows 驱动控制板上的指示灯。 | 禁用 | 想要心跳灯或硬盘灯时。 |
-| **ADC 按键（实验性）**<br>ADC keys (experimental) | 只有 TaishanPi 3M 有。把 Recovery 键当作 Windows 的电源键。 | 启用 | 不希望按这个键影响 Windows 时禁用。 |
+| **ADC 按键（实验性）**<br>ADC keys (experimental) | 只有 TaishanPi 3M 有。把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。 | 启用 | 不希望按这个键影响 Windows 时禁用。 |
 | **兼容模式**<br>Compatibility Mode | Linux 得到哪种设备树：**主线**用于普通内核，**厂商**用于 Rockchip 的 6.1 内核。 | TaishanPi 3M、CM5-IO: 主线（不能改）<br>ROCK 4D: 主线 | 只有 ROCK 4D 使用 Rockchip 或 Radxa 的 6.1 内核时才改。其他板子只有**主线**。 |
 | **强制使用 UEFI GOP 显示**<br>Force UEFI GOP Display | Linux 沿用固件的画面，不自己控制屏幕。 | 禁用 | Linux 启动后黑屏，说明内核太旧、没有显示驱动。启用后较慢，也不能换分辨率。 |
 | **支持替换 DTB 和 overlay**<br>Support DTB override & overlays | 从磁盘加载设备树和 overlay，代替固件自带的。 | 禁用 | Linux 需要 overlay 或自己的设备树时。 |

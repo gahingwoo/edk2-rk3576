@@ -14,6 +14,7 @@
 | 功能 | CM5-IO | ROCK 4D | TaishanPi 3M |
 |---|---|---|---|
 | Windows（ACPI 表） | 有 | 有 | 有 |
+| Windows 显卡驱动开关 | 有，开 | 有，开 | 有，开 |
 | Armbian (U-Boot) 一次启动 | 有 | 有 | 有 |
 | HDMI 输出 | 有 | 有 | 有 |
 | MIPI DSI 屏 | 无 | 无 | 有 |

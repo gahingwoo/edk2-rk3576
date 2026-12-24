@@ -20,6 +20,7 @@
   ENTRY_POINT                    = RK3576AcpiPlatformDxeInitialize
 
 [Sources]
+  AcpiHideDevice.h
   RK3576AcpiPlatformDxe.c
   Watchdog.c
   Watchdog.h
@@ -73,6 +74,8 @@
   gRK3576TokenSpaceGuid.PcdAcpiPcieEcamCompatMode
   gRK3576TokenSpaceGuid.PcdAcpiFanControl
   gRK3576TokenSpaceGuid.PcdAcpiCpuIdleStates
+  gRK3576TokenSpaceGuid.PcdAcpiGpu
+  gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce
   gRK3576TokenSpaceGuid.PcdAcpiNpu
   gRK3576TokenSpaceGuid.PcdAcpiVdec
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi

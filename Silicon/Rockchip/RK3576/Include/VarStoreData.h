@@ -108,6 +108,15 @@ typedef struct {
 #define ACPI_FAN_MODE_OFF          4
 #define ACPI_FAN_MODE_MAX          ACPI_FAN_MODE_OFF
 
+//
+// "Windows graphics driver" (AcpiGpu, UINT8): whether Windows sees the
+// display (DSP0) and the GPU (GPU0).  ONCE is off for one start; it is set
+// back to on when a system starts.  The values are the RK3588's.
+//
+#define ACPI_GPU_OFF   0
+#define ACPI_GPU_ON    1
+#define ACPI_GPU_ONCE  2
+
 #define COOLING_FAN_STATE_DISABLED  0
 #define COOLING_FAN_STATE_ENABLED   1
 typedef struct {

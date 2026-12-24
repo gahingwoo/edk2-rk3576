@@ -260,11 +260,48 @@ def systems_2_wrap(m):
 def systems_2_continue(m):
     m.start()
     m.expect("Enter Setup")
-    m.send("3")
+    m.send("4")
     m.expect("PlatformPickOs: Continue normal boot")
     m.quiet(1)
     m.screenshot("countdown")
     m.expect("TESTLOADER: done")
+
+
+# ---- "Windows graphics driver" ----
+
+GPU_HIDDEN = "the GPU is hidden from Windows this start: 1"
+
+
+@case("gpu-off-once", systems=2)
+def gpu_off_once(m):
+    """The entry under the systems starts the default Windows, this once."""
+    m.start()
+    name = m.expect(r"1\. (Windows \d) \((?:NVMe|USB)\)").group(1)
+    m.expect(r"3\. " + name + r" \((?:NVMe|USB)\), no graphics driver \(once\)")
+    m.expect("Enter Setup")
+    m.screenshot("picker")
+    m.send("3")
+    m.expect(GPU_HIDDEN)
+    started(m, name)
+    m.qmp("system_reset")
+    m.expect(PICKER, timeout=60)
+    m.send("1")
+    m.expect("TESTLOADER: done", refuse=GPU_HIDDEN)
+
+
+@case("gpu-off-once-chinese", systems=2, language=b"zh-Hans\0")
+def gpu_off_once_chinese(m):
+    m.start()
+    m.expect("\u4e0d\u4f7f\u7528\u663e\u5361\u9a71\u52a8")
+    m.screenshot("picker")
+
+
+@case("gpu-off-in-setup", systems=2, variables=[("AcpiGpu", b"\0", FORMSET)])
+def gpu_off_in_setup(m):
+    """Off already: no entry for it, and the actions follow the systems."""
+    m.start()
+    m.expect(SHOWN % 2)
+    m.expect(r"3\. Continue normal boot", refuse="no graphics driver")
 
 
 def nine(m):

@@ -86,6 +86,7 @@ FADT 没有设置 LOW_POWER_S0_IDLE_CAPABLE，所以 Windows 没有现代待机�
 | `GpuRail`（易失） | `GpuRail.c`：BUCK5 电压、GPU OTP 字节 | wddm-mali，决定能否跑 702 MHz |
 | `RkPowerEvent`（易失，GUID `6954c8b6-778f-4603-aeea-ccaf87d97db0`） | `Rk806I2cPowerOffDxe`：上电时读到的 RK806 ON/OFF_SOURCE、SYS_STS、INT_STS0/1 和 CRU_GLBRST_ST_NCLR，24 字节 | UEFI Shell `dmpstore RkPowerEvent` |
 | `AcpiNpu` | 设置项，或在 UEFI Shell 里 `setvar AcpiNpu -guid 8b4f2e3d-ac5e-4f9b-c2d6-3e7e9f1b4d8c -bs -rt -nv =01` | 下次启动时的固件 |
+| `AcpiGpu` | 设置项“Windows 使用显卡驱动”：0 关闭，1 开启，2 仅下次启动关闭 | `RK3576AcpiPlatformDxe`，在 ReadyToBoot（2 变回 1）和 ExitBootServices 时 |
 
 ## 去哪里看
 

@@ -58,7 +58,7 @@ eMMC 上跑 Windows 11 23H2 和 Armbian，接立创的 DSI 触摸屏，也接 HD
 
 | 按键 | 进入操作系统之前 | Windows 下（ACPI） | Linux 下（设备树） |
 |---|---|---|---|
-| RECOVERY | 上电时按住一秒：进入 MaskROM（0.6.3 或更新） | 电源按钮：按 Windows 电源选项里的设定执行 | `KEY_VENDOR` |
+| RECOVERY | 上电时按住一秒：进入 MaskROM（0.6.3 或更新） | 按住 4 秒是电源按钮：按 Windows 电源选项里的设定执行。短按没有作用（0.6.4 及以前，短按就会关机） | `KEY_VENDOR` |
 | RESET | 复位开发板 | 复位开发板 | 复位开发板 |
 
 RECOVERY 作为电源按钮，需要 woa-rockchip 的 rk3xsaradc 驱动和设置项 "ADC keys (experimental)"（这块板子默认打开）。

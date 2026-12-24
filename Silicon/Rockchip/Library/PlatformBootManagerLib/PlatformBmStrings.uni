@@ -38,6 +38,8 @@
 #string STR_PICKER_GONE        #language en-US "%s cannot start: it is not on any connected drive."
 #string STR_PICKER_FAILED      #language en-US "%s did not start."
 #string STR_PICKER_BACK        #language en-US "Press any key to go back to the list."
+// %s is the system's name.
+#string STR_PICKER_NO_GPU      #language en-US "%s, no graphics driver (once)"
 // Instead of the list; %s is the kind of medium (SD, USB).
 #string STR_PICKER_SETUP_RUNS  #language en-US "Windows setup is not done yet: no list of systems this time."
 #string STR_PICKER_INSTALLER   #language en-US "Starting the Windows installer (%s). Take it out to get the list of systems."
@@ -79,6 +81,7 @@
 #string STR_PICKER_GONE        #language zh-Hans "%s \wide无法启动：已连接的硬盘上都没有它。\narrow"
 #string STR_PICKER_FAILED      #language zh-Hans "%s \wide没有启动。\narrow"
 #string STR_PICKER_BACK        #language zh-Hans "\wide按任意键返回列表。\narrow"
+#string STR_PICKER_NO_GPU      #language zh-Hans "%s\wide，不使用显卡驱动（仅一次）\narrow"
 #string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"
 #string STR_PICKER_INSTALLER   #language zh-Hans "\wide正在启动\narrow Windows \wide安装盘（\narrow%s\wide）。要列出系统，请先拔出它。\narrow"
 

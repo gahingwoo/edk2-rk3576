@@ -47,6 +47,7 @@ TEST_USB_ID = (0x1209, 0x0001)          # pid.codes: for tests, never given to o
 # (key, label for the notes table)
 FEATURES = [
     ('windows', 'Windows (ACPI tables)'),
+    ('windowsGpuSwitch', 'Windows graphics driver switch'),
     ('armbianOnce', 'Armbian (U-Boot) once'),
     ('hdmi', 'HDMI output'),
     ('dsi', 'MIPI DSI screen'),
@@ -901,6 +902,8 @@ def board(args):
             'acpiTables': has('AcpiTables'),
             'configTableDefault': {1: 'acpi', 2: 'fdt', 3: 'acpi+fdt'}.get(table_mode, table_mode),
         },
+        'windowsGpuSwitch': {'built': has('RK3576AcpiPlatformDxe') and pcd('PcdAcpiGpuDefault') is not None,
+                             'default': on_off(pcd('PcdAcpiGpuDefault'))},
         'armbianOnce': {
             'built': has('ArmbianOnce') and once_spl and spl_in_image,
             'uefiApp': has('ArmbianOnce'),

@@ -282,6 +282,12 @@ what_zh = "**常开**是全速。**性能**、**均衡**、**静音**由 Windows
 when_en = "The fan is too loud under Windows: **Balanced**. **Off** only with a large heatsink. Linux controls the fan itself."
 when_zh = "Windows 下风扇太吵时选**均衡**。只有散热片足够大时才选**关闭**。Linux 自己控制风扇。"
 
+[text.AcpiGpu]
+what_en = "Whether Windows uses the graphics driver (wddm-mali) or its own basic display driver. Linux is not affected."
+what_zh = "Windows 使用显卡驱动（wddm-mali），还是自带的基本显示驱动。不影响 Linux。"
+when_en = "Windows hangs or shows nothing because of the graphics driver: **Off**, start Windows, update or remove the driver, then **On**. **Off, next start only** goes back to **On** by itself. While it is off there is one resolution and no 3D, and the monitor does not switch off."
+when_zh = "因为显卡驱动，Windows 停止响应或没有画面时：选**关闭**，进 Windows 更新或卸载驱动，再选**开启**。**仅下次启动关闭**会自动恢复为**开启**。关闭期间只有一种分辨率，没有 3D，显示器不会自动关闭。"
+
 [text.AcpiCpuIdleStates]
 what_en = "Lets idle CPU cores power down."
 what_zh = "让空闲的 CPU 核心断电。"
@@ -349,9 +355,9 @@ when_en = "You want a heartbeat or disk light."
 when_zh = "想要心跳灯或硬盘灯时。"
 
 [text.AcpiSaradc]
-what_en = "Makes the Recovery key the Windows power button."
-what_zh = "把 Recovery 键当作 Windows 的电源键。"
-when_en = "Disable it if a press of that key must do nothing in Windows."
+what_en = "Makes the Recovery key the Windows power button: hold it for 4 seconds. A short press does nothing."
+what_zh = "把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。"
+when_en = "Disable it if that key must do nothing in Windows."
 when_zh = "不希望按这个键影响 Windows 时禁用。"
 
 [text.FdtCompatMode]

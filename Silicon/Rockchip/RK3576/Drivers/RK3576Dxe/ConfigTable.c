@@ -165,6 +165,22 @@ SetupConfigTableVariables (
   }
 
   //
+  // AcpiGpu: whether Windows sees the display and the GPU.
+  //
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
+                  L"AcpiGpu",
+                  &gRK3576DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status) || (Var8 > ACPI_GPU_ONCE)) {
+    Status = PcdSet8S (PcdAcpiGpu, FixedPcdGet8 (PcdAcpiGpuDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  //
   // AcpiNpu: whether the NPU is powered and its SSDT installed.  The option
   // is only shown on a board that can set the NPU rail (AcpiNpuSupported:
   // the board names its RK806's I2C bus, see Npu.c).

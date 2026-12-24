@@ -106,6 +106,8 @@
   #
   gRK3576TokenSpaceGuid.PcdGpuRail775Supported|FALSE|BOOLEAN|0x00010904
   gRK3576TokenSpaceGuid.PcdGpuRail775Default|0|UINT8|0x00010905
+  # "Windows graphics driver" (PcdAcpiGpu): ACPI_GPU_* in VarStoreData.h
+  gRK3576TokenSpaceGuid.PcdAcpiGpuDefault|1|UINT8|0x00010906
   # NPU (RKNN) for an ACPI OS: the setup option (PcdAcpiNpu, default
   # PcdAcpiNpuDefault) decides whether RK3576Dxe sets the NPU rail, powers
   # the NPU domains and sets its clock (Npu.c), and whether
@@ -334,6 +336,8 @@
   gRK3576TokenSpaceGuid.PcdCpuMaxFreq|0|UINT8|0x00000901
   gRK3576TokenSpaceGuid.PcdGpuRail775|0|UINT8|0x00000902
   gRK3576TokenSpaceGuid.PcdAcpiNpu|0|UINT8|0x00000305
+  # "Windows graphics driver", ACPI_GPU_* in VarStoreData.h
+  gRK3576TokenSpaceGuid.PcdAcpiGpu|1|UINT8|0x0000030A
   gRK3576TokenSpaceGuid.PcdAcpiVdec|0|UINT8|0x00000304
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifi|0|UINT8|0x00000306
   gRK3576TokenSpaceGuid.PcdPin40Uart|0|UINT8|0x00000307
@@ -366,3 +370,8 @@
 
   # ACPI PCIe ECAM compatibility mode (0 = AUTO, see VarStoreData.h)
   gRK3576TokenSpaceGuid.PcdAcpiPcieEcamCompatMode|0|UINT32|0x00000601
+
+[PcdsDynamicEx]
+  # Hide the display and the GPU from Windows this start (the list of systems
+  # sets it, RK3576AcpiPlatformDxe reads it at ExitBootServices)
+  gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce|FALSE|BOOLEAN|0x20000001

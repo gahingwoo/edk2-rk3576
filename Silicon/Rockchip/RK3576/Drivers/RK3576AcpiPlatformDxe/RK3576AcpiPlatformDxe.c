@@ -32,6 +32,7 @@
 #include <AcpiTables.h>
 #include <VarStoreData.h>
 
+#include "AcpiHideDevice.h"
 #include "Watchdog.h"
 
 STATIC CONST EFI_GUID  mAcpiTableFile = {
@@ -42,6 +43,7 @@ STATIC EFI_ACPI_SDT_PROTOCOL        *mAcpiSdtProtocol;
 STATIC EFI_ACPI_DESCRIPTION_HEADER  *mDsdtTable;
 
 STATIC BOOLEAN  mIsSdmmcBoot = FALSE;
+STATIC BOOLEAN  mGpuOff      = FALSE;   // "Windows graphics driver" is off for this start
 
 #define SDT_PATTERN_LEN  (AML_NAME_SEG_SIZE + 1)
 
@@ -1139,6 +1141,32 @@ AcpiFixupPcieEcam (
   return EFI_SUCCESS;
 }
 
+/**
+  "Windows graphics driver" off, in setup or for this start in the list of
+  systems (PcdAcpiGpuHideOnce): hide the display and the GPU, both, or
+  Windows would take a GPU alone for the screen's adapter (Display.asl).
+  Windows then keeps the firmware's picture with its basic display driver:
+  the framebuffer is EfiRuntimeServicesData, and the VOP2, its clocks and
+  the output are left running for every OS but Linux.
+**/
+STATIC
+VOID
+AcpiHideGpu (
+  VOID
+  )
+{
+  BOOLEAN  Display;
+  BOOLEAN  Gpu;
+
+  if (!mGpuOff && !PcdGetBool (PcdAcpiGpuHideOnce)) {
+    return;
+  }
+
+  Display = AcpiHideDevice ((UINT8 *)mDsdtTable, mDsdtTable->Length, "DSP0");
+  Gpu     = AcpiHideDevice ((UINT8 *)mDsdtTable, mDsdtTable->Length, "GPU0");
+  DEBUG ((DEBUG_INFO, "AcpiPlatform: Windows graphics driver off: DSP0 %a, GPU0 %a\n", Display ? "hidden" : "not found", Gpu ? "hidden" : "not found"));
+}
+
 STATIC
 VOID
 EFIAPI
@@ -1159,6 +1187,7 @@ AcpiPlatformExitBootServicesOsHandler (
   //
   if (OsType == ExitBootServicesOsWindows) {
     AcpiUpdateSdtNameInteger (mDsdtTable, "EHID", 0);
+    AcpiHideGpu ();
   }
 
   //
@@ -1296,7 +1325,15 @@ NotifyReadyToBoot (
   IN VOID       *Context
   )
 {
+  UINT8  Gpu;
+
   gBS->CloseEvent (Event);
+
+  Gpu     = PcdGet8 (PcdAcpiGpu);
+  mGpuOff = (BOOLEAN)((Gpu == ACPI_GPU_OFF) || (Gpu == ACPI_GPU_ONCE));
+  if (Gpu == ACPI_GPU_ONCE) {
+    PcdSet8S (PcdAcpiGpu, ACPI_GPU_ON);
+  }
 
   AcpiPublishEdid ();
   AcpiPublishBacklight ();

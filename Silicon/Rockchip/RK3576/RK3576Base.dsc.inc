@@ -492,6 +492,8 @@
   # BUCK5 read exactly as expected (GpuRail.c RaiseRail).
   #
   gRK3576TokenSpaceGuid.PcdGpuRail775Default|0
+  # "Windows graphics driver"
+  gRK3576TokenSpaceGuid.PcdAcpiGpuDefault|1
   # NPU for an ACPI OS (setup option, backs PcdAcpiNpu below): on since
   # 2026-11-26.  It only does something on a board that can set the NPU
   # rail (PcdRk806I2cBase), which is also the only board that shows the
@@ -634,6 +636,7 @@
   #
   # GPU
   #
+  gRK3576TokenSpaceGuid.PcdAcpiGpu|L"AcpiGpu"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdAcpiGpuDefault
   gRK3576TokenSpaceGuid.PcdGpuRail775|L"GpuRail775"|gRK3576DxeFormSetGuid|0x0|gRK3576TokenSpaceGuid.PcdGpuRail775Default
 
   #
