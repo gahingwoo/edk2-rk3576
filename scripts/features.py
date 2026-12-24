@@ -68,9 +68,9 @@ DEFAULT_FROM_PCD = {
 }
 
 # Setup forms built into a library: the library -> the FV module linking it.
-FORM_LIBRARIES = {'PlatformBootManagerLib': 'BdsDxe'}
+FORM_LIBRARIES = {'SystemPickerLib': 'BdsDxe'}
 
-# The Boot Settings page (PlatformBootManagerLib BootSettingsVfr.vfr) keeps
+# The Boot Settings page (SystemPickerLib BootSettingsVfr.vfr) keeps
 # its questions in a buffer, BootSettings, that BootSettings.c fills from
 # and writes back to UINT8 variables RK3576Dxe declares as efivarstores
 # (RK3576DxeHii.vfr, no question there).  A tool writes those variables,
@@ -83,6 +83,7 @@ BUFFER_VARIABLES = {
     # 0 is "no list" (normal boot) to OsPicker.c and PlatformBootStyle; the
     # page shows that as Boot Style and offers 1 to 30.
     ('BootSettings', 3): {'variable': 'OsPickerTimeout', 'min': 0},
+    ('BootSettings', 4): {'variable': 'StartLast'},
 }
 
 # "Default System" on that page is made at run time (one choice per

@@ -41,6 +41,7 @@
   AcpiLib|EmbeddedPkg/Library/AcpiLib/AcpiLib.inf
   ArmbianOnceLib|Silicon/Rockchip/Library/ArmbianOnceLib/ArmbianOnceLib.inf
   BootEntryLib|ExtrasPkg/Library/BootEntryLib/BootEntryLib.inf
+  SystemPickerLib|ExtrasPkg/Library/SystemPickerLib/SystemPickerLib.inf
   SystemListLib|ExtrasPkg/Library/SystemListLib/SystemListLib.inf
   GpioLib|Platform/QemuTest/Library/GpioLibNull/GpioLibNull.inf
   PlatformBootManagerLib|Silicon/Rockchip/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf

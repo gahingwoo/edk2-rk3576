@@ -58,6 +58,7 @@ def default(value):
 def rk3576dxe_ifr():
     return (formset(RK3576DXE, 1, [features.PLATFORM_SETUP_CLASS])
             + efivarstore(1, 'DefaultBootOs') + efivarstore(2, 'OsPickerTimeout') + efivarstore(3, 'BootStyle')
+            + efivarstore(4, 'StartLast')
             + op(0x01, struct.pack('<HH', 1, 1), True) + END + END)
 
 
@@ -65,20 +66,22 @@ def boot_settings_ifr():
     style = question(0x05, 11, 0x10, 0x1000, 2, (0, 0, 0),
                      option(12, 0) + option(13, 1) + default(0))
     grayout = op(0x19, b'', True) + op(0x12, struct.pack('<HH', 0x10, 1))
+    last = question(0x05, 15, 0x12, 0x1000, 4, (0, 0, 0), option(16, 0) + option(17, 1) + default(0))
     timeout = question(0x07, 14, 0x11, 0x1000, 3, (1, 30, 1), default(3))
     return (formset(BOOT_SETTINGS, 10, [features.FRONT_PAGE_CLASS])
-            + op(0x24, guid(BOOT_SETTINGS) + struct.pack('<HH', 0x1000, 4) + b'BootSettings\0')
+            + op(0x24, guid(BOOT_SETTINGS) + struct.pack('<HH', 0x1000, 5) + b'BootSettings\0')
             + op(0x01, struct.pack('<HH', 1, 10), True)
-            + style + grayout + timeout + END   # grayoutif
+            + style + last + grayout + timeout + END   # grayoutif
             + END + END)
 
 
 STRINGS = {'en-US': {1: 'RK3576 Platform Configuration', 10: 'Boot Settings', 11: 'Boot Style',
-                     12: 'Quick start (system picker)', 13: 'Normal boot', 14: 'OS Selection Timeout'}}
+                     12: 'Quick start (system picker)', 13: 'Normal boot', 14: 'OS Selection Timeout',
+                     15: 'Start Last System Again', 16: 'Off', 17: 'On'}}
 
 
 def settings(pcds):
-    compiled = [('PlatformBootManagerLib', boot_settings_ifr(), features.decode_ifr(boot_settings_ifr(), STRINGS, 'PlatformBootManagerLib')),
+    compiled = [('SystemPickerLib', boot_settings_ifr(), features.decode_ifr(boot_settings_ifr(), STRINGS, 'SystemPickerLib')),
                 ('RK3576Dxe', rk3576dxe_ifr(), features.decode_ifr(rk3576dxe_ifr(), STRINGS, 'RK3576Dxe'))]
     return features.forms_settings(compiled, pcds)
 
@@ -89,7 +92,7 @@ class BootSettingsVariables(unittest.TestCase):
         self.opts = {o['id']: o for o in opts}
 
     def test_order_and_nothing_omitted(self):
-        self.assertEqual(list(self.opts), ['BootStyle', 'DefaultBootOs', 'OsPickerTimeout'])
+        self.assertEqual(list(self.opts), ['BootStyle', 'DefaultBootOs', 'StartLast', 'OsPickerTimeout'])
         self.assertEqual(self.omitted, [])
 
     def test_variables_are_the_efivarstores(self):
@@ -119,6 +122,10 @@ class BootSettingsVariables(unittest.TestCase):
                          [(0, 'Quick start (system picker)'), (1, 'Normal boot')])
         self.assertEqual(o['default'], 0)
 
+    def test_start_last(self):
+        o = self.opts['StartLast']
+        self.assertEqual(([v['value'] for v in o['values']], o['default']), ([0, 1], 0))
+
     def test_page_missing_fails(self):
         ifr = rk3576dxe_ifr()
         with self.assertRaises(SystemExit):
@@ -127,7 +134,7 @@ class BootSettingsVariables(unittest.TestCase):
     def test_missing_efivarstore_fails(self):
         ifr = boot_settings_ifr()
         with self.assertRaises(SystemExit):
-            features.forms_settings([('PlatformBootManagerLib', ifr, features.decode_ifr(ifr, STRINGS, 'x'))], {})
+            features.forms_settings([('SystemPickerLib', ifr, features.decode_ifr(ifr, STRINGS, 'x'))], {})
 
 
 class UsbDiskWrite(unittest.TestCase):

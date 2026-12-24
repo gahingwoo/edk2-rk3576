@@ -26,20 +26,13 @@
 #
 
 [Sources]
-  BootSettings.c
-  BootSettingsVfr.vfr
   CpuMaxFreqAsk.c
-  DefaultBoot.c
-  OsPicker.c
   PlatformBm.c
   PlatformBm.h
   BootProgress.h
   PlatformBmStrings.uni
   ProjectLink.h
-  UsbDiskAuto.c
-  WindowsBcd.h
-  WindowsBootPlan.h
-  WindowsBoot.c
+  Systems.c
 
 [Packages]
   EmbeddedPkg/EmbeddedPkg.dec
@@ -54,7 +47,6 @@
   ArmbianOnceLib
   BaseLib
   BaseMemoryLib
-  BootEntryLib
   BootLogoLib
   CapsuleLib
   DebugLib
@@ -66,7 +58,7 @@
   MemoryAllocationLib
   PcdLib
   PrintLib
-  SystemListLib
+  SystemPickerLib
   UefiBootManagerLib
   UefiBootServicesTableLib
   UefiLib
@@ -78,7 +70,6 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
   gEfiMdePkgTokenSpaceGuid.PcdDefaultTerminalType
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqSupported
-  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault
   gRK3576TokenSpaceGuid.PcdCpuMaxFreqDefault
 
 [Pcd]
@@ -89,8 +80,6 @@
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultStopBits
   gEfiMdeModulePkgTokenSpaceGuid.PcdBootDiscoveryPolicy
   gRockchipTokenSpaceGuid.PcdPlatformName
-  gRockchipTokenSpaceGuid.PcdDefaultBootOs
-  gRockchipTokenSpaceGuid.PcdOsPickerTimeout
   gRK3576TokenSpaceGuid.PcdAcpiGpu
   gRK3576TokenSpaceGuid.PcdAcpiGpuHideOnce
   gRK3576TokenSpaceGuid.PcdConfigTableMode
@@ -116,21 +105,13 @@
   gRockchipFullResetFileGuid
   gRockchipArmbianOnceFileGuid
   gRK3576DxeFormSetGuid
-  gRockchipBootSettingsFormSetGuid
-  gEfiIfrTianoGuid
-  gEfiIfrFrontPageGuid                  ## formset class: listed on the front page
-  gEfiIfrBootMaintenanceGuid            ## formset class: listed in Boot Maintenance Manager
 
 [Protocols]
   gEfiSimpleTextInputExProtocolGuid
-  gExtrasUsbDiskAutoProtocolGuid
   gEdkiiNonDiscoverableDeviceProtocolGuid
   gEfiBootManagerPolicyProtocolGuid
-  gEdkiiPlatformSpecificResetFilterProtocolGuid
   gEfiBlockIoProtocolGuid
   gEfiDevicePathProtocolGuid
-  gEfiHiiConfigAccessProtocolGuid
-  gEfiHiiConfigRoutingProtocolGuid
   gEfiGraphicsOutputProtocolGuid
   gEfiFirmwareVolume2ProtocolGuid
   gEfiLoadedImageProtocolGuid

@@ -374,12 +374,13 @@ SetupNetworkTimeSyncVariables (
 }
 
 /**
-  The same for DefaultBootOs (PlatformBootManagerLib's DefaultBoot.c reads
+  The same for DefaultBootOs (SystemPickerLib's DefaultBoot.c reads
   it through PcdDefaultBootOs): 0 to 5 and 255 mean something.  And for
   OsPickerTimeout (OsPicker.c, PcdOsPickerTimeout): 0 to 30 seconds (the
   Boot Settings page sets 1 to 30; 0, from an older firmware, reads as
   "normal boot").  And for BootStyle (BootSettings.c): 0 quick start, 1
   normal boot.
+  StartLast (DefaultBoot.c): 0 off, 1 on.
 **/
 STATIC
 VOID
@@ -411,6 +412,20 @@ SetupDefaultBootOsVariables (
     Var8   = BOOT_STYLE_QUICK;
     Status = gRT->SetVariable (
                     BOOT_STYLE_VARIABLE,
+                    &gRK3576DxeFormSetGuid,
+                    EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                    sizeof (Var8),
+                    &Var8
+                    );
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  Size   = sizeof (Var8);
+  Status = gRT->GetVariable (START_LAST_VARIABLE, &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
+  if (EFI_ERROR (Status) || (Var8 > START_LAST_ON)) {
+    Var8   = START_LAST_OFF;
+    Status = gRT->SetVariable (
+                    START_LAST_VARIABLE,
                     &gRK3576DxeFormSetGuid,
                     EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
                     sizeof (Var8),
@@ -527,7 +542,7 @@ RK3576EntryPoint (
   /* Whether NetworkTimeSyncDxe sets the clock from NTP */
   SetupNetworkTimeSyncVariables ();
 
-  /* Which boot entry PlatformBootManagerLib puts first */
+  /* Which boot entry SystemPickerLib puts first */
   SetupDefaultBootOsVariables ();
 
   /* Whether RkFvbDxe saves OS variable changes to the eMMC at reset */

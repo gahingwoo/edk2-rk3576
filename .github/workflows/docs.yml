@@ -30,6 +30,8 @@ jobs:
           sudo apt-get install -y -qq u-boot-tools device-tree-compiler python3-pyelftools
       - name: Links, paths, names and dashes
         run: scripts/check-docs --edk2
+      - name: edk2-extras (the start list and Boot Settings)
+        run: git submodule update --init --depth=1 third_party/edk2-extras
       - name: Settings guide against the menu (run scripts/gen-settings-guide to update)
         run: scripts/gen-settings-guide --check
       - name: Generated sections (run scripts/gen-docs to update)

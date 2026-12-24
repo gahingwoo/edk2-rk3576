@@ -138,7 +138,7 @@ kept only with "Save OS Variable Changes to eMMC"
 Boot Settings (front page) keeps no variable of its own: Default System
 is the first system of `BootOrder`, or Armbian (U-Boot) while
 `DefaultBootOs` is 5; Boot Style is `BootStyle`; OS Selection Timeout is
-`OsPickerTimeout`. These three have the GUID and attributes (NV, BS, RT) of
+`OsPickerTimeout`. These have the GUID and attributes (NV, BS, RT) of
 the RK3576 Platform Configuration variables
 ([choosing the system at boot](choose-system.md)):
 
@@ -146,6 +146,8 @@ the RK3576 Platform Configuration variables
   SD card, USB, 5 Armbian (U-Boot), 255 Off. No setup page sets 1 to 4 or
   255 any more; tools can, and the firmware follows them.
 - `BootStyle`: 0 Quick start (default), 1 Normal boot.
+- `StartLast`: 0 off (default), 1 on: `LastStarted`, below, goes before the
+  default.
 - `OsPickerTimeout`: seconds, 1 to 30, default 3. 0 (older firmware's "no
   list") reads as Normal boot.
 
@@ -157,5 +159,6 @@ For tools that set the default boot entry offline. GUID
 | Variable | Contents |
 |---|---|
 | `DefaultBootTarget` | The entry `DefaultBootOs` = 0 (Remembered) puts first: a device path, from the `HD()` node on for a disk entry, e.g. `HD(1,GPT,<partition GUID>,...)/\EFI\Microsoft\Boot\bootmgfw.efi`. Matched by partition GUID, partition number and file path (no case), not by Boot#### number. Absent: the firmware stores the first Windows entry of BootOrder here at its next boot (the first Windows found when BootOrder has none). The same happens when no boot option starts the stored entry and its partition is not there (a Windows that was removed). |
+| `LastStarted` | With `StartLast` on: the system that was started last, Armbian (U-Boot) or a Windows, as a device path like `DefaultBootTarget`. Deleted when a default is chosen. |
 | `WindowsBootPartitions` | The partitions Windows was found on, first sighting first: 24-byte records (16-byte signature, UINT32 partition number, UINT8 signature type, 3 zero bytes), 16 at most. |
 | `BootEntryDisks` | GUID `cca3d87f-3a00-4c37-98e3-72d2a4b2f6c4`. The eMMC or NVMe drive each boot entry's partition was seen on: 32-byte records (the 24 above, then a hash of the drive's serial number), 16 at most. An entry is deleted when that drive is there and its partition is on no drive. |

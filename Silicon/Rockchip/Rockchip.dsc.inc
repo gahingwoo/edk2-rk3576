@@ -156,6 +156,7 @@
   PlatformBootManagerLib|Silicon/Rockchip/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
   ArmbianOnceLib|Silicon/Rockchip/Library/ArmbianOnceLib/ArmbianOnceLib.inf
   BootEntryLib|ExtrasPkg/Library/BootEntryLib/BootEntryLib.inf
+  SystemPickerLib|ExtrasPkg/Library/SystemPickerLib/SystemPickerLib.inf
   SystemListLib|ExtrasPkg/Library/SystemListLib/SystemListLib.inf
   CustomizedDisplayLib|MdeModulePkg/Library/CustomizedDisplayLib/CustomizedDisplayLib.inf
 

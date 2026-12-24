@@ -116,7 +116,7 @@ formset
 
     //
     // The boot settings: no question here, they are on the Boot Settings
-    // page (PlatformBootManagerLib, BootSettingsVfr.vfr), which reads and
+    // page (SystemPickerLib, BootSettingsVfr.vfr), which reads and
     // writes them through its own storage.  Declared for the record of the
     // setup variables (scripts/features.py); created at boot below.
     //
@@ -136,6 +136,12 @@ formset
     efivarstore UINT8,
       attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
       name  = BootStyle,
+      guid  = RK3576DXE_FORMSET_GUID;
+
+    // DefaultBoot.c (PlatformStartLastIsOn)
+    efivarstore UINT8,
+      attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+      name  = StartLast,
       guid  = RK3576DXE_FORMSET_GUID;
 
     //
@@ -460,7 +466,7 @@ formset
       endoneof;
 
       //
-      // The boot settings have a page of their own (PlatformBootManagerLib,
+      // The boot settings have a page of their own (SystemPickerLib,
       // BootSettingsVfr.vfr), also on the front page and in Boot Maintenance
       // Manager.  The questions are only there.
       //

@@ -15,8 +15,6 @@
 #include <IndustryStandard/Pci22.h>
 #include <IndustryStandard/SmBios.h>
 #include <Protocol/Smbios.h>
-#include <Library/ArmbianOnceLib.h>
-#include <Library/BootEntryLib.h>
 #include <Library/BootLogoLib.h>
 #include <Library/CapsuleLib.h>
 #include <Guid/GlobalVariable.h>
@@ -27,6 +25,7 @@
 #include <Library/HobLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
+#include <Library/SystemPickerLib.h>
 #include <Library/UefiBootManagerLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
@@ -197,18 +196,6 @@ PlatformBmLogoPrompt (
   FreePool (Text);
   return Prompt;
 }
-
-//
-// How long PlatformProbeArmbianOnce () waits for a slow disk: 3 s.
-//
-#define ARMBIAN_WAIT_STEP   (100 * 1000)
-#define ARMBIAN_WAIT_TRIES  30
-
-//
-// "Armbian (U-Boot)" is the only system there is: PlatformDemoteBootOptions ()
-// keeps it behind everything but the network.
-//
-STATIC BOOLEAN  mArmbianLast;
 
 #define DP_NODE_LEN(Type)  { (UINT8)sizeof (Type), (UINT8)(sizeof (Type) >> 8) }
 
@@ -571,7 +558,6 @@ AddOutput (
 /**
   TRUE if the firmware volume this driver came from has the file FileGuid.
 **/
-STATIC
 BOOLEAN
 PlatformFvHasFile (
   CONST EFI_GUID  *FileGuid
@@ -1030,398 +1016,8 @@ PlatformRegisterOptionsAndKeys (
 
   //
   // "Armbian (U-Boot)" is not registered here: it depends on the disks,
-  // which are connected later (PlatformSyncArmbianOnceOption).
+  // which are connected later (PlatformFindSystems).
   //
-}
-
-/**
-  TRUE if Option boots FileGuid from a firmware volume (Fv(...)/FvFile(GUID),
-  whatever its description or attributes).
-**/
-STATIC
-BOOLEAN
-IsFvFileOption (
-  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option,
-  IN CONST EFI_GUID                      *FileGuid
-  )
-{
-  EFI_DEVICE_PATH_PROTOCOL  *Node;
-
-  for (Node = Option->FilePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
-    if (  (DevicePathType (Node) == MEDIA_DEVICE_PATH)
-       && (DevicePathSubType (Node) == MEDIA_PIWG_FW_FILE_DP))
-    {
-      return CompareGuid (&((MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *)Node)->FvFileName, FileGuid);
-    }
-  }
-
-  return FALSE;
-}
-
-/**
-  Move Boot#### OptionNumber from the front of BootOrder to its end, if it
-  is at the front and not alone there.
-**/
-STATIC
-VOID
-PlatformKeepOptionOffFront (
-  IN UINTN  OptionNumber
-  )
-{
-  UINT16  *BootOrder;
-  UINTN   Size;
-  UINTN   Count;
-
-  GetEfiGlobalVariable2 (EFI_BOOT_ORDER_VARIABLE_NAME, (VOID **)&BootOrder, &Size);
-  if (BootOrder == NULL) {
-    return;
-  }
-
-  Count = Size / sizeof (UINT16);
-  if ((Count > 1) && (BootOrder[0] == OptionNumber)) {
-    CopyMem (&BootOrder[0], &BootOrder[1], (Count - 1) * sizeof (UINT16));
-    BootOrder[Count - 1] = (UINT16)OptionNumber;
-    gRT->SetVariable (
-           EFI_BOOT_ORDER_VARIABLE_NAME,
-           &gEfiGlobalVariableGuid,
-           EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
-           Size,
-           BootOrder
-           );
-    DEBUG ((DEBUG_INFO, "%a: Boot%04x moved to the end of BootOrder\n", __func__, (UINT32)OptionNumber));
-  }
-
-  FreePool (BootOrder);
-}
-
-BOOLEAN
-PlatformIsArmbianOnceOption (
-  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
-  )
-{
-  return IsFvFileOption (Option, &gRockchipArmbianOnceFileGuid);
-}
-
-/**
-  Delete the entries whose partition is gone from the eMMC or the NVMe drive
-  that is here (BootEntryLib).  After the Windows entries are synced, so that
-  the disk of a new one is remembered, and before DefaultBoot.c, which then
-  forgets a default that went with its partition.
-**/
-STATIC
-VOID
-PlatformDeleteGoneBootOptions (
-  VOID
-  )
-{
-  EFI_HANDLE  *Handles;
-  UINTN       Count;
-
-  //
-  // RkFvbDxe marks the disk this firmware and its variables are on.
-  //
-  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gRockchipFirmwareBootDeviceProtocolGuid, NULL, &Count, &Handles))) {
-    BootEntryDeleteGone (NULL);
-    return;
-  }
-
-  BootEntryDeleteGone ((Count == 1) ? Handles[0] : NULL);
-  FreePool (Handles);
-}
-
-/**
-  How many disks and partitions there are.
-**/
-STATIC
-UINTN
-PlatformBlockIoCount (
-  VOID
-  )
-{
-  EFI_HANDLE  *Handles;
-  UINTN       Count;
-
-  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiBlockIoProtocolGuid, NULL, &Count, &Handles))) {
-    return 0;
-  }
-
-  FreePool (Handles);
-  return Count;
-}
-
-/**
-  ArmbianOnceProbe (), with a second look when there is a U-Boot and no
-  system for it: when not all disks were connected, and, with Armbian as the
-  default, for a USB disk that needs some time after power on.
-**/
-STATIC
-EFI_STATUS
-PlatformProbeArmbianOnce (
-  OUT CONST CHAR16  **Where
-  )
-{
-  EFI_STATUS  Status;
-  UINTN       Tries;
-  UINTN       Count;
-  UINTN       Before;
-
-  Status = ArmbianOnceProbe (Where);
-  if ((Status == EFI_NO_MEDIA) && (PcdGet32 (PcdBootDiscoveryPolicy) != BDP_CONNECT_ALL)) {
-    EfiBootManagerConnectAll ();
-    Status = ArmbianOnceProbe (Where);
-  }
-
-  if ((Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian ()) {
-    DEBUG ((DEBUG_INFO, "%a: no system for U-Boot, waiting for a slow disk\n", __func__));
-  }
-
-  Before = PlatformBlockIoCount ();
-  for (Tries = 0; (Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian () && (Tries < ARMBIAN_WAIT_TRIES); Tries++) {
-    gBS->Stall (ARMBIAN_WAIT_STEP);
-    Count = PlatformBlockIoCount ();
-    if ((Count != Before) && BootEntryUBootSystemIsHere ()) {
-      Status = EFI_SUCCESS;
-    }
-
-    Before = Count;
-  }
-
-  return Status;
-}
-
-//
-// The drives with a system for U-Boot, in its order, and the one it starts
-// (mUBootSystemCount: cannot be told).
-//
-STATIC BOOT_ENTRY_UBOOT_SYSTEM  mUBootSystems[BootEntryDriveMax];
-STATIC UINTN                    mUBootSystemCount;
-STATIC UINTN                    mUBootStarts;
-
-/**
-  Look for the system "Armbian (U-Boot)" starts.  Reads only, of the disks
-  that are connected.
-**/
-STATIC
-VOID
-PlatformFindUBootSystem (
-  VOID
-  )
-{
-  ARMBIAN_ONCE_DISK  Emmc;
-  BOOLEAN            HasEmmc;
-
-  HasEmmc           = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
-  mUBootSystemCount = BootEntryUBootSystems (HasEmmc ? Emmc.DevicePath : NULL, mUBootSystems);
-  mUBootStarts      = BootEntryUBootStarts (mUBootSystems, mUBootSystemCount);
-}
-
-CONST CHAR16 *
-PlatformArmbianName (
-  IN  CONST CHAR8   *Language  OPTIONAL,
-  OUT CONST CHAR16  **Detail
-  )
-{
-  STATIC CHAR16  Name[48];
-  STATIC CHAR16  Via[32];
-  CONST CHAR16   *Drive;
-  CHAR16         *SdCard;
-  CHAR16         *Text;
-  EFI_HII_HANDLE Strings;
-
-  *Detail = NULL;
-  Strings = PlatformBmStrings ();
-  if (mUBootStarts >= mUBootSystemCount) {
-    return NULL;
-  }
-
-  SdCard = NULL;
-  switch (mUBootSystems[mUBootStarts].Drive) {
-    case BootEntryDriveSd:
-      SdCard = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_SD_CARD), Language) : NULL;
-      Drive  = (SdCard != NULL) ? SdCard : L"SD card";
-      break;
-    case BootEntryDriveEmmc:
-      Drive = L"eMMC";
-      break;
-    case BootEntryDriveNvme:
-      Drive = L"NVMe";
-      break;
-    case BootEntryDriveSata:
-      Drive = L"SATA";
-      break;
-    case BootEntryDriveUsb:
-      Drive = L"USB";
-      break;
-    default:
-      return NULL;
-  }
-
-  UnicodeSPrint (Name, sizeof (Name), L"%s (%s)", mUBootSystems[mUBootStarts].Armbian ? L"Armbian" : L"Linux", Drive);
-  if (SdCard != NULL) {
-    FreePool (SdCard);
-  }
-
-  Text = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_VIA_UBOOT), Language) : NULL;
-  StrCpyS (Via, ARRAY_SIZE (Via), L"via U-Boot");
-  if (Text != NULL) {
-    if (StrLen (Text) < ARRAY_SIZE (Via)) {
-      StrCpyS (Via, ARRAY_SIZE (Via), Text);
-    }
-
-    FreePool (Text);
-  }
-
-  *Detail = Via;
-  return Name;
-}
-
-/**
-  "Armbian (U-Boot)" is listed only while it has something to boot: a U-Boot
-  FIT on the SD card (or on the eMMC when this firmware runs from the card,
-  or on a USB/NVMe disk, or already copied to the eMMC slot), an SPL that
-  takes requests, and a system for U-Boot on a connected disk.  Checked once
-  per boot, after the disks are connected and before the boot manager reads
-  the options; a card put in later shows the option on the next boot.  With no
-  card the SD disk has no media and the check costs a sector read or two on
-  the eMMC, and a few file opens when there is a U-Boot.
-
-  Normally the option is not active, so the boot order never picks it, and
-  it is added at the end of BootOrder and kept off its front.  When "Default
-  Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
-  first instead, so the boot order starts it after the countdown, while
-  BootNext and the boot menu still go first.  Not while an OS installation
-  may run (PlatformOsSetupPending), whose restarts must reach that OS.  With
-  no Windows on any disk it is active too, but behind the other disks
-  (PlatformDemoteBootOptions): when nothing else starts, the only system there
-  is does.  Not while the remembered default is a Windows whose drive did not
-  come up this time: that is not a board with only Armbian.  The variables are
-  only written when something changes.
-**/
-STATIC
-VOID
-PlatformSyncArmbianOnceOption (
-  VOID
-  )
-{
-  EFI_STATUS                    Status;
-  CONST CHAR16                  *Where;
-  EFI_BOOT_MANAGER_LOAD_OPTION  *BootOptions;
-  UINTN                         BootOptionCount;
-  UINTN                         Index;
-  BOOLEAN                       Listed;
-  BOOLEAN                       Default;
-  BOOLEAN                       OnlyOne;
-  BOOLEAN                       Active;
-  UINT8                         Kind;
-  UINT32                        Seen;
-  EFI_STATUS                    WriteStatus;
-  CHAR16                        System[64];
-  CHAR16                        Description[96];
-
-  if (!PlatformFvHasFile (&gRockchipArmbianOnceFileGuid)) {
-    return;
-  }
-
-  ArmbianOnceConnectSd ();
-  Status = PlatformProbeArmbianOnce (&Where);
-  if (!EFI_ERROR (Status)) {
-    PlatformFindUBootSystem ();
-  }
-
-
-  //
-  // A U-Boot on the SD card is named after the card, and after the system
-  // on it when the card says which ("SD card U-Boot (Armbian 26.11.0
-  // resolute)").  The others keep "Armbian (U-Boot)".
-  //
-  if (!EFI_ERROR (Status) && (Where != NULL) && (StrCmp (Where, L"the SD card") == 0)) {
-    if (!EFI_ERROR (ArmbianOnceSdSystemName (System, ARRAY_SIZE (System)))) {
-      UnicodeSPrint (Description, sizeof (Description), L"SD card U-Boot (%s)", System);
-    } else {
-      StrCpyS (Description, ARRAY_SIZE (Description), L"SD card U-Boot");
-    }
-  } else {
-    StrCpyS (Description, ARRAY_SIZE (Description), L"Armbian (U-Boot)");
-  }
-
-  Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
-  OnlyOne = !Default && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformDefaultWindowsIsAway () && !PlatformOsSetupPending ();
-
-  mArmbianLast = (BOOLEAN)(OnlyOne && !EFI_ERROR (Status));
-
-  Listed      = FALSE;
-  BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (IsFvFileOption (&BootOptions[Index], &gRockchipArmbianOnceFileGuid)) {
-      Listed = TRUE;
-      break;
-    }
-  }
-
-  EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
-
-  if (!EFI_ERROR (Status) && !Listed) {
-    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, Description, 0, NULL);
-  }
-
-  BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (!IsFvFileOption (&BootOptions[Index], &gRockchipArmbianOnceFileGuid)) {
-      continue;
-    }
-
-    if (EFI_ERROR (Status)) {
-      //
-      // Also takes it out of BootOrder.
-      //
-      EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
-      DEBUG ((DEBUG_INFO, "%a: Boot%04x removed: %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Status));
-      continue;
-    }
-
-    if (StrCmp (BootOptions[Index].Description, Description) != 0) {
-      FreePool (BootOptions[Index].Description);
-      BootOptions[Index].Description = AllocateCopyPool (StrSize (Description), Description);
-      if (BootOptions[Index].Description != NULL) {
-        WriteStatus = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
-        DEBUG ((DEBUG_INFO, "%a: Boot%04x renamed \"%s\": %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Description, WriteStatus));
-      }
-    }
-
-    Active = (BOOLEAN)((BootOptions[Index].Attributes & LOAD_OPTION_ACTIVE) != 0);
-    if (Active != (Default || OnlyOne)) {
-      BootOptions[Index].Attributes ^= LOAD_OPTION_ACTIVE;
-      WriteStatus                    = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
-      DEBUG ((
-        DEBUG_INFO,
-        "%a: Boot%04x made %a: %r\n",
-        __func__,
-        (UINT32)BootOptions[Index].OptionNumber,
-        Default ? "active (the default)" : OnlyOne ? "active (the only system)" : "inactive",
-        WriteStatus
-        ));
-    }
-
-    if (Default) {
-      PlatformMoveBootOptionToFront (BootOptions[Index].OptionNumber);
-    } else {
-      PlatformKeepOptionOffFront (BootOptions[Index].OptionNumber);
-    }
-  }
-
-  EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
-
-  DEBUG ((
-    DEBUG_INFO,
-    "%a: %a (%r)%s%s%a%a\n",
-    __func__,
-    EFI_ERROR (Status) ? "not listed" : "listed",
-    Status,
-    (Where != NULL) ? L", U-Boot on " : L"",
-    (Where != NULL) ? Where : L"",
-    (Status == EFI_NO_MEDIA) ? ", and no system for it on any disk" : "",
-    (!EFI_ERROR (Status) && Default) ? ", the default" : ""
-    ));
 }
 
 //
@@ -1445,6 +1041,7 @@ PlatformBootManagerBeforeConsole (
   VOID
   )
 {
+  PlatformInitSystems ();
 
   //
   // Signal EndOfDxe PI Event
@@ -1726,134 +1323,6 @@ BootDiscoveryPolicyHandler (
 }
 
 /**
-  Tell whether a boot option boots from the network.
-
-  @param[in] DevicePath  The boot option's device path.
-
-  @retval TRUE   The path has a MAC address node (PXE, HTTP boot).
-  @retval FALSE  Anything else.
-**/
-STATIC
-BOOLEAN
-PlatformIsNetworkBootOption (
-  IN EFI_DEVICE_PATH_PROTOCOL  *DevicePath
-  )
-{
-  EFI_DEVICE_PATH_PROTOCOL  *Node;
-
-  for (Node = DevicePath; (Node != NULL) && !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
-    if (  (DevicePathType (Node) == MESSAGING_DEVICE_PATH)
-       && (DevicePathSubType (Node) == MSG_MAC_ADDR_DP))
-    {
-      return TRUE;
-    }
-  }
-
-  return FALSE;
-}
-
-/**
-  How far back in BootOrder an option belongs: 0 where it is, 1 behind those
-  ("Armbian (U-Boot)" as the only system), 2 last (the network).
-**/
-STATIC
-UINTN
-PlatformBootOptionRank (
-  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
-  )
-{
-  if (PlatformIsNetworkBootOption (Option->FilePath)) {
-    return 2;
-  }
-
-  return (mArmbianLast && PlatformIsArmbianOnceOption (Option)) ? 1 : 0;
-}
-
-/**
-  Move network boot options behind every other boot option in BootOrder, and
-  "Armbian (U-Boot)" as the only system behind the other disks, keeping the
-  relative order inside each group.
-
-  EfiBootManagerRefreshAllBootOption() appends whatever it finds new to the end
-  of BootOrder.  The PXE option exists from the first boot, so a disk that shows
-  up later lands behind it: a USB stick plugged in afterwards, or the firmware's
-  own disk, whose description gains " [Fw]" once RkFvbDxe has identified it and
-  which is therefore deleted and added again as a "new" option.  On a network
-  with a boot server that is not a delay, it is a board that boots the network
-  image instead of the installed system.  Seen on the TaishanPi 3M on
-  2026-11-13: BootOrder was eMMC Boot 1, eMMC Boot 2, PXEv4, eMMC User Data
-  [Fw], and the board ended up in iPXE instead of Windows.
-
-  Variables written by an operating system at runtime are not kept on boards
-  whose store is on SD or eMMC, so the OS cannot put its own entry first
-  either.  Hence a fixed rule here: network boot is tried last.  It can still
-  be picked by hand from the Boot Manager.
-**/
-STATIC
-VOID
-PlatformDemoteBootOptions (
-  VOID
-  )
-{
-  EFI_STATUS                    Status;
-  EFI_BOOT_MANAGER_LOAD_OPTION  *BootOptions;
-  UINTN                         BootOptionCount;
-  UINT16                        *NewOrder;
-  UINTN                         Index;
-  UINTN                         Next;
-  UINTN                         Rank;
-  BOOLEAN                       Changed;
-
-  BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
-  if ((BootOptions == NULL) || (BootOptionCount < 2)) {
-    EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
-    return;
-  }
-
-  NewOrder = AllocatePool (BootOptionCount * sizeof (UINT16));
-  if (NewOrder == NULL) {
-    EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
-    return;
-  }
-
-  Next = 0;
-  for (Rank = 0; Rank <= 2; Rank++) {
-    for (Index = 0; Index < BootOptionCount; Index++) {
-      if (PlatformBootOptionRank (&BootOptions[Index]) == Rank) {
-        NewOrder[Next++] = (UINT16)BootOptions[Index].OptionNumber;
-      }
-    }
-  }
-
-  Changed = FALSE;
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (NewOrder[Index] != (UINT16)BootOptions[Index].OptionNumber) {
-      Changed = TRUE;
-      break;
-    }
-  }
-
-  if (Changed) {
-    Status = gRT->SetVariable (
-                    EFI_BOOT_ORDER_VARIABLE_NAME,
-                    &gEfiGlobalVariableGuid,
-                    EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
-                    BootOptionCount * sizeof (UINT16),
-                    NewOrder
-                    );
-    DEBUG ((
-      DEBUG_INFO,
-      "%a: moved the options for last behind the others in BootOrder: %r\n",
-      __FUNCTION__,
-      Status
-      ));
-  }
-
-  FreePool (NewOrder);
-  EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
-}
-
-/**
   Do the platform specific action after the console is ready
   Possible things that can be done in PlatformBootManagerAfterConsole:
   > Console post action:
@@ -1883,11 +1352,9 @@ PlatformBootManagerAfterConsole (
   // variable driver has connected the disk this firmware came from by now;
   // if not, it is looked at again below.
   //
-  PlatformUsbDiskAuto ();
+  SystemPickerUsbDiskAuto ();
 
   FirmwareVerLength = StrLen (PcdGetPtr (PcdFirmwareVersionString));
-
-  PlatformUsbDiskWatchKey ();
 
   //
   // First boot with a screen, on a board that offers Max: ask once which
@@ -1937,29 +1404,19 @@ PlatformBootManagerAfterConsole (
   // refresh Boot order for newly discovered boot devices
   //
   BootDiscoveryPolicyHandler ();
-  PlatformUsbDiskAuto ();
+  SystemPickerUsbDiskAuto ();
 
   //
   // Disks are connected and the boot manager has not read the options yet.
-  // Windows first, without what is left over from a replaced system, then the
-  // default entry to the front of BootOrder (DefaultBoot.c); Armbian once is
-  // kept off the front behind it, or put in front of it when it is the default.
+  // The systems get their entries, the default one first (SystemPickerLib).
   //
-  PlatformSyncWindowsBootOptions ();
-  PlatformDeleteGoneBootOptions ();
-  PlatformApplyDefaultBootEntry ();
-  PlatformSyncArmbianOnceOption ();
+  PlatformFindSystems ();
 
   //
   // Devices are connected; the boot timeout has not started yet.  Work that
   // should overlap it rather than delay it starts here (NetworkTimeSyncDxe).
   //
   EfiEventGroupSignal (&gRockchipEventPlatformBmDevicesConnectedGuid);
-
-  //
-  // Local media before the network, whatever order the options were found in.
-  //
-  PlatformDemoteBootOptions ();
 
   //
   // On ARM, there is currently no reason to use the phased capsule
@@ -2040,21 +1497,10 @@ PlatformBootManagerAfterConsole (
   }
 
   //
-  // The "Boot Settings" page, for Setup, which the picker can open too.
+  // Last: "Boot Settings", and with two systems or more the list, which takes
+  // the place of the countdown.
   //
-  PlatformInstallBootSettings ();
-
-  //
-  // Last: BootOrder is final for this boot unless someone changes it in
-  // setup or the Shell, which then sets the default (DefaultBoot.c).
-  //
-  PlatformWatchDefaultBootEntry ();
-
-  //
-  // With two systems or more, the picker (OsPicker.c) takes the place of
-  // the countdown: it starts the choice, or the default, from here.
-  //
-  PlatformPickOs ();
+  SystemPickerRun ();
 }
 
 /**
@@ -2165,76 +1611,6 @@ PlatformBmUpdateProgress (
   return EFI_SUCCESS;
 }
 
-STATIC BOOLEAN  mNoticeDrawn;
-
-/**
-  PlatformPickerNotice () in one line above the boot prompt, or else the key
-  for USB disk mode where the firmware has it.  Drawn once: the progress bar
-  clears only its own lines.
-**/
-STATIC
-VOID
-PlatformBmDrawNotice (
-  VOID
-  )
-{
-  EFI_GRAPHICS_OUTPUT_PROTOCOL         *GraphicsOutput;
-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  Black;
-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL_UNION  Color;
-  CHAR16                               *Text;
-  UINTN                                Index;
-  UINTN                                Width;
-  UINTN                                Cell;
-  UINT32                               SizeOfX;
-  UINT32                               SizeOfY;
-
-  if (mNoticeDrawn) {
-    return;
-  }
-
-  mNoticeDrawn = TRUE;
-  Color.Raw    = 0x00FFFF00;
-  Text         = PlatformPickerNotice ();
-  if ((Text == NULL) && PlatformUsbDiskBuilt () && (PlatformBmStrings () != NULL)) {
-    Color.Raw = 0x00C0C0C0;
-    Text      = HiiGetString (PlatformBmStrings (), STRING_TOKEN (STR_USB_DISK_HINT), NULL);
-  }
-
-  if (Text == NULL) {
-    return;
-  }
-
-  if (!EFI_ERROR (gBS->HandleProtocol (gST->ConsoleOutHandle, &gEfiGraphicsOutputProtocolGuid, (VOID **)&GraphicsOutput))) {
-    SizeOfX = GraphicsOutput->Mode->Info->HorizontalResolution;
-    SizeOfY = GraphicsOutput->Mode->Info->VerticalResolution;
-    Width   = 0;
-    Cell    = EFI_GLYPH_WIDTH;
-    for (Index = 0; Text[Index] != L'\0'; Index++) {
-      if (Text[Index] == WIDE_CHAR) {
-        Cell = 2 * EFI_GLYPH_WIDTH;
-      } else if (Text[Index] == NARROW_CHAR) {
-        Cell = EFI_GLYPH_WIDTH;
-      } else {
-        Width += Cell;
-      }
-    }
-
-    Black.Raw = 0x00000000;
-    if (SizeOfY * 48 / 50 > 3 * EFI_GLYPH_HEIGHT) {
-      PrintXY (
-        (SizeOfX > Width) ? (SizeOfX - Width) / 2 : 0,
-        SizeOfY * 48 / 50 - 2 * EFI_GLYPH_HEIGHT - 6,
-        &Color.Pixel,
-        &Black.Pixel,
-        L"%s",
-        Text
-        );
-    }
-  }
-
-  FreePool (Text);
-}
-
 /**
   This function is called each second during the boot manager waits the
   timeout.
@@ -2254,9 +1630,8 @@ PlatformBootManagerWaitCallback (
 
   Timeout = PcdGet16 (PcdPlatformBootTimeOut);
 
-  if (PlatformUsbDiskKey ()) {
+  if (SystemPickerCountdownKey ()) {
     BootLogoEnableLogo ();
-    mNoticeDrawn = FALSE;
   }
 
   Black.Raw = 0x00000000;
@@ -2274,7 +1649,7 @@ PlatformBootManagerWaitCallback (
     Print (L".");
   }
 
-  PlatformBmDrawNotice ();
+  SystemPickerDrawNotice ();
 }
 
 /**

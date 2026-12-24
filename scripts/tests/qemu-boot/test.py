@@ -620,7 +620,7 @@ ARMBIAN_DEFAULT = [("DefaultBootOs", b"\5", FORMSET)]
 def armbian_gone(m):
     """2026-12-24: Windows was written over Armbian, the U-Boot and the default stayed."""
     m.start()
-    m.expect(r"PlatformSyncArmbianOnceOption: not listed \(No Media\), U-Boot on the eMMC slot, and no system for it")
+    m.expect(r"PlatformSyncArmbianOnceOption: not listed \(No Media\), and no system for it on any disk")
     m.expect(r"PlatformPickOs: not shown \(1 systems\)")
     m.expect("TESTLOADER: volume Windows 11")
 
@@ -629,7 +629,7 @@ def armbian_gone(m):
       disks=lambda m: [emmc(windows(m, "Windows 11"), Partition(ARMBIAN, kind=LINUX))])
 def armbian_there(m):
     m.start()
-    m.expect(r"PlatformSyncArmbianOnceOption: listed \(Success\), U-Boot on the eMMC slot, the default")
+    m.expect(r"PlatformSyncArmbianOnceOption: listed \(Success\), the default")
     m.expect(r"PlatformPickOs: 2 systems, default 0")
     m.expect(r"1\. Linux \(eMMC\)")                      # nothing says Armbian
     m.expect("Request written")
@@ -640,7 +640,7 @@ def armbian_there(m):
       disks=lambda m: [emmc(windows(m, "Windows 11")), Disk("nvme", [Partition({"boot.scr": b"x"}, kind=LINUX)])])
 def armbian_other_disk(m):
     m.start()
-    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+    m.expect(r"listed \(Success\), the default")
 
 
 @case("armbian-unreadable", variables=ARMBIAN_DEFAULT, disks=lambda m: [
@@ -649,7 +649,7 @@ def armbian_unreadable(m):
     """A Linux file system the firmware cannot open may be an Armbian."""
     m.start()
     m.expect("a Linux file system that cannot be read here")
-    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+    m.expect(r"listed \(Success\), the default")
 
 
 @case("armbian-slow", variables=ARMBIAN_DEFAULT, disks=lambda m: [
@@ -658,7 +658,7 @@ def armbian_slow(m):
     m.start()
     m.expect("no system for U-Boot, waiting for a slow disk")
     m.plug(1)
-    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default")
+    m.expect(r"listed \(Success\), the default")
 
 
 @case("armbian-only", disks=lambda m: [emmc(Partition(ARMBIAN, kind=LINUX))])
@@ -758,6 +758,68 @@ for shown, setup in (
                      "look-armbian-%s-%s-%s" % (shown, language, "default" if default else "second"),
                      disks=lambda m: [emmc(windows(m, "Windows 11")), on("nvme")], picker_timeout=20,
                      variables=ARMBIAN_DEFAULT if default else [], language=code, **setup)
+
+
+# ---- "Start Last System Again" ----
+
+def with_armbian(m):
+    return [emmc(windows(m, "Windows 11"), armbian(bootable=True))]
+
+
+START_LAST = [("StartLast", b"\1", FORMSET)]
+
+
+def pick(m, name):
+    m.expect(SHOWN % 2, timeout=40)
+    m.send(m.expect(r"(\d)\. " + name).group(1))
+
+
+@case("start-last-off", disks=with_armbian, picker_timeout=4)
+def start_last_off(m):
+    """As it comes: a restart of Armbian goes to the default."""
+    m.start()
+    pick(m, r"Armbian \(eMMC\)")
+    m.expect("Request written")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40, refuse="is the last system now")
+
+
+@case("start-last-armbian", disks=with_armbian, picker_timeout=4, variables=START_LAST)
+def start_last_armbian(m):
+    m.start()
+    pick(m, r"Armbian \(eMMC\)")
+    m.expect(r'"Armbian \(U-Boot\)" is the last system now: Success')
+    m.expect("Request written")
+    # it restarts itself: again Armbian, and nothing more is stored
+    m.expect(r'starting Boot[0-9A-F]+ "Armbian \(eMMC\)" \(the default\)', timeout=40)
+    m.expect("Request written", refuse="is the last system now")
+    # Windows is chosen: from then on Windows
+    pick(m, "Windows 11")
+    m.expect(r'"Windows 11" is the last system now: Success')
+    m.expect("TESTLOADER: done")
+    m.qmp("system_reset")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40)
+
+
+@case("start-last-windows", disks=with_armbian, picker_timeout=4, variables=START_LAST + ARMBIAN_DEFAULT)
+def start_last_windows(m):
+    """Windows restarts for an update, and Armbian is the default."""
+    m.start()
+    pick(m, "Windows 11")
+    m.expect("TESTLOADER: done")
+    m.qmp("system_reset")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)', timeout=40)
+
+
+@case("start-last-two-windows", systems=2, picker_timeout=4, variables=START_LAST)
+def start_last_two_windows(m):
+    m.start()
+    first = int(m.expect(r"PlatformPickOs: 2 systems, default (\d)").group(1))
+    name = m.expect(r"%d\. (Windows \d) \(" % (2 - first)).group(1)
+    m.send(str(2 - first))
+    started(m, name)
+    m.qmp("system_reset")
+    m.expect("the system that ran last instead of the default", timeout=40)
+    m.expect(r'starting Boot[0-9A-F]+ "%s \(\w+\)" \(the default\)' % name)
 
 
 # ---- Display Mode: 15 is 1920x1080, 19 is 2560x1440 (VarStoreData.h) ----

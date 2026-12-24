@@ -14,6 +14,7 @@ dsc_roots = [".", "third_party/edk2-extras"]
 dec = ["Silicon/Rockchip/*.dec", "Silicon/Rockchip/RK3576/*.dec", "Silicon/Rockchip/RK3588/*.dec", "third_party/edk2-extras/ExtrasPkg/ExtrasPkg.dec"]
 headers = [
   "Silicon/Rockchip/Include/*.h", "Silicon/Rockchip/Include/Guid/*.h",
+  "third_party/edk2-extras/ExtrasPkg/Include/Guid/*.h",
   "Silicon/Rockchip/RK3576/Include/*.h", "Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/*.h",
   "Silicon/Rockchip/Drivers/NetworkStackConfigDxe/*.h", "Silicon/Rockchip/Drivers/DebugReportDxe/*.h",
 ]
@@ -49,10 +50,10 @@ items = [
 ]
 [[section]]
 title = { en = "Boot Settings", zh = "启动设置" }
-vfr = "Silicon/Rockchip/Library/PlatformBootManagerLib/BootSettingsVfr.vfr"
-uni = ["Silicon/Rockchip/Library/PlatformBootManagerLib/PlatformBmStrings.uni"]
+vfr = "third_party/edk2-extras/ExtrasPkg/Library/SystemPickerLib/BootSettingsVfr.vfr"
+uni = ["third_party/edk2-extras/ExtrasPkg/Library/SystemPickerLib/SystemPickerStrings.uni"]
 driver = ["Silicon/Rockchip/RK3576/Drivers/RK3576Dxe/*.c"]
-variables = { "BootSettings.BootStyle" = "BootStyle", "BootSettings.PickerTimeout" = "OsPickerTimeout" }
+variables = { "BootSettings.BootStyle" = "BootStyle", "BootSettings.PickerTimeout" = "OsPickerTimeout", "BootSettings.StartLast" = "StartLast" }
 [[section.extra]]
 after = "BootSettings.BootStyle"
 key = "DefaultSystem"
@@ -167,6 +168,12 @@ when_en = "The wrong system starts by itself."
 when_zh = "自动启动的不是你要的系统时。"
 default_en = "the first system in the boot order"
 default_zh = "启动顺序里的第一个系统"
+
+[text."BootSettings.StartLast"]
+what_en = "**On**: when you choose nothing, the system that ran last starts instead of the default. A system that restarts itself comes back, also after a power off."
+what_zh = "**开启**：不选择时启动上次运行的系统，不是默认系统。系统自己重启后会回到它，关机再开机也一样。"
+when_en = "Updates or the first start of Armbian restart the board and it then starts the other system."
+when_zh = "更新或第一次启动 Armbian 时板子自己重启，然后进了另一个系统时。"
 
 [text."BootSettings.PickerTimeout"]
 what_en = "How many seconds the list waits, 1 to 30."

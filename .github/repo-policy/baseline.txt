@@ -23,7 +23,6 @@ scripts/setup-host.sh
 scripts/test_emmc_fit.py
 scripts/test_features.py
 scripts/test_kd_bugcheck.py
-scripts/tests/bcd-host/Makefile
 scripts/tests/bootprogress-host/Makefile
 scripts/tests/osk-toggle-host/Makefile
 scripts/tests/usbpd-host/Makefile

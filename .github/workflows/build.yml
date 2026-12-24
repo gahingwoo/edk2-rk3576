@@ -20,8 +20,7 @@ on:
 
 jobs:
   # Code that can be checked without a board: the USB PD and DisplayPort
-  # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), the BCD reader
-  # that names the Windows boot option (WindowsBcd.h), the OS identification
+  # Alt Mode messages of Rk3576Fusb302Lib (UsbPdDp.h), the OS identification
   # at ExitBootServices (PeIdentify.h) and the device tree fix-ups
   # (FdtPlatformFixups.h).
   host-tests:
@@ -30,8 +29,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: USB PD / DP Alt Mode messages (UsbPdDp.h)
         run: make -C scripts/tests/usbpd-host run
-      - name: Windows BCD reader (WindowsBcd.h)
-        run: make -C scripts/tests/bcd-host run
       - name: Boot progress bar spans the screen (BootProgress.h)
         run: make -C scripts/tests/bootprogress-host run
       - name: On-screen keyboard toggle in the corner (ToggleLayout.h)

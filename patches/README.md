@@ -289,7 +289,7 @@ description. The "Device Path : " label of the help is translated too.
 On top of 0016 (same file). The front page lists the formsets of class
 `gEfiIfrFrontPageGuid` in the order they were registered. A formset that
 also has class `gEfiIfrBootMaintenanceGuid` (the platform's "Boot
-Settings", PlatformBootManagerLib `BootSettingsVfr.vfr`) is now listed first;
+Settings", edk2-extras `BootSettingsVfr.vfr`) is now listed first;
 the others keep their order.
 
 ### `0023-BootMaintenanceManagerUiLib-boot-settings-first-and-Advanced-Boot-Options.patch`
