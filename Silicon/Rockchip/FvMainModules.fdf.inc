@@ -174,6 +174,11 @@
   # USB controllers installer
   INF Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.inf
 
+!if $(POWER_KEY_ENABLE) == TRUE
+  # The power key switches the board off (third_party/edk2-extras)
+  INF ExtrasPkg/Drivers/PowerKeyDxe/PowerKeyDxe.inf
+!endif
+
 !if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode (third_party/edk2-extras)
   INF ExtrasPkg/Drivers/UsbDiskModeDxe/UsbDiskModeDxe.inf

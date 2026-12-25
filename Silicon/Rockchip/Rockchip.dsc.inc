@@ -88,6 +88,15 @@
 !endif
   DEFINE USB_DISK_VENDOR_ID             = 0x1d6b
   DEFINE USB_DISK_PRODUCT_ID            = 0x0104
+  #
+  # The power key held for a second switches the board off, in the firmware
+  # too (third_party/edk2-extras PowerKeyDxe).  On in the .dsc of a board with
+  # a key on the PWRON pin of an RK806 at PcdRk806I2cBase: CM5-IO and ROCK 4D.
+  # The TaishanPi 3M has no such key.
+  #
+!ifndef POWER_KEY_ENABLE
+  DEFINE POWER_KEY_ENABLE               = FALSE
+!endif
 !ifndef RK_X86_EMULATOR_ENABLE
   DEFINE RK_X86_EMULATOR_ENABLE         = TRUE
 !endif
@@ -736,6 +745,12 @@ FspiLib|Silicon/Rockchip/Library/FspiLib/FspiLib.inf
       gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|$(DEBUG_PRINT_ERROR_LEVEL_NO_INFO)
 !endif
   }
+!if $(POWER_KEY_ENABLE) == TRUE
+  ExtrasPkg/Drivers/PowerKeyDxe/PowerKeyDxe.inf {
+    <LibraryClasses>
+      PowerKeyPmicLib|Silicon/Rockchip/RK3576/Library/PowerKeyPmicLib/PowerKeyPmicLib.inf
+  }
+!endif
 !if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode (third_party/edk2-extras, docs/dev/usb-disk-mode.md): shows
   # nothing unless UsbHcd installs a port, PcdUsbDevicePortConnector.

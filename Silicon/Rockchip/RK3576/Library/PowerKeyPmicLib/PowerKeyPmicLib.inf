@@ -1,0 +1,40 @@
+## @file
+#  edk2-extras' PowerKeyDxe reaches the RK806 on I2C.
+#
+#  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = PowerKeyPmicLib
+  FILE_GUID                      = 0b9e6a57-2c1d-4d86-b7f3-61a4c8e05d29
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PowerKeyPmicLib|DXE_DRIVER
+
+[Sources]
+  PowerKeyPmicLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ExtrasPkg/ExtrasPkg.dec
+  Silicon/Rockchip/RockchipPkg.dec
+  Silicon/Rockchip/RK3576/RK3576.dec
+
+[LibraryClasses]
+  IoLib
+  MemoryAllocationLib
+  PcdLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiI2cMasterProtocolGuid             ## CONSUMES
+  gRockchipI2cMasterProtocolGuid        ## CONSUMES
+
+[FixedPcd]
+  gRK3576TokenSpaceGuid.PcdRk806I2cAddress
+  gRK3576TokenSpaceGuid.PcdRk806I2cBase
+  gRK3576TokenSpaceGuid.PcdRk806I2cBus

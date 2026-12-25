@@ -57,6 +57,10 @@
   # Storage devices
   DEFINE RK_SD_ENABLE            = TRUE
   DEFINE RK_EMMC_ENABLE          = TRUE   # HS400ES not implemented in UEFI SDHCI; HS400 disabled via PCD below
+  # SW4 "PWR_KEY" on the RK806: held for a second it switches the board off.
+!ifndef POWER_KEY_ENABLE
+  DEFINE POWER_KEY_ENABLE        = TRUE
+!endif
   DEFINE RK_NOR_FLASH_ENABLE     = TRUE
   DEFINE RK_FVB_ENABLE           = TRUE
   # The battery-backed RTC: LK8563S (U2405) at 0x51 on I2C2, on the CM5

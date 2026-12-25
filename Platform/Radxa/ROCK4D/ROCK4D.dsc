@@ -44,6 +44,10 @@
   # PHY/IO mux retained from SPL; UEFI only ungates clocks + reads CD GPIO.
   DEFINE RK_SD_ENABLE            = TRUE
   DEFINE RK_EMMC_ENABLE          = FALSE  # ROCK 4D has no onboard eMMC; avoids 3-min Cmd0 timeout
+  # SW1 on the RK806: held for a second it switches the board off.
+!ifndef POWER_KEY_ENABLE
+  DEFINE POWER_KEY_ENABLE        = TRUE
+!endif
   DEFINE RK_NOR_FLASH_ENABLE     = TRUE
   # FVB / NV-Variable stack enabled.
   # PcdRkAtagsBase=0 prevents the ATAGS bus-fault (BL31 TZASC on RK3576).
