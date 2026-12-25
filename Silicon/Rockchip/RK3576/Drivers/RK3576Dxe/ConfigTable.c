@@ -25,6 +25,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "ConfigTable.h"
+#include "SettingStored.h"
 
 typedef struct {
   UINT32    Id;
@@ -98,7 +99,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet32S (PcdConfigTableMode, FixedPcdGet32 (PcdConfigTableModeDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -114,7 +115,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status) || !IsAcpiPcieEcamCompatModeSupported (Var32)) {
     Status = PcdSet32S (PcdAcpiPcieEcamCompatMode, FixedPcdGet32 (PcdAcpiPcieEcamCompatModeDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -130,7 +131,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -142,7 +143,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status) || (Var8 > ACPI_FAN_MODE_MAX)) {
     Status = PcdSet8S (PcdAcpiFanControl, FixedPcdGet8 (PcdAcpiFanControlDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -161,7 +162,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiCpuIdleStates, FixedPcdGet8 (PcdAcpiCpuIdleStatesDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -177,7 +178,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status) || (Var8 > ACPI_GPU_ONCE)) {
     Status = PcdSet8S (PcdAcpiGpu, FixedPcdGet8 (PcdAcpiGpuDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -193,7 +194,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -205,7 +206,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiNpu, FixedPcdGet8 (PcdAcpiNpuDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -221,7 +222,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiVdec, FixedPcdGet8 (PcdAcpiVdecDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -237,7 +238,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -249,7 +250,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiSdioWifi, FixedPcdGet8 (PcdAcpiSdioWifiDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -265,7 +266,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -277,7 +278,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdUsbcDp, FixedPcdGet8 (PcdUsbcDpDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -293,7 +294,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -305,7 +306,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdPin40Uart, FixedPcdGet8 (PcdPin40UartDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   Size   = sizeof (UINT8);
@@ -318,7 +319,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdPin40RhProxy, FixedPcdGet8 (PcdPin40RhProxyDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -334,7 +335,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiHibernate, FixedPcdGet8 (PcdAcpiHibernateDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -351,7 +352,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdHwWatchdog, FixedPcdGet8 (PcdHwWatchdogDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -367,7 +368,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -379,7 +380,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiPwrKey, FixedPcdGet8 (PcdAcpiPwrKeyDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -394,7 +395,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -406,7 +407,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiLeds, FixedPcdGet8 (PcdAcpiLedsDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -422,7 +423,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -434,7 +435,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiSaradc, FixedPcdGet8 (PcdAcpiSaradcDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -449,7 +450,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -461,7 +462,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiVenc, FixedPcdGet8 (PcdAcpiVencDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -476,7 +477,7 @@ SetupConfigTableVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
@@ -488,7 +489,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdAcpiUsbcPort, FixedPcdGet8 (PcdAcpiUsbcPortDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -508,7 +509,7 @@ SetupConfigTableVariables (
                     sizeof (CompatModeSupported),
                     &CompatModeSupported
                     );
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
 
     if (CompatModeSupported &&
         (FirstFdtCompatModeSupported == FDT_COMPAT_MODE_UNSUPPORTED))
@@ -535,7 +536,7 @@ SetupConfigTableVariables (
     }
 
     Status = PcdSet32S (PcdFdtCompatMode, FdtCompatModeDefault);
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -551,7 +552,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdFdtForceGop, FixedPcdGet8 (PcdFdtForceGopDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -567,7 +568,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdFdtSupportOverrides, FixedPcdGet8 (PcdFdtSupportOverridesDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -583,7 +584,7 @@ SetupConfigTableVariables (
                   );
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdFdtOverrideFixup, FixedPcdGet8 (PcdFdtOverrideFixupDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -606,7 +607,7 @@ SetupConfigTableVariables (
       Status = PcdSetPtrS (PcdFdtOverrideBasePath, &Size, &FdtOverridePath);
     }
 
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -629,6 +630,6 @@ SetupConfigTableVariables (
       Status = PcdSetPtrS (PcdFdtOverrideOverlayPath, &Size, &FdtOverridePath);
     }
 
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }

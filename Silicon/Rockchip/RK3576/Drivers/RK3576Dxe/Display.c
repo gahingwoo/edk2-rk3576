@@ -28,6 +28,7 @@
 #include "RK3576DxeFormSetGuid.h"
 #include "Display.h"
 #include "DisplayModeMigrate.h"
+#include "SettingStored.h"
 
 STATIC VOID  *mTextInExInstallRegistration;
 
@@ -62,7 +63,7 @@ InitializeDisplayVariables (
   }
 
   Status = PcdSet32S (PcdDisplayConnectorsMask, ConnectorsMask);
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   if (ConnectorsMask == 0) {
     return EFI_UNSUPPORTED;
@@ -97,7 +98,7 @@ InitializeDisplayVariables (
                     Size,
                     PcdData
                     );
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
 
     ZeroMem (&Stored, sizeof (Stored));
     ZeroMem (&ModePreset, sizeof (ModePreset));
@@ -183,7 +184,7 @@ InitializeDisplayVariables (
                     Size,
                     PcdData
                     );
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
 
     Status = !Reset ? gRT->GetVariable (
                              L"DisplayModeCustom",
@@ -199,7 +200,7 @@ InitializeDisplayVariables (
     if (EFI_ERROR (Status) || (Size != sizeof (ModeCustom))) {
       Size   = sizeof (ModeCustom);
       Status = PcdSetPtrS (PcdDisplayModeCustom, &Size, PcdData);
-      ASSERT_EFI_ERROR (Status);
+      SETTING_STORED (Status);
     }
   }
 
@@ -249,7 +250,7 @@ InitializeDisplayVariables (
 
     Size   = sizeof (ConnectorsPriority);
     Status = PcdSetPtrS (PcdDisplayConnectorsPriority, &Size, &ConnectorsPriority);
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -265,7 +266,7 @@ InitializeDisplayVariables (
                            ) : EFI_NOT_FOUND;
   if (EFI_ERROR (Status)) {
     Status = PcdSetBoolS (PcdDisplayForceOutput, FixedPcdGetBool (PcdDisplayForceOutputDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -281,7 +282,7 @@ InitializeDisplayVariables (
                            ) : EFI_NOT_FOUND;
   if (EFI_ERROR (Status)) {
     Status = PcdSetBoolS (PcdDisplayDuplicateOutput, FixedPcdGetBool (PcdDisplayDuplicateOutputDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -297,7 +298,7 @@ InitializeDisplayVariables (
                            ) : EFI_NOT_FOUND;
   if (EFI_ERROR (Status)) {
     Status = PcdSet16S (PcdDisplayRotation, FixedPcdGet16 (PcdDisplayRotationDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -313,7 +314,7 @@ InitializeDisplayVariables (
                            ) : EFI_NOT_FOUND;
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdHdmiSignalingMode, FixedPcdGet8 (PcdHdmiSignalingModeDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   //
@@ -331,7 +332,7 @@ InitializeDisplayVariables (
                            ) : EFI_NOT_FOUND;
   if (EFI_ERROR (Status)) {
     Status = PcdSet8S (PcdDisplayBrightness, FixedPcdGet8 (PcdDisplayBrightnessDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   DEBUG ((DEBUG_INFO, "RK3576Dxe: Display ConnectorsMask=0x%08x, %u connector(s)\n",

@@ -85,6 +85,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "CpuMaxFreq.h"
+#include "SettingStored.h"
 
 //
 // RK806 (include/linux/mfd/rk808.h, drivers/regulator/rk808-regulator.c)
@@ -535,13 +536,13 @@ RK3576CpuMaxFreqSetupVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (L"CpuMaxFreq", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > CPU_MAX_FREQ_MAX)) {
     Status = PcdSet8S (PcdCpuMaxFreq, FixedPcdGet8 (PcdCpuMaxFreqDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }
 

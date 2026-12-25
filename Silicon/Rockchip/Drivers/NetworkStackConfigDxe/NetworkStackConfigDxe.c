@@ -170,6 +170,12 @@ NetworkStackConfigInitialize (
                   &Config
                   );
   if (EFI_ERROR (Status)) {
+    //
+    // GetVariable sets Size to the stored variable's when that one is
+    // larger: the defaults are written with their own size.  A write that
+    // fails (full variable store) is no reason to stop; the defaults apply.
+    //
+    Size   = sizeof (NETWORK_STACK_CONFIG_VARSTORE_DATA);
     Status = gRT->SetVariable (
                     NETWORK_STACK_CONFIG_DATA_VAR_NAME,
                     &gNetworkStackConfigFormSetGuid,
@@ -177,7 +183,9 @@ NetworkStackConfigInitialize (
                     Size,
                     &Config
                     );
-    ASSERT_EFI_ERROR (Status);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: the defaults were not stored: %r\n", __func__, Status));
+    }
   }
 
   NetworkStackConfigApply (&Config);

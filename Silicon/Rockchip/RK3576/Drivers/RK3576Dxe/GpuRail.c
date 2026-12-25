@@ -84,6 +84,7 @@
 
 #include "RK3576DxeFormSetGuid.h"
 #include "GpuRail.h"
+#include "SettingStored.h"
 
 STATIC_ASSERT (sizeof (GPU_RAIL_REPORT) == 32, "GpuRail layout is shared with the Windows driver");
 
@@ -833,12 +834,12 @@ RK3576GpuRailSetupVariables (
                   sizeof (Var8),
                   &Var8
                   );
-  ASSERT_EFI_ERROR (Status);
+  SETTING_STORED (Status);
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (L"GpuRail775", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > GPU_RAIL_775_ON)) {
     Status = PcdSet8S (PcdGpuRail775, FixedPcdGet8 (PcdGpuRail775Default));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }

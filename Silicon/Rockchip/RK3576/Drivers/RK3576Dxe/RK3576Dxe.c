@@ -45,6 +45,7 @@
 #include "Display.h"
 #include "ComboPhy.h"
 #include <Guid/BootSettingsFormSet.h>
+#include "SettingStored.h"
 
 extern UINT8  RK3576DxeHiiBin[];
 extern UINT8  RK3576DxeStrings[];
@@ -347,7 +348,7 @@ SetupScreenshotVariables (
   Status = gRT->GetVariable (L"ScreenshotTarget", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > SCREENSHOT_TARGET_INTERNAL)) {
     Status = PcdSet8S (PcdScreenshotTarget, FixedPcdGet8 (PcdScreenshotTargetDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }
 
@@ -369,7 +370,7 @@ SetupNetworkTimeSyncVariables (
   Status = gRT->GetVariable (L"NetworkTimeSync", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > 1)) {
     Status = PcdSet8S (PcdNetworkTimeSync, FixedPcdGet8 (PcdNetworkTimeSyncDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }
 
@@ -395,14 +396,14 @@ SetupDefaultBootOsVariables (
   Status = gRT->GetVariable (L"DefaultBootOs", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || ((Var8 > 5) && (Var8 != 255))) {
     Status = PcdSet8S (PcdDefaultBootOs, FixedPcdGet8 (PcdDefaultBootOsDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   Size   = sizeof (Var8);
   Status = gRT->GetVariable (L"OsPickerTimeout", &gRK3576DxeFormSetGuid, NULL, &Size, &Var8);
   if (EFI_ERROR (Status) || (Var8 > 30)) {
     Status = PcdSet8S (PcdOsPickerTimeout, FixedPcdGet8 (PcdOsPickerTimeoutDefault));
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 
   Size   = sizeof (Var8);
@@ -416,7 +417,7 @@ SetupDefaultBootOsVariables (
                     sizeof (Var8),
                     &Var8
                     );
-    ASSERT_EFI_ERROR (Status);
+    SETTING_STORED (Status);
   }
 }
 

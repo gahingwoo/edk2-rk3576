@@ -48,6 +48,7 @@ run() {     # name, command...
 
 WORDS=("$@")
 run fwcheck-sources python3 "$HERE/fwcheck/sources.py"
+run assert-on-write python3 "$HERE/assert-on-write.py"
 run fwcheck-acpi    python3 "$HERE/fwcheck/acpi.py" check
 for mk in "$HERE"/*/Makefile Silicon/Rockchip/*/*/HostTest/Makefile; do
     [ -f "$mk" ] || continue
