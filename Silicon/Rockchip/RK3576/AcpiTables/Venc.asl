@@ -8,8 +8,8 @@
  *  CLKGATE_CON(51); rst-rk3576.c SOFTRST_CON(51); pm-domains.c
  *  rk3576_pm_domains[RK3576_PD_VEPU0], a child of PD_VI (rk3576.dtsi).
  *
- *  Installed only with "Video encoder" on in setup (PcdAcpiVenc, off by
- *  default).  _STA powers the domains the first time, in the order
+ *  Installed only with "Video encoder" on in setup (PcdAcpiVenc; the
+ *  board's PcdAcpiVencDefault, on for the TaishanPi 3M).  _STA powers the domains the first time, in the order
  *  RK3576Dxe's Vdec.c does it for PD_VDEC.
  *
  *  Rates: aclk 396 MHz (GPLL 1188 / 3), core 702 MHz (SPLL), the ones of the

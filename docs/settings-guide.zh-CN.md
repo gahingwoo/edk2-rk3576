@@ -112,7 +112,7 @@
 | **电源键（实验性）**<br>Power button (experimental) | 只有 CM5-IO 和 ROCK 4D 有。让短按电源键在 Windows 里起作用。 | 禁用 | 想用按键关机或睡眠时。 |
 | **板载指示灯（实验性）**<br>Board LEDs (experimental) | 让 Windows 驱动控制板上的指示灯。 | 禁用 | 想要心跳灯或硬盘灯时。 |
 | **ADC 按键（实验性）**<br>ADC keys (experimental) | 只有 TaishanPi 3M 有。把 Recovery 键当作 Windows 的电源键：按住 4 秒才有作用，短按没有作用。 | 启用 | 不希望按这个键影响 Windows 时禁用。 |
-| **视频编码器（实验性）**<br>Video encoder (experimental) | 只有 TaishanPi 3M 有。为 Windows 驱动 rkvenc 打开 H.264 视频编码器。 | 禁用 | 装了这个驱动、想用硬件编码视频时。 |
+| **视频编码器（实验性）**<br>Video encoder (experimental) | 只有 TaishanPi 3M 有。为 Windows 驱动 rkvenc 打开 H.264 视频编码器。 | 启用 | 装了这个驱动、想用硬件编码视频时。 |
 | **USB-C 接口驱动（实验性）**<br>USB-C port driver (experimental) | 只有 TaishanPi 3M 有。让 Windows 驱动 rkusbcpd 控制 USB-C 接口的 5 V 供电。 | 禁用 | 装了这个驱动、想在 Windows 运行时插 USB-C 硬盘时。启用后 Windows 不会把时间写进板子的时钟。 |
 | **兼容模式**<br>Compatibility Mode | Linux 得到哪种设备树：**主线**用于普通内核，**厂商**用于 Rockchip 的 6.1 内核。 | TaishanPi 3M、CM5-IO: 主线（不能改）<br>ROCK 4D: 主线 | 只有 ROCK 4D 使用 Rockchip 或 Radxa 的 6.1 内核时才改。其他板子只有**主线**。 |
 | **强制使用 UEFI GOP 显示**<br>Force UEFI GOP Display | Linux 沿用固件的画面，不自己控制屏幕。 | 禁用 | Linux 启动后黑屏，说明内核太旧、没有显示驱动。启用后较慢，也不能换分辨率。 |

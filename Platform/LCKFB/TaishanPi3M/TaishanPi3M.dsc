@@ -305,8 +305,9 @@
   # option "ADC keys", on by default, and the converter clock
   # (1 MHz from xin24m) set only when that option is on.
   gRK3576TokenSpaceGuid.PcdAcpiSaradcSupported|TRUE
-  # H.264 encoder and the USB-C port chip for Windows, both off by default.
+  # H.264 encoder (on by default) and the USB-C port chip (off) for Windows.
   gRK3576TokenSpaceGuid.PcdAcpiVencSupported|TRUE
+  gRK3576TokenSpaceGuid.PcdAcpiVencDefault|1
   gRK3576TokenSpaceGuid.PcdAcpiUsbcPortSupported|TRUE
   gRK3576TokenSpaceGuid.PcdAcpiSaradcDefault|1
   gRK3576TokenSpaceGuid.PcdRk3576SaradcClockInit|TRUE
