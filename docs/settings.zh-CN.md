@@ -22,7 +22,7 @@
 | Device Manager > Network Stack Configuration | HTTP 启动 | `NetworkStackConfigData` @4 | Disabled, Enabled | Disabled | Disabled | Disabled |
 | Boot Settings | 开机方式 | `BootStyle` | 快速启动（选择系统）, 常规启动 | 快速启动（选择系统） | 快速启动（选择系统） | 快速启动（选择系统） |
 | Boot Settings | 默认系统 | `DefaultBootOs` | 记住的, eMMC 上的 Windows, NVMe 上的 Windows, ... (共 7 项) | 记住的 | 记住的 | 记住的 |
-| Boot Settings | 选择菜单等待时间 | `OsPickerTimeout` | 0 到 30 | 3 | 3 | 3 |
+| Boot Settings | 选择菜单等待时间 | `OsPickerTimeout` | 0 到 30 | 5 | 5 | 5 |
 | RK3576 Platform Configuration | CPU 最高频率 | `CpuMaxFreq` | 1608 MHz, 最高（2208 / 2016 MHz） | 1608 MHz | 1608 MHz | 1608 MHz |
 | RK3576 Platform Configuration | GPU 电压 | `GpuRail775` | 750 mV（594 MHz）, 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） |
 | RK3576 Platform Configuration | 截图保存位置 | `ScreenshotTarget` | 自动（U盘优先）, 仅 U盘, 仅 SD 卡, 仅内部存储 | 自动（U盘优先） | 自动（U盘优先） | 自动（U盘优先） |

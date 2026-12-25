@@ -26,7 +26,7 @@ several.
 | Device Manager > Network Stack Configuration | HTTP Boot | `NetworkStackConfigData` @4 | Disabled, Enabled | Disabled | Disabled | Disabled |
 | Boot Settings | Boot Style | `BootStyle` | Quick start (system picker), Normal boot | Quick start (system picker) | Quick start (system picker) | Quick start (system picker) |
 | Boot Settings | Default System | `DefaultBootOs` | Remembered, Windows on eMMC, Windows on NVMe, ... (7 choices) | Remembered | Remembered | Remembered |
-| Boot Settings | OS Selection Timeout | `OsPickerTimeout` | 0 to 30 | 3 | 3 | 3 |
+| Boot Settings | OS Selection Timeout | `OsPickerTimeout` | 0 to 30 | 5 | 5 | 5 |
 | RK3576 Platform Configuration | CPU Maximum Frequency | `CpuMaxFreq` | 1608 MHz, Max (2208 / 2016 MHz) | 1608 MHz | 1608 MHz | 1608 MHz |
 | RK3576 Platform Configuration | GPU voltage | `GpuRail775` | 750 mV (594 MHz), 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) |
 | RK3576 Platform Configuration | Save Screenshots To | `ScreenshotTarget` | Automatic (USB stick first), USB stick only, SD card only, Internal storage only | Automatic (USB stick first) | Automatic (USB stick first) | Automatic (USB stick first) |
