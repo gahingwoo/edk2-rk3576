@@ -8,12 +8,12 @@
 
 ## 开机时
 
-固件找到两个或更多系统时，会把它们列出来 3 秒：
+固件找到两个或更多系统时，会把它们列出来 5 秒：
 
 ```
 Choose the system to start
 
-Windows 10 (eMMC) starts in 3 s
+Windows 10 (eMMC) starts in 5 s
 
   1  Windows 10 (eMMC)  default
   2  Armbian (NVMe)  via U-Boot

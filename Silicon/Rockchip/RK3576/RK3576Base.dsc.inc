@@ -599,7 +599,7 @@
   # Default boot entry: the remembered one (PlatformBootManagerLib)
   gRockchipTokenSpaceGuid.PcdDefaultBootOsDefault|0
   # System picker timeout, seconds (PlatformBootManagerLib)
-  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|3
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|5
 
 [PcdsPatchableInModule]
   gEfiMdePkgTokenSpaceGuid.PcdUartDefaultBaudRate|1500000

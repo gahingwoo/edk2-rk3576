@@ -13,12 +13,12 @@ before that, take the installer out to get the list.
 
 ## At boot
 
-When the firmware finds two or more systems, it lists them for 3 seconds:
+When the firmware finds two or more systems, it lists them for 5 seconds:
 
 ```
 Choose the system to start
 
-Windows 10 (eMMC) starts in 3 s
+Windows 10 (eMMC) starts in 5 s
 
   1  Windows 10 (eMMC)  default
   2  Armbian (NVMe)  via U-Boot

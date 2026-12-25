@@ -220,7 +220,7 @@
   # OsPicker.c): seconds the system picker waits when there are two systems
   # or more to start, 1 to 30.
   #
-  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|3|UINT8|0x05000014
+  gRockchipTokenSpaceGuid.PcdOsPickerTimeoutDefault|5|UINT8|0x05000014
 
   #
   # Shared display PCDs: build-time defaults.

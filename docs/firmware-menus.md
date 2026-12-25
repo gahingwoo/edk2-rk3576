@@ -91,7 +91,7 @@ Shell) makes it the default too. Armbian (U-Boot) as the default works
 while the entry is listed.
 
 "Boot Style" in the same page: Quick start lists the systems at boot for
-"OS Selection Timeout" seconds (default 3) when there are two or more;
+"OS Selection Timeout" seconds (default 5) when there are two or more;
 Normal boot does not: see [choosing the system at boot](choose-system.md). The boot menu and an OS's
 "restart into" (BootNext) still boot once. The
 serial log lines `PlatformApplyDefaultBootEntry:` and

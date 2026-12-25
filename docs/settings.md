@@ -146,7 +146,7 @@ the RK3576 Platform Configuration variables
   SD card, USB, 5 Armbian (U-Boot), 255 Off. No setup page sets 1 to 4 or
   255 any more; tools can, and the firmware follows them.
 - `BootStyle`: 0 Quick start (default), 1 Normal boot.
-- `OsPickerTimeout`: seconds, 1 to 30, default 3. 0 (older firmware's "no
+- `OsPickerTimeout`: seconds, 1 to 30, default 5. 0 (older firmware's "no
   list") reads as Normal boot.
 
 ## Variables outside the setup pages

@@ -8,7 +8,7 @@
  *  is listed, in BootOrder order (PlatformListSystems).  With two or more,
  *  at the end of AfterConsole, the picker lists them for OsPickerTimeout
  *  seconds (Setup: Boot Settings, BootSettings.c; Boot Style "quick start",
- *  timeout read through PcdOsPickerTimeout, default 3), with the default
+ *  timeout read through PcdOsPickerTimeout, default 5), with the default
  *  highlighted: the first entry of BootOrder, which DefaultBoot.c and
  *  "Default System" put there.  Boot Style "normal boot", or a timeout of 0
  *  stored by an older firmware, turns it off.
