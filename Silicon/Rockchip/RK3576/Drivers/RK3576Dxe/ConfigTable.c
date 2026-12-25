@@ -81,6 +81,7 @@ SetupConfigTableVariables (
   UINTN                            Size;
   UINT32                           Var32;
   UINT8                            Var8;
+  UINT8                            VarFrom;
   EFI_STATUS                       Status;
   UINTN                            Index;
   UINT32                           FirstFdtCompatModeSupported;
@@ -460,8 +461,38 @@ SetupConfigTableVariables (
                   &Size,
                   &Var8
                   );
-  if (EFI_ERROR (Status)) {
+  //
+  // Firmware 0.7.0 stored its default, off, at the first start.  A board whose
+  // default is on now takes it once: AcpiVencDefault is the default the stored
+  // setting was last given.  What the user sets after that stays.
+  //
+  Size     = sizeof (UINT8);
+  VarFrom  = 0;
+  if (EFI_ERROR (gRT->GetVariable (
+                        L"AcpiVencDefault",
+                        &gRK3576DxeFormSetGuid,
+                        NULL,
+                        &Size,
+                        &VarFrom
+                        )))
+  {
+    VarFrom = 0;
+  }
+
+  if (EFI_ERROR (Status) || (VarFrom != FixedPcdGet8 (PcdAcpiVencDefault))) {
     Status = PcdSet8S (PcdAcpiVenc, FixedPcdGet8 (PcdAcpiVencDefault));
+    SETTING_STORED (Status);
+  }
+
+  if (VarFrom != FixedPcdGet8 (PcdAcpiVencDefault)) {
+    VarFrom = FixedPcdGet8 (PcdAcpiVencDefault);
+    Status  = gRT->SetVariable (
+                     L"AcpiVencDefault",
+                     &gRK3576DxeFormSetGuid,
+                     EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                     sizeof (VarFrom),
+                     &VarFrom
+                     );
     SETTING_STORED (Status);
   }
 
