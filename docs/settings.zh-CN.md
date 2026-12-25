@@ -44,7 +44,7 @@
 | RK3576 Platform Configuration > ACPI / Device Tree | 电源键（实验性） | `AcpiPwrKey` | 禁用, 启用 | 禁用 | 禁用 | 隐藏 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 板载指示灯（实验性） | `AcpiLeds` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | ADC 按键（实验性） | `AcpiSaradc` | 禁用, 启用 | 隐藏 | 隐藏 | 启用 |
-| RK3576 Platform Configuration > ACPI / Device Tree | 视频编码器（实验性） | `AcpiVenc` | 禁用, 启用 | 隐藏 | 隐藏 | 禁用 |
+| RK3576 Platform Configuration > ACPI / Device Tree | 视频编码器（实验性） | `AcpiVenc` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | USB-C 接口驱动（实验性） | `AcpiUsbcPort` | 禁用, 启用 | 隐藏 | 隐藏 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 兼容模式 | `FdtCompatMode` | 厂商, 主线 | 主线 | 主线 | 主线 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 强制使用 UEFI GOP 显示 | `FdtForceGop` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |

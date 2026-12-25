@@ -269,6 +269,12 @@ _SB.NPU0 hid=RKCP3576 uid=0
 [Vdec.asl]
 _SB.VDEC hid=RKCP0383 uid=0
 
+[Venc.asl]
+_SB.VENC hid=RKCP0510 uid=0
+  mem 0x27a00000 +0x10000
+  irq 342 level exclusive
+  irq 343 level exclusive
+
 [Wdat.aslc]
   Revision=01  Header Length=00000020  PCI Segment=00FF  PCI Bus=FF  PCI Device=FF  PCI Function=FF  Timer Period=000003E8  Max Count=00000258  Min Count=0000003C  Flags (decoded below)=01  Watchdog Entry Count=00000011
   Watchdog Action=01  Instruction=02

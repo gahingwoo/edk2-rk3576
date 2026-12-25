@@ -271,6 +271,11 @@
   # setup option exists on this board and is off by default.
   gRK3576TokenSpaceGuid.PcdAcpiLedsSupported|TRUE
 
+  # "Video encoder (experimental)": the encoder core is in the RK3576, with
+  # nothing on the board in its way (Venc.asl).  Off by default: it has run
+  # on the TaishanPi 3M only, not on this board.
+  gRK3576TokenSpaceGuid.PcdAcpiVencSupported|TRUE
+
   # Default display mode.
   #
   # BRING-UP OVERRIDE, not a considered default: 0x0F is 1920x1080@60, forced

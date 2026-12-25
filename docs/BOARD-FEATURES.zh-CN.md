@@ -36,7 +36,7 @@
 | 电源键（实验性） (`PcdAcpiPwrKeySupported`) | 禁用 | 禁用 | 隐藏 |
 | 板载指示灯（实验性） (`PcdAcpiLedsSupported`) | 禁用 | 禁用 | 禁用 |
 | ADC 按键（实验性） (`PcdAcpiSaradcSupported`) | 隐藏 | 隐藏 | 启用 |
-| 视频编码器（实验性） (`PcdAcpiVencSupported`) | 隐藏 | 隐藏 | 禁用 |
+| 视频编码器（实验性） (`PcdAcpiVencSupported`) | 禁用 | 禁用 | 禁用 |
 | USB-C 接口驱动（实验性） (`PcdAcpiUsbcPortSupported`) | 隐藏 | 隐藏 | 禁用 |
 
 \* 只有 RK3576Dxe 在启动时设置了这个变量才显示（启动时探测，不是构建设置）

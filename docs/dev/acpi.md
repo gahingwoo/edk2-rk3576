@@ -60,7 +60,7 @@ unless noted.
 | Power button (SSDT `RKPWRKEY`, `\_SB.I2C1.PWRK`) | `RKCP806B` | R | option "Power button (experimental)"; needs `PcdAcpiPwrKeySupported` (ROCK 4D SW1, CM5-IO SW4) and `PcdRk806I2cBase`; only the ROCK 4D sets both on `main`. For rk806pwrkey |
 | LEDs (SSDT `RKLED`, `\_SB.LEDS`) | `RKCP1ED0` | R T | option "Board LEDs (experimental)" with `PcdAcpiLedsSupported`; for rkled |
 | SARADC and keys (SSDT `RKSARADC`, `\_SB.ADC0`) | `RKCP0ADC` | R T | option "ADC keys (experimental)" with `PcdAcpiSaradcSupported` (on by default on T); always in R's DSDT. Off, the SARADC clock is not set either. T's Recovery key reports HID System Power Down (`0x00010081`), Windows' power button. For rk3xsaradc |
-| Video encoder (SSDT `RKVENC`, `\_SB.VENC`) | `RKCP0510` | T | option "Video encoder (experimental)", off by default. `_STA` powers PD_VI and PD_VEPU0 |
+| Video encoder (SSDT `RKVENC`, `\_SB.VENC`) | `RKCP0510` | C R T | option "Video encoder (experimental)", off by default. `_STA` powers PD_VI and PD_VEPU0 |
 | USB-C port chip (SSDT `RKUSBC`, `\_SB.I2C2.PDC0`) | `RKCP7302` | T | option "USB-C port driver (experimental)", off by default. On, the runtime time services use the virtual clock: the RTC is on the same I2C bus |
 
 Rule for optional SSDTs: refer (`External`) only to objects in the DSDT,
