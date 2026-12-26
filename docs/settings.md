@@ -48,7 +48,7 @@ several.
 | RK3576 Platform Configuration > ACPI / Device Tree | Power button (experimental) | `AcpiPwrKey` | Disabled, Enabled | Disabled | Disabled | hidden |
 | RK3576 Platform Configuration > ACPI / Device Tree | Board LEDs (experimental) | `AcpiLeds` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | ADC keys (experimental) | `AcpiSaradc` | Disabled, Enabled | hidden | hidden | Enabled |
-| RK3576 Platform Configuration > ACPI / Device Tree | Video encoder (experimental) | `AcpiVenc` | Disabled, Enabled | hidden | hidden | Disabled |
+| RK3576 Platform Configuration > ACPI / Device Tree | Video encoder (experimental) | `AcpiVenc` | Disabled, Enabled | hidden | hidden | Enabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | USB-C port driver (experimental) | `AcpiUsbcPort` | Disabled, Enabled | hidden | hidden | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Compatibility Mode | `FdtCompatMode` | Vendor, Mainline | Mainline | Mainline | Mainline |
 | RK3576 Platform Configuration > ACPI / Device Tree | Force UEFI GOP Display | `FdtForceGop` | Disabled, Enabled | Disabled | Disabled | Disabled |
