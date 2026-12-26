@@ -8,7 +8,9 @@ English | [简体中文](README.zh-CN.md)
 [![Docs](https://img.shields.io/badge/docs-edk2--rk3576.gahingwoo.com-informational)](https://edk2-rk3576.gahingwoo.com/)
 
 UEFI firmware (EDK2 / TianoCore) for Rockchip RK3576 boards. It boots Linux
-the way a PC does, and Windows 11 23H2 on all three boards.
+the way a PC does, Windows 11 23H2 on all three boards, and Windows 10 22H2 on
+the TaishanPi 3M and CM5-IO. With more than one system on a board, a list at
+the start lets you choose.
 
 More UEFI firmware maintained by gahingwoo: [uefi.gahingwoo.com](https://uefi.gahingwoo.com/)
 
@@ -37,8 +39,8 @@ What has run, on one unit of each board ([testing](docs/dev/testing.md)):
 - ROCK 4D: Linux (Fedora from NVMe), Windows 11 23H2 from NVMe with GPU,
   Ethernet, audio, NPU.
 - CM5-IO: Linux (Fedora from NVMe), Windows 11 23H2 desktop from the eMMC.
-- TaishanPi 3M: Windows 11 23H2 with GPU, DSI touch screen, audio,
-  Bluetooth, NPU; Armbian edge [with limits](docs/linux.md#jlclab-lckfb-taishanpi-3m).
+- TaishanPi 3M: Windows 11 23H2 with GPU, DSI touch screen, HDMI, audio,
+  Wi-Fi, Bluetooth, NPU, video decoding and H.264 encoding; Armbian edge [with limits](docs/linux.md#jlclab-lckfb-taishanpi-3m).
 
 What each build contains: [board features](docs/BOARD-FEATURES.md).
 Serial console: 1500000 8N1.
@@ -46,19 +48,21 @@ Serial console: 1500000 8N1.
 ## Get started
 
 1. Download an image: the
-   [latest release](https://github.com/gahingwoo/edk2-rk3576/releases/latest)
-   (0.7.0), or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
+   [latest release](https://github.com/gahingwoo/edk2-rk3576/releases/latest),
+   or the [`ci` build](docs/flash.md#the-rolling-ci-build) of `main`.
 2. Write it ([flashing](docs/flash.md)) with
    [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio),
    [flash.gahingwoo.com](https://flash.gahingwoo.com/) (Chrome or Edge) or
    `rkdeveloptool`.
-3. Install an OS: [Windows](docs/windows.md) (23H2 only; RK3576 is ARMv8.0)
+3. Install an OS: [Windows](docs/windows.md) (11 23H2 or 10 22H2; newer ones need
+   ARMv8.1, which the RK3576 does not have)
    or [Linux](docs/linux.md). Armbian with its own U-Boot, once from the boot
    manager: [Armbian (U-Boot)](docs/armbian-boot.md).
 4. Problems: [troubleshooting](docs/troubleshooting.md),
    [known issues](docs/known-issues.md).
 
-Firmware features (Chinese menus, screenshots, debug report, Reset All
+Firmware features (start list, USB disk mode on the TaishanPi 3M, Chinese
+menus, screenshots, debug report, Reset All
 Settings, NTP clock, on-screen keyboard): [firmware menus](docs/firmware-menus.md).
 What each setting does: [settings guide](docs/settings-guide.md).
 Pictures: [gallery](docs/gallery.md).
@@ -69,6 +73,7 @@ Pictures: [gallery](docs/gallery.md).
 |---|---|
 | [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) | Windows drivers and the WinPE install image |
 | [wddm-mali](https://github.com/gahingwoo/wddm-mali) | Windows GPU and display driver for the Mali GPUs |
+| [rockchip-tools](https://github.com/gahingwoo/rockchip-tools) | Windows app: driver updates, desktop monitor, SSH setup |
 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | Windows NPU driver and the charsiu LLM runtime |
 | [maskrom-studio](https://github.com/gahingwoo/maskrom-studio) | Desktop app: firmware, Windows without a USB stick, back to Armbian or the factory image |
 | [edk2-webflash](https://github.com/gahingwoo/edk2-webflash) | The browser flasher at flash.gahingwoo.com |

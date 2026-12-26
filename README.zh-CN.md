@@ -7,8 +7,8 @@
 [![Flash](https://img.shields.io/badge/flash-WebUSB%20browser%20tool-informational)](https://flash.gahingwoo.com/)
 [![Docs](https://img.shields.io/badge/docs-edk2--rk3576.gahingwoo.com-informational)](https://edk2-rk3576.gahingwoo.com/)
 
-Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）。它像 PC 一样启动 Linux，三块板子上都能启动
-Windows 11 23H2。
+Rockchip RK3576 开发板的 UEFI 固件（EDK2 / TianoCore）。它像 PC 一样启动 Linux。三块板子都能启动
+Windows 11 23H2，TaishanPi 3M 和 CM5-IO 还能启动 Windows 10 22H2。一块板子装了多个系统时，开机可以从列表里选。
 
 gahingwoo 维护的更多 UEFI 固件：[uefi.gahingwoo.com](https://uefi.gahingwoo.com/)
 
@@ -36,20 +36,20 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 
 - ROCK 4D：Linux（从 NVMe 启动 Fedora），从 NVMe 启动 Windows 11 23H2：GPU、以太网、音频、NPU。
 - CM5-IO：Linux（从 NVMe 启动 Fedora），从 eMMC 启动 Windows 11 23H2 能进桌面。
-- TaishanPi 3M：Windows 11 23H2：GPU、DSI 触摸屏、音频、蓝牙、NPU；Armbian edge [有限制](docs/linux.zh-CN.md#jlclab-lckfb-taishanpi-3m)。
+- TaishanPi 3M：Windows 11 23H2：GPU、DSI 触摸屏、HDMI、音频、Wi-Fi、蓝牙、NPU、视频解码和 H.264 编码；Armbian edge [有限制](docs/linux.zh-CN.md#jlclab-lckfb-taishanpi-3m)。
 
 每个构建里有什么：[板子功能](docs/BOARD-FEATURES.zh-CN.md)。串口：1500000 8N1。
 
 ## 上手
 
-1. 下载映像：[最新正式版](https://github.com/gahingwoo/edk2-rk3576/releases/latest)（0.7.0），
+1. 下载映像：[最新正式版](https://github.com/gahingwoo/edk2-rk3576/releases/latest)，
    或 `main` 的 [`ci` 构建](docs/flash.zh-CN.md#滚动的-ci-构建)。
 2. 写入（见[刷写固件](docs/flash.zh-CN.md)）：用 [Maskrom Studio](https://github.com/gahingwoo/maskrom-studio)、
    [flash.gahingwoo.com](https://flash.gahingwoo.com/)（Chrome 或 Edge）或 `rkdeveloptool`。
-3. 装系统：[Windows](docs/windows.zh-CN.md)（只能用 23H2，RK3576 是 ARMv8.0）或 [Linux](docs/linux.zh-CN.md)。用 Armbian 自己的 U-Boot、从启动管理器启动一次：[Armbian (U-Boot)](docs/armbian-boot.zh-CN.md)。
+3. 装系统：[Windows](docs/windows.zh-CN.md)（Windows 11 23H2 或 Windows 10 22H2；更新的版本需要 ARMv8.1，RK3576 没有）或 [Linux](docs/linux.zh-CN.md)。用 Armbian 自己的 U-Boot、从启动管理器启动一次：[Armbian (U-Boot)](docs/armbian-boot.zh-CN.md)。
 4. 遇到问题：[故障排查](docs/troubleshooting.zh-CN.md)、[已知问题](docs/known-issues.zh-CN.md)。
 
-固件功能（中文菜单、截图、调试报告、恢复全部设置、NTP 校时、屏幕键盘）见[固件菜单](docs/firmware-menus.zh-CN.md)。每个设置的作用见[设置说明](docs/settings-guide.zh-CN.md)。
+固件功能（启动列表、TaishanPi 3M 的 U 盘模式、中文菜单、截图、调试报告、恢复全部设置、NTP 校时、屏幕键盘）见[固件菜单](docs/firmware-menus.zh-CN.md)。每个设置的作用见[设置说明](docs/settings-guide.zh-CN.md)。
 图片见[图片展示](docs/gallery.zh-CN.md)。
 
 ## 相关项目
@@ -58,6 +58,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 |---|---|
 | [woa-rockchip](https://github.com/gahingwoo/woa-rockchip) | Windows 驱动和 WinPE 安装映像 |
 | [wddm-mali](https://github.com/gahingwoo/wddm-mali) | Mali GPU 的 Windows GPU 和显示驱动 |
+| [rockchip-tools](https://github.com/gahingwoo/rockchip-tools) | Windows 程序：更新驱动、桌面监视器、设置 SSH |
 | [woa-rockchip-npu](https://github.com/gahingwoo/woa-rockchip-npu) | Windows NPU 驱动和 charsiu 大模型运行时 |
 | [maskrom-studio](https://github.com/gahingwoo/maskrom-studio) | 桌面程序：写固件、不用 U 盘装 Windows、恢复 Armbian 或出厂系统 |
 | [edk2-webflash](https://github.com/gahingwoo/edk2-webflash) | flash.gahingwoo.com 网页刷机工具 |
