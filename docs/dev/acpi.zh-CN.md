@@ -55,7 +55,7 @@ C = CM5-IO，R = ROCK 4D，T = TaishanPi 3M。"设置项"指固件设置里的�
 | 电源键（SSDT `RKPWRKEY`，`\_SB.I2C1.PWRK`） | `RKCP806B` | R | 设置项 "Power button (experimental)"；需要 `PcdAcpiPwrKeySupported`（ROCK 4D SW1、CM5-IO SW4）和 `PcdRk806I2cBase`；`main` 上只有 ROCK 4D 两者都设。供 rk806pwrkey 使用 |
 | LED（SSDT `RKLED`，`\_SB.LEDS`） | `RKCP1ED0` | R T | 设置项 "Board LEDs (experimental)"，需要 `PcdAcpiLedsSupported`；供 rkled 使用 |
 | SARADC 和按键（SSDT `RKSARADC`，`\_SB.ADC0`） | `RKCP0ADC` | R T | 设置项 "ADC keys (experimental)"，需要 `PcdAcpiSaradcSupported`（T 上默认打开）；R 的 DSDT 里总是有。关闭时连 SARADC 时钟也不设置。T 的 Recovery 键上报 HID System Power Down（`0x00010081`），即 Windows 的电源按钮。供 rk3xsaradc 使用 |
-| 视频编码器（SSDT `RKVENC`，`\_SB.VENC`） | `RKCP0510` | T | 设置项 "Video encoder (experimental)"，默认关闭。由 `_STA` 给 PD_VI 和 PD_VEPU0 上电 |
+| 视频编码器（SSDT `RKVENC`，`\_SB.VENC`） | `RKCP0510` | T | 设置项 "Video encoder (experimental)"，默认打开。由 `_STA` 给 PD_VI 和 PD_VEPU0 上电 |
 | USB-C 接口芯片（SSDT `RKUSBC`，`\_SB.I2C2.PDC0`） | `RKCP7302` | T | 设置项 "USB-C port driver (experimental)"，默认关闭。打开后运行时的时间服务改用虚拟时钟：RTC 在同一条 I2C 总线上 |
 
 可选 SSDT 的规则：只能用 `External` 引用 DSDT 里的对象，不能引用另一个可选 SSDT 里的设备。SSDT 按 FV 顺序安装，
