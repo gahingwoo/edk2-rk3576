@@ -8,12 +8,13 @@ and Windows.
 
 ## Using it
 
-1. Setup, RK3576 Platform Configuration: **USB-C DisplayPort (experimental)** = Enabled.
+1. The option is on by default. Setup, RK3576 Platform Configuration:
+   **USB-C DisplayPort (experimental)**.
 2. For the firmware's screens, plug the monitor in **before power-on** and
    leave HDMI and the DSI screen unplugged.
-3. For Windows, install woa-rockchip's `rkusbcpd` and wddm-mali's `maliwddm`
-   with `UsbcDp` = 2
-   ([USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/dev/USBC-DP.md)).
+3. For Windows, install the
+   [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/releases) driver
+   package, 0.9.1 or later.
    The monitor can then come and go at any time.
 
 | | |
@@ -94,8 +95,8 @@ UsbHcd ExitBootServices: no DisplayPort on USB-C, PD_VO1 on for a monitor plugge
 | | TaishanPi 3M | CM5-IO |
 |---|---|---|
 | Alt mode at ExitBootServices, picture in Windows | works | not tested |
-| Firmware's screens | not tested | not tested |
-| Plugging in under Windows | not tested | not tested |
+| Firmware's screens | works | not tested |
+| Plugging in under Windows | works, either way round | not tested |
 
 ## Code
 

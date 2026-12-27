@@ -6,9 +6,9 @@
 
 ## 使用
 
-1. 设置，RK3576 Platform Configuration：**USB-C DisplayPort (experimental)** 设为 Enabled。
+1. 这个选项默认打开。位置：设置，RK3576 Platform Configuration：**USB-C DisplayPort (experimental)**。
 2. 要看固件画面，请在**上电前**接好显示器，并且不接 HDMI 和 DSI 屏。
-3. 在 Windows 里，安装 woa-rockchip 的 `rkusbcpd` 和 wddm-mali 的 `maliwddm`，并设 `UsbcDp` = 2（见 [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/dev/USBC-DP.md)）。之后显示器可以随时插拔。
+3. 在 Windows 里，安装 [woa-rockchip](https://github.com/gahingwoo/woa-rockchip/releases) 驱动包 0.9.1 或更新的版本。之后显示器可以随时插拔。
 
 | | |
 |---|---|
@@ -73,8 +73,8 @@ UsbHcd ExitBootServices: no DisplayPort on USB-C, PD_VO1 on for a monitor plugge
 | | TaishanPi 3M | CM5-IO |
 |---|---|---|
 | ExitBootServices 时进入 alt mode，Windows 出画面 | 可用 | 未测 |
-| 固件画面 | 未测 | 未测 |
-| Windows 里插上 | 未测 | 未测 |
+| 固件画面 | 可用 | 未测 |
+| Windows 里插上 | 可用，正反面都行 | 未测 |
 
 ## 代码
 
