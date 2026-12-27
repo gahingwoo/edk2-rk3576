@@ -18,7 +18,7 @@ and Windows.
 
 | | |
 |---|---|
-| Default | TaishanPi 3M: off. CM5-IO: off |
+| Default | TaishanPi 3M: on. CM5-IO: off |
 | Screen the firmware uses | the DSI screen, else an HDMI monitor that raises hot-plug within 5 s, else the USB-C monitor. "Display Connectors Priority" changes the order. One screen only: USB-C is never a duplicate |
 | Link | always two DP lanes, USB 3 stays on the other two; up to 2560x1440 at 60 Hz with HBR2 |
 | Not supported | a monitor that powers the board through the port |

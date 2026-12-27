@@ -290,9 +290,10 @@
   # woa-rk3576 docs/WIFI.md.
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifiSupported|TRUE
   # USB-C DisplayPort Alt Mode (docs/usbc-dp.md): the option exists on this
-  # board (DP AUX on SBU1/2 biased by GPIO4_C4/C5, schematic v1.4) and is
-  # off by default.
+  # board (DP AUX on SBU1/2 biased by GPIO4_C4/C5, schematic v1.4) and is on
+  # by default.
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
+  gRK3576TokenSpaceGuid.PcdUsbcDpDefault|1
   # The FUSB302 and the HYM8563 are both on I2C2.
   gRK3576TokenSpaceGuid.PcdUsbcPortOnRtcBus|TRUE
 !if $(USB_DISK_ENABLE) == TRUE

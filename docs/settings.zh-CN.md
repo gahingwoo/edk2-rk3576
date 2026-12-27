@@ -35,7 +35,7 @@
 | RK3576 Platform Configuration > ACPI / Device Tree | CPU 空闲状态 | `AcpiCpuIdleStates` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | NPU（实验性） | `AcpiNpu` | 禁用, 启用 | 启用 | 启用 | 启用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 视频解码器（实验性） | `AcpiVdec` | 禁用, 启用 | 启用 | 启用 | 启用 |
-| RK3576 Platform Configuration > ACPI / Device Tree | USB-C DisplayPort（实验性） | `UsbcDp` | 禁用, 启用 | 禁用 | 隐藏 | 禁用 |
+| RK3576 Platform Configuration > ACPI / Device Tree | USB-C DisplayPort（实验性） | `UsbcDp` | 禁用, 启用 | 禁用 | 隐藏 | 启用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | SDIO Wi-Fi（实验性） | `AcpiSdioWifi` | 禁用, 启用 | 禁用 | 隐藏 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40针 UART（实验性） | `Pin40Uart` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40针 GPIO/I2C/SPI 供应用使用 | `Pin40RhProxy` | 禁用, 启用 | 禁用 | 禁用 | 禁用 |
