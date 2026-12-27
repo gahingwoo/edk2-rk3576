@@ -16,8 +16,9 @@
  *                    (at ReadyToBoot, or at a reset before the OS).  An
  *                    order changed there shows here the next time the page
  *                    is opened.  Choosing Armbian (U-Boot) sets DefaultBootOs
- *                    to "Armbian" (PlatformBm.c makes the entry active and
- *                    puts it first at the next boot), and choosing a Windows
+ *                    to "Armbian" and DefaultArmbianDrive to its drive
+ *                    (PlatformBm.c makes the entry active and puts it first
+ *                    at the next boot), and choosing a Windows
  *                    while it is "Armbian" sets it back to "remembered".
  *    Boot Style      the variable BootStyle: 0 quick start (the picker),
  *                    1 normal boot (no picker).  An OsPickerTimeout of 0,
@@ -33,6 +34,7 @@
  **/
 
 #include <Uefi.h>
+#include <ArmbianPlan.h>
 #include <Guid/BootSettingsFormSet.h>
 #include <Guid/GlobalVariable.h>
 #include <Guid/MdeModuleHii.h>
@@ -118,7 +120,10 @@ BootSettingsSystems (
   SystemCount = PlatformListSystems (Options, Count, Systems, BOOT_SETTINGS_MAX_SYSTEMS);
   for (Each = 0; Each < SystemCount; Each++) {
     Numbers[Each] = (UINT16)Options[Systems[Each].Option].OptionNumber;
-    if (Armbian && PlatformIsArmbianOnceOption (&Options[Systems[Each].Option])) {
+    if (  Armbian && PlatformIsArmbianOnceOption (&Options[Systems[Each].Option])
+       && (  (PlatformDefaultArmbianDrive () == PlatformArmbianDrive (&Options[Systems[Each].Option]))
+          || (PlatformArmbianDrive (&Options[Systems[Each].Option]) == AP_DRIVE_ANY)))
+    {
       *Default = Numbers[Each];
     }
   }
@@ -340,7 +345,8 @@ BootSettingsWrite (
     DEBUG ((DEBUG_WARN, "BootSettings: Boot%04x is gone, the default is left as it is\n", (UINT32)New->DefaultSystem));
   } else if (PlatformIsArmbianOnceOption (&Options[Index])) {
     Status = PcdSet8S (PcdDefaultBootOs, WBP_DEFAULT_ARMBIAN);
-    DEBUG ((DEBUG_INFO, "BootSettings: default Armbian (U-Boot): %r\n", Status));
+    DEBUG ((DEBUG_INFO, "BootSettings: default Boot%04x \"%s\": %r\n", (UINT32)Options[Index].OptionNumber, Options[Index].Description, Status));
+    PlatformSetDefaultArmbianDrive (PlatformArmbianDrive (&Options[Index]));
   } else {
     if (PlatformDefaultIsArmbian ()) {
       Status = PcdSet8S (PcdDefaultBootOs, WBP_DEFAULT_REMEMBERED);

@@ -597,20 +597,17 @@ PlatformFvHasFile (
   return !EFI_ERROR (Status);
 }
 
+/**
+  The path of the application FileGuid in the firmware volume this is in, to be
+  freed by the caller.
+**/
 STATIC
-VOID
-PlatformRegisterFvBootOption (
-  CONST EFI_GUID  *FileGuid,
-  CHAR16          *Description,
-  UINT32          Attributes,
-  EFI_INPUT_KEY   *Key
+EFI_DEVICE_PATH_PROTOCOL *
+PlatformFvFilePath (
+  IN CONST EFI_GUID  *FileGuid
   )
 {
   EFI_STATUS                         Status;
-  INTN                               OptionIndex;
-  EFI_BOOT_MANAGER_LOAD_OPTION       NewOption;
-  EFI_BOOT_MANAGER_LOAD_OPTION       *BootOptions;
-  UINTN                              BootOptionCount;
   MEDIA_FW_VOL_FILEPATH_DEVICE_PATH  FileNode;
   EFI_LOADED_IMAGE_PROTOCOL          *LoadedImage;
   EFI_DEVICE_PATH_PROTOCOL           *DevicePath;
@@ -630,6 +627,26 @@ PlatformRegisterFvBootOption (
                  (EFI_DEVICE_PATH_PROTOCOL *)&FileNode
                  );
   ASSERT (DevicePath != NULL);
+  return DevicePath;
+}
+
+STATIC
+VOID
+PlatformRegisterFvBootOption (
+  CONST EFI_GUID  *FileGuid,
+  CHAR16          *Description,
+  UINT32          Attributes,
+  EFI_INPUT_KEY   *Key
+  )
+{
+  EFI_STATUS                         Status;
+  INTN                               OptionIndex;
+  EFI_BOOT_MANAGER_LOAD_OPTION       NewOption;
+  EFI_BOOT_MANAGER_LOAD_OPTION       *BootOptions;
+  UINTN                              BootOptionCount;
+  EFI_DEVICE_PATH_PROTOCOL           *DevicePath;
+
+  DevicePath = PlatformFvFilePath (FileGuid);
 
   Status = EfiBootManagerInitializeLoadOption (
              &NewOption,
@@ -1149,38 +1166,124 @@ PlatformBlockIoCount (
   return Count;
 }
 
+//
+// What was found this boot: the drives with a system for U-Boot, in its
+// order, the one it starts by itself (mUBootSystemCount: cannot be told), and
+// the entries for them (ArmbianPlan.h).
+//
+STATIC BOOT_ENTRY_UBOOT_SYSTEM  mUBootSystems[BootEntryDriveMax];
+STATIC UINTN                    mUBootSystemCount;
+STATIC UINTN                    mUBootStarts;
+STATIC UINT8                    mArmbianEntries[AP_DRIVE_MAX];
+STATIC UINT32                   mArmbianEntryCount;
+
+//
+// The drive of the default Armbian while it is not here, else AP_DRIVE_ANY.
+//
+STATIC UINT8  mArmbianAway;
+
+STATIC_ASSERT (AP_DRIVE_SD == BootEntryDriveSd, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_EMMC == BootEntryDriveEmmc, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_NVME == BootEntryDriveNvme, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_SATA == BootEntryDriveSata, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_USB == BootEntryDriveUsb, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_MAX == BootEntryDriveMax, "ArmbianPlan.h drives");
+
+/**
+  BootEntryUBootSystems () of the disks that are connected.  Reads only.
+**/
+STATIC
+UINTN
+PlatformUBootSystems (
+  OUT BOOT_ENTRY_UBOOT_SYSTEM  *Systems
+  )
+{
+  ARMBIAN_ONCE_DISK  Emmc;
+  BOOLEAN            HasEmmc;
+
+  HasEmmc = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
+  return BootEntryUBootSystems (HasEmmc ? Emmc.DevicePath : NULL, Systems);
+}
+
+/**
+  Is there a system for U-Boot on Drive (AP_DRIVE_*), now?
+**/
+STATIC
+BOOLEAN
+PlatformDriveHasUBootSystem (
+  IN UINT8  Drive
+  )
+{
+  BOOT_ENTRY_UBOOT_SYSTEM  Systems[BootEntryDriveMax];
+  UINTN                    Count;
+
+  for (Count = PlatformUBootSystems (Systems); Count != 0; Count--) {
+    if ((UINT8)Systems[Count - 1].Drive == Drive) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+  Is Armbian the default, on a drive that is not here?  Status and Found are
+  ArmbianOnceProbe ()'s.
+**/
+STATIC
+BOOLEAN
+PlatformDefaultArmbianIsAway (
+  IN EFI_STATUS                Status,
+  IN CONST ARMBIAN_ONCE_FOUND  *Found
+  )
+{
+  return PlatformDefaultIsArmbian () &&
+         !EFI_ERROR (Status) &&
+         (Found->Spl == ArmbianOnceSplCommands) &&
+         (PlatformDefaultArmbianDrive () != AP_DRIVE_ANY) &&
+         !PlatformDriveHasUBootSystem (PlatformDefaultArmbianDrive ());
+}
+
 /**
   ArmbianOnceProbe (), with a second look when there is a U-Boot and no
-  system for it: when not all disks were connected, and, with Armbian as the
-  default, for a USB disk that needs some time after power on.
+  system for it, or not the default one: when not all disks were connected,
+  and, with Armbian as the default, for a USB disk that needs some time after
+  power on.
 **/
 STATIC
 EFI_STATUS
 PlatformProbeArmbianOnce (
-  OUT CONST CHAR16  **Where
+  OUT ARMBIAN_ONCE_FOUND  *Found
   )
 {
   EFI_STATUS  Status;
   UINTN       Tries;
   UINTN       Count;
   UINTN       Before;
+  BOOLEAN     Wait;
 
-  Status = ArmbianOnceProbe (Where);
-  if ((Status == EFI_NO_MEDIA) && (PcdGet32 (PcdBootDiscoveryPolicy) != BDP_CONNECT_ALL)) {
+  Status = ArmbianOnceProbe (Found);
+  if (  (PcdGet32 (PcdBootDiscoveryPolicy) != BDP_CONNECT_ALL)
+     && ((Status == EFI_NO_MEDIA) || PlatformDefaultArmbianIsAway (Status, Found)))
+  {
     EfiBootManagerConnectAll ();
-    Status = ArmbianOnceProbe (Where);
+    Status = ArmbianOnceProbe (Found);
   }
 
-  if ((Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian ()) {
+  Wait = (BOOLEAN)(  ((Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian ())
+                  || ((PlatformDefaultArmbianDrive () == AP_DRIVE_USB) && PlatformDefaultArmbianIsAway (Status, Found)));
+  if (Wait) {
     DEBUG ((DEBUG_INFO, "%a: no system for U-Boot, waiting for a slow disk\n", __func__));
   }
 
   Before = PlatformBlockIoCount ();
-  for (Tries = 0; (Status == EFI_NO_MEDIA) && PlatformDefaultIsArmbian () && (Tries < ARMBIAN_WAIT_TRIES); Tries++) {
+  for (Tries = 0; Wait && (Tries < ARMBIAN_WAIT_TRIES); Tries++) {
     gBS->Stall (ARMBIAN_WAIT_STEP);
     Count = PlatformBlockIoCount ();
     if ((Count != Before) && BootEntryUBootSystemIsHere ()) {
       Status = EFI_SUCCESS;
+      Wait   = (BOOLEAN)(  (PlatformDefaultArmbianDrive () == AP_DRIVE_USB)
+                        && PlatformDefaultArmbianIsAway (Status, Found));
     }
 
     Before = Count;
@@ -1189,79 +1292,141 @@ PlatformProbeArmbianOnce (
   return Status;
 }
 
-//
-// The drives with a system for U-Boot, in its order, and the one it starts
-// (mUBootSystemCount: cannot be told).
-//
-STATIC BOOT_ENTRY_UBOOT_SYSTEM  mUBootSystems[BootEntryDriveMax];
-STATIC UINTN                    mUBootSystemCount;
-STATIC UINTN                    mUBootStarts;
-
 /**
-  Look for the system "Armbian (U-Boot)" starts.  Reads only, of the disks
-  that are connected.
+  Look for the systems U-Boot starts, and decide on the entries.
 **/
 STATIC
 VOID
-PlatformFindUBootSystem (
-  VOID
+PlatformFindUBootSystems (
+  IN CONST ARMBIAN_ONCE_FOUND  *Found
   )
 {
-  ARMBIAN_ONCE_DISK  Emmc;
-  BOOLEAN            HasEmmc;
+  BOOT_ENTRY_UBOOT_SYSTEM  System;
+  UINT8                    Drive[BootEntryDriveMax];
+  UINT8                    Sure[BootEntryDriveMax];
+  UINTN                    Index;
+  UINTN                    To;
 
-  HasEmmc           = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
-  mUBootSystemCount = BootEntryUBootSystems (HasEmmc ? Emmc.DevicePath : NULL, mUBootSystems);
-  mUBootStarts      = BootEntryUBootStarts (mUBootSystems, mUBootSystemCount);
+  //
+  // In the order this U-Boot looks at them, which depends on what it calls
+  // the SD card and the eMMC.
+  //
+  mUBootSystemCount = PlatformUBootSystems (mUBootSystems);
+  for (Index = 1; Index < mUBootSystemCount; Index++) {
+    CopyMem (&System, &mUBootSystems[Index], sizeof (System));
+    for (To = Index; (To > 0) && (ApRank (mUBootSystems[To - 1].Drive, &Found->Mmc) > ApRank (System.Drive, &Found->Mmc)); To--) {
+      CopyMem (&mUBootSystems[To], &mUBootSystems[To - 1], sizeof (System));
+    }
+
+    CopyMem (&mUBootSystems[To], &System, sizeof (System));
+  }
+
+  mUBootStarts = BootEntryUBootStarts (mUBootSystems, mUBootSystemCount);
+
+  for (Index = 0; Index < mUBootSystemCount; Index++) {
+    Drive[Index] = (UINT8)mUBootSystems[Index].Drive;
+    Sure[Index]  = mUBootSystems[Index].Sure ? 1 : 0;
+  }
+
+  mArmbianEntryCount = ApEntries (
+                         Drive,
+                         Sure,
+                         (UINT32)mUBootSystemCount,
+                         Found->Spl == ArmbianOnceSplCommands,
+                         &Found->Mmc,
+                         mArmbianEntries
+                         );
+  if (Found->Spl != ArmbianOnceSplCommands) {
+    DEBUG ((
+      DEBUG_WARN,
+      "%a: the SPL is an older one (no \"%a\" in it): U-Boot starts the first of %u system(s), one entry for all\n",
+      __func__,
+      ARMBIAN_ONCE_SPL_COMMAND_TAG,
+      (UINT32)mUBootSystemCount
+      ));
+  } else if ((mArmbianEntryCount == 1) && (mArmbianEntries[0] == AP_DRIVE_ANY)) {
+    DEBUG ((DEBUG_WARN, "%a: the drives cannot be told apart, one entry for all\n", __func__));
+  }
 }
 
+/**
+  "Armbian (SD card)", in Language (NULL: the one set in Setup), or NULL for a
+  drive without a name.  Valid until the next call for the same Drive.
+**/
+STATIC
 CONST CHAR16 *
-PlatformArmbianName (
-  IN  CONST CHAR8   *Language  OPTIONAL,
-  OUT CONST CHAR16  **Detail
+PlatformDriveSystemName (
+  IN UINT8        Drive,
+  IN BOOLEAN      Armbian,
+  IN CONST CHAR8  *Language  OPTIONAL
   )
 {
-  STATIC CHAR16  Name[48];
-  STATIC CHAR16  Via[32];
-  CONST CHAR16   *Drive;
-  CHAR16         *SdCard;
-  CHAR16         *Text;
-  EFI_HII_HANDLE Strings;
+  STATIC CHAR16        Names[AP_DRIVE_MAX][48];
+  STATIC CONST CHAR16  *Drives[AP_DRIVE_MAX] = { NULL, L"SD card", L"eMMC", L"NVMe", L"SATA", L"USB" };
+  EFI_HII_HANDLE       HiiHandle;
+  CHAR16               *SdCard;
 
-  *Detail = NULL;
-  Strings = PlatformBmStrings ();
-  if (mUBootStarts >= mUBootSystemCount) {
+  if ((Drive == AP_DRIVE_ANY) || (Drive >= AP_DRIVE_MAX)) {
     return NULL;
   }
 
-  SdCard = NULL;
-  switch (mUBootSystems[mUBootStarts].Drive) {
-    case BootEntryDriveSd:
-      SdCard = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_SD_CARD), Language) : NULL;
-      Drive  = (SdCard != NULL) ? SdCard : L"SD card";
-      break;
-    case BootEntryDriveEmmc:
-      Drive = L"eMMC";
-      break;
-    case BootEntryDriveNvme:
-      Drive = L"NVMe";
-      break;
-    case BootEntryDriveSata:
-      Drive = L"SATA";
-      break;
-    case BootEntryDriveUsb:
-      Drive = L"USB";
-      break;
-    default:
-      return NULL;
+  //
+  // HiiGetString asserts without a handle.
+  //
+  HiiHandle = PlatformBmStrings ();
+  SdCard    = NULL;
+  if ((Drive == AP_DRIVE_SD) && (HiiHandle != NULL)) {
+    SdCard = HiiGetString (HiiHandle, STRING_TOKEN (STR_PICKER_SD_CARD), Language);
   }
 
-  UnicodeSPrint (Name, sizeof (Name), L"%s (%s)", mUBootSystems[mUBootStarts].Armbian ? L"Armbian" : L"Linux", Drive);
+  UnicodeSPrint (
+    Names[Drive],
+    sizeof (Names[Drive]),
+    L"%s (%s)",
+    Armbian ? L"Armbian" : L"Linux",
+    (SdCard != NULL) ? SdCard : Drives[Drive]
+    );
   if (SdCard != NULL) {
     FreePool (SdCard);
   }
 
-  Text = (Strings != NULL) ? HiiGetString (Strings, STRING_TOKEN (STR_PICKER_VIA_UBOOT), Language) : NULL;
+  return Names[Drive];
+}
+
+CONST CHAR16 *
+PlatformArmbianName (
+  IN  CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option,
+  IN  CONST CHAR8                         *Language  OPTIONAL,
+  OUT CONST CHAR16                        **Detail
+  )
+{
+  STATIC CHAR16   Via[32];
+  CONST CHAR16    *Name;
+  UINTN           Index;
+  UINT8           Drive;
+  EFI_HII_HANDLE  HiiHandle;
+  CHAR16          *Text;
+
+  *Detail = NULL;
+  Drive   = PlatformArmbianDrive (Option);
+  if (Drive == AP_DRIVE_ANY) {
+    Index = mUBootStarts;
+  } else {
+    for (Index = 0; (Index < mUBootSystemCount) && ((UINT8)mUBootSystems[Index].Drive != Drive); Index++) {
+    }
+  }
+
+  if (Index >= mUBootSystemCount) {
+    return NULL;
+  }
+
+  Name = PlatformDriveSystemName ((UINT8)mUBootSystems[Index].Drive, mUBootSystems[Index].Armbian, Language);
+  if (Name == NULL) {
+    return NULL;
+  }
+
+  HiiHandle = PlatformBmStrings ();
+  Text      = (HiiHandle != NULL) ? HiiGetString (HiiHandle, STRING_TOKEN (STR_PICKER_VIA_UBOOT), Language) : NULL;
   StrCpyS (Via, ARRAY_SIZE (Via), L"via U-Boot");
   if (Text != NULL) {
     if (StrLen (Text) < ARRAY_SIZE (Via)) {
@@ -1275,6 +1440,111 @@ PlatformArmbianName (
   return Name;
 }
 
+CONST CHAR16 *
+PlatformArmbianAwayName (
+  IN CONST CHAR8  *Language  OPTIONAL
+  )
+{
+  return PlatformDriveSystemName (mArmbianAway, TRUE, Language);
+}
+
+UINT8
+PlatformArmbianDrive (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  return ArmbianOnceOptionDrive (Option->OptionalData, Option->OptionalDataSize);
+}
+
+BOOLEAN
+PlatformArmbianIsHere (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  )
+{
+  UINT8  Drive;
+
+  Drive = PlatformArmbianDrive (Option);
+  return (BOOLEAN)((Drive == AP_DRIVE_ANY) || PlatformDriveHasUBootSystem (Drive));
+}
+
+/**
+  Write an "Armbian (U-Boot)" option: Old with what changed, or a new one at
+  the end of BootOrder when Old is NULL.  Nothing is written when Old is as it
+  should be.
+
+  @param[in] Why  for the log, why it is active, or NULL: it is not
+**/
+STATIC
+VOID
+PlatformWriteArmbianOption (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Old  OPTIONAL,
+  IN CHAR16                              *Description,
+  IN UINT8                               Drive,
+  IN CONST CHAR8                         *Why  OPTIONAL
+  )
+{
+  EFI_STATUS                    Status;
+  EFI_BOOT_MANAGER_LOAD_OPTION  New;
+  EFI_DEVICE_PATH_PROTOCOL      *DevicePath;
+  ARMBIAN_ONCE_OPTION           Data;
+  UINT32                        Attributes;
+
+  Attributes = (Old != NULL) ? (Old->Attributes & ~(UINT32)LOAD_OPTION_ACTIVE) : 0;
+  Attributes = Attributes | ((Why != NULL) ? LOAD_OPTION_ACTIVE : 0);
+  if (  (Old != NULL)
+     && (Old->Attributes == Attributes)
+     && (PlatformArmbianDrive (Old) == Drive)
+     && (StrCmp (Old->Description, Description) == 0))
+  {
+    return;
+  }
+
+  DevicePath = (Old != NULL) ? Old->FilePath : PlatformFvFilePath (&gRockchipArmbianOnceFileGuid);
+  if (DevicePath == NULL) {
+    return;
+  }
+
+  Data.Signature = ARMBIAN_ONCE_OPTION_SIGNATURE;
+  Data.Drive     = Drive;
+  Status         = EfiBootManagerInitializeLoadOption (
+                     &New,
+                     (Old != NULL) ? Old->OptionNumber : LoadOptionNumberUnassigned,
+                     LoadOptionTypeBoot,
+                     Attributes,
+                     Description,
+                     DevicePath,
+                     (Drive != AP_DRIVE_ANY) ? (UINT8 *)&Data : NULL,
+                     (Drive != AP_DRIVE_ANY) ? sizeof (Data) : 0
+                     );
+  if (Old == NULL) {
+    FreePool (DevicePath);
+  }
+
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  Status = (Old != NULL) ? EfiBootManagerLoadOptionToVariable (&New) : EfiBootManagerAddLoadOptionVariable (&New, MAX_UINTN);
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: Boot%04x \"%s\" %a, made %a%a%a: %r\n",
+    __func__,
+    (UINT32)New.OptionNumber,
+    Description,
+    (Old != NULL) ? "changed" : "added",
+    (Why != NULL) ? "active (" : "inactive",
+    (Why != NULL) ? Why : "",
+    (Why != NULL) ? ")" : "",
+    Status
+    ));
+  EfiBootManagerFreeLoadOption (&New);
+}
+
+//
+// More than there can be: one per kind of drive.
+//
+#define ARMBIAN_MAX_OPTIONS  16
+
 /**
   "Armbian (U-Boot)" is listed only while it has something to boot: a U-Boot
   FIT on the SD card (or on the eMMC when this firmware runs from the card,
@@ -1285,13 +1555,19 @@ PlatformArmbianName (
   card the SD disk has no media and the check costs a sector read or two on
   the eMMC, and a few file opens when there is a U-Boot.
 
+  There is one option for each drive with such a system; which one is in its
+  optional data.  With an SPL that cannot tell U-Boot the drive there is one
+  option, for the system U-Boot finds first, as before there were several.
+
   Normally the option is not active, so the boot order never picks it, and
   it is added at the end of BootOrder and kept off its front.  When "Default
-  Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), it is made active and put
-  first instead, so the boot order starts it after the countdown, while
-  BootNext and the boot menu still go first.  Not while an OS installation
+  Boot Entry" is Armbian (U-Boot) (DefaultBoot.c), the one of the remembered
+  drive is made active and put first instead, so the boot order starts it
+  after the countdown, while BootNext and the boot menu still go first.  When
+  that drive is not here, no other Armbian takes its place
+  (PlatformArmbianAwayName).  Not while an OS installation
   may run (PlatformOsSetupPending), whose restarts must reach that OS.  With
-  no Windows on any disk it is active too, but behind the other disks
+  no Windows on any disk one is active too, but behind the other disks
   (PlatformDemoteBootOptions): when nothing else starts, the only system there
   is does.  Not while the remembered default is a Windows whose drive did not
   come up this time: that is not a board with only Armbian.  The variables are
@@ -1304,108 +1580,154 @@ PlatformSyncArmbianOnceOption (
   )
 {
   EFI_STATUS                    Status;
-  CONST CHAR16                  *Where;
+  ARMBIAN_ONCE_FOUND            Found;
   EFI_BOOT_MANAGER_LOAD_OPTION  *BootOptions;
   UINTN                         BootOptionCount;
   UINTN                         Index;
-  BOOLEAN                       Listed;
+  UINTN                         Option[ARMBIAN_MAX_OPTIONS];
+  UINT8                         Have[ARMBIAN_MAX_OPTIONS];
+  UINT32                        Use[ARMBIAN_MAX_OPTIONS];
+  UINT8                         Made[AP_DRIVE_MAX];
+  UINT32                        HaveCount;
+  UINT32                        Each;
+  UINT32                        First;
+  UINT8                         Stored;
+  CONST CHAR8                   *Why;
+  BOOLEAN                       Pending;
   BOOLEAN                       Default;
   BOOLEAN                       OnlyOne;
-  BOOLEAN                       Active;
   UINT8                         Kind;
   UINT32                        Seen;
-  EFI_STATUS                    WriteStatus;
   CHAR16                        System[64];
-  CHAR16                        Description[96];
+  CHAR16                        Description[AP_DRIVE_MAX][96];
 
   if (!PlatformFvHasFile (&gRockchipArmbianOnceFileGuid)) {
     return;
   }
 
   ArmbianOnceConnectSd ();
-  Status = PlatformProbeArmbianOnce (&Where);
+  mArmbianEntryCount = 0;
+  mArmbianAway       = AP_DRIVE_ANY;
+  Status             = PlatformProbeArmbianOnce (&Found);
   if (!EFI_ERROR (Status)) {
-    PlatformFindUBootSystem ();
+    PlatformFindUBootSystems (&Found);
   }
 
+  //
+  // Which one is the default.  A setting from a firmware without the drive
+  // means the one U-Boot started until now: remember its drive.  With a
+  // Windows as the default no drive is remembered.
+  //
+  Pending = PlatformOsSetupPending ();
+  Stored  = PlatformDefaultArmbianDrive ();
+  if (!PlatformDefaultIsArmbian () && (Stored != AP_DRIVE_ANY)) {
+    Stored = AP_DRIVE_ANY;
+    PlatformSetDefaultArmbianDrive (Stored);
+  }
+
+  First   = ApDefault (Stored, mArmbianEntries, mArmbianEntryCount);
+  Default = (BOOLEAN)(PlatformDefaultIsArmbian () && !Pending && (First < mArmbianEntryCount));
+  if (  PlatformDefaultIsArmbian () && !Pending && !Default
+     && (Stored != AP_DRIVE_ANY) && (Status != EFI_UNSUPPORTED))
+  {
+    mArmbianAway = Stored;
+    DEBUG ((DEBUG_WARN, "%a: the default is the Armbian on the %a, which is not here\n", __func__, ApDriveName (Stored)));
+  }
+
+  if (Default && (Stored == AP_DRIVE_ANY) && (mArmbianEntries[First] != AP_DRIVE_ANY)) {
+    PlatformSetDefaultArmbianDrive (mArmbianEntries[First]);
+  }
+
+  OnlyOne = (BOOLEAN)(  !Default && (mArmbianAway == AP_DRIVE_ANY) && (mArmbianEntryCount != 0)
+                     && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformDefaultWindowsIsAway () && !Pending);
+
+  mArmbianLast = OnlyOne;
+  Why          = Default ? "the default" : OnlyOne ? "the only system" : NULL;
 
   //
-  // A U-Boot on the SD card is named after the card, and after the system
-  // on it when the card says which ("SD card U-Boot (Armbian 26.11.0
-  // resolute)").  The others keep "Armbian (U-Boot)".
+  // The name in the boot menu, which has no line of its own for the drive.
   //
-  if (!EFI_ERROR (Status) && (Where != NULL) && (StrCmp (Where, L"the SD card") == 0)) {
-    if (!EFI_ERROR (ArmbianOnceSdSystemName (System, ARRAY_SIZE (System)))) {
-      UnicodeSPrint (Description, sizeof (Description), L"SD card U-Boot (%s)", System);
+  for (Each = 0; Each < mArmbianEntryCount; Each++) {
+    if (mArmbianEntryCount > 1) {
+      UnicodeSPrint (Description[Each], sizeof (Description[Each]), L"Armbian (U-Boot, %a)", ApDriveName (mArmbianEntries[Each]));
     } else {
-      StrCpyS (Description, ARRAY_SIZE (Description), L"SD card U-Boot");
+      //
+      // A U-Boot on the SD card is named after the card, and after the system
+      // on it when the card says which ("SD card U-Boot (Armbian 26.11.0
+      // resolute)").  The others keep "Armbian (U-Boot)".
+      //
+      StrCpyS (Description[Each], ARRAY_SIZE (Description[Each]), L"Armbian (U-Boot)");
+      if ((Found.Where != NULL) && (StrCmp (Found.Where, L"the SD card") == 0)) {
+        if (!EFI_ERROR (ArmbianOnceSdSystemName (System, ARRAY_SIZE (System)))) {
+          UnicodeSPrint (Description[Each], sizeof (Description[Each]), L"SD card U-Boot (%s)", System);
+        } else {
+          StrCpyS (Description[Each], ARRAY_SIZE (Description[Each]), L"SD card U-Boot");
+        }
+      }
     }
-  } else {
-    StrCpyS (Description, ARRAY_SIZE (Description), L"Armbian (U-Boot)");
   }
 
-  Default = PlatformDefaultIsArmbian () && !PlatformOsSetupPending ();
-  OnlyOne = !Default && (PlatformWindowsFound (&Kind, &Seen, 1) == 0) && !PlatformDefaultWindowsIsAway () && !PlatformOsSetupPending ();
-
-  mArmbianLast = (BOOLEAN)(OnlyOne && !EFI_ERROR (Status));
-
-  Listed      = FALSE;
+  //
+  // The options there are, each with its drive, and what becomes of them.
+  //
+  HaveCount   = 0;
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
-  for (Index = 0; Index < BootOptionCount; Index++) {
-    if (IsFvFileOption (&BootOptions[Index], &gRockchipArmbianOnceFileGuid)) {
-      Listed = TRUE;
-      break;
+  for (Index = 0; (Index < BootOptionCount) && (HaveCount < ARMBIAN_MAX_OPTIONS); Index++) {
+    if (PlatformIsArmbianOnceOption (&BootOptions[Index])) {
+      Have[HaveCount]     = PlatformArmbianDrive (&BootOptions[Index]);
+      Option[HaveCount++] = Index;
+    }
+  }
+
+  ApAssign (Have, HaveCount, mArmbianEntries, mArmbianEntryCount, Use, Made);
+  for (Index = 0; Index < HaveCount; Index++) {
+    if (Use[Index] == AP_UNUSED) {
+      //
+      // Also takes it out of BootOrder.
+      //
+      EfiBootManagerDeleteLoadOptionVariable (BootOptions[Option[Index]].OptionNumber, LoadOptionTypeBoot);
+      DEBUG ((DEBUG_INFO, "%a: Boot%04x removed: %r\n", __func__, (UINT32)BootOptions[Option[Index]].OptionNumber, Status));
+    } else {
+      PlatformWriteArmbianOption (
+        &BootOptions[Option[Index]],
+        Description[Use[Index]],
+        mArmbianEntries[Use[Index]],
+        (Use[Index] == First) ? Why : NULL
+        );
     }
   }
 
   EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
 
-  if (!EFI_ERROR (Status) && !Listed) {
-    PlatformRegisterFvBootOption (&gRockchipArmbianOnceFileGuid, Description, 0, NULL);
+  for (Each = 0; Each < mArmbianEntryCount; Each++) {
+    if (!Made[Each]) {
+      PlatformWriteArmbianOption (
+        NULL,
+        Description[Each],
+        mArmbianEntries[Each],
+        (Each == First) ? Why : NULL
+        );
+    }
   }
 
+  //
+  // Their places in BootOrder: the default first, after the others left it.
+  //
   BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
   for (Index = 0; Index < BootOptionCount; Index++) {
-    if (!IsFvFileOption (&BootOptions[Index], &gRockchipArmbianOnceFileGuid)) {
-      continue;
-    }
-
-    if (EFI_ERROR (Status)) {
-      //
-      // Also takes it out of BootOrder.
-      //
-      EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
-      DEBUG ((DEBUG_INFO, "%a: Boot%04x removed: %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Status));
-      continue;
-    }
-
-    if (StrCmp (BootOptions[Index].Description, Description) != 0) {
-      FreePool (BootOptions[Index].Description);
-      BootOptions[Index].Description = AllocateCopyPool (StrSize (Description), Description);
-      if (BootOptions[Index].Description != NULL) {
-        WriteStatus = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
-        DEBUG ((DEBUG_INFO, "%a: Boot%04x renamed \"%s\": %r\n", __func__, (UINT32)BootOptions[Index].OptionNumber, Description, WriteStatus));
-      }
-    }
-
-    Active = (BOOLEAN)((BootOptions[Index].Attributes & LOAD_OPTION_ACTIVE) != 0);
-    if (Active != (Default || OnlyOne)) {
-      BootOptions[Index].Attributes ^= LOAD_OPTION_ACTIVE;
-      WriteStatus                    = EfiBootManagerLoadOptionToVariable (&BootOptions[Index]);
-      DEBUG ((
-        DEBUG_INFO,
-        "%a: Boot%04x made %a: %r\n",
-        __func__,
-        (UINT32)BootOptions[Index].OptionNumber,
-        Default ? "active (the default)" : OnlyOne ? "active (the only system)" : "inactive",
-        WriteStatus
-        ));
-    }
-
-    if (Default) {
-      PlatformMoveBootOptionToFront (BootOptions[Index].OptionNumber);
-    } else {
+    if (  PlatformIsArmbianOnceOption (&BootOptions[Index])
+       && !(Default && (PlatformArmbianDrive (&BootOptions[Index]) == mArmbianEntries[First])))
+    {
       PlatformKeepOptionOffFront (BootOptions[Index].OptionNumber);
+    }
+  }
+
+  for (Index = 0; Default && (Index < BootOptionCount); Index++) {
+    if (  PlatformIsArmbianOnceOption (&BootOptions[Index])
+       && (PlatformArmbianDrive (&BootOptions[Index]) == mArmbianEntries[First]))
+    {
+      PlatformMoveBootOptionToFront (BootOptions[Index].OptionNumber);
+      break;
     }
   }
 
@@ -1413,14 +1735,16 @@ PlatformSyncArmbianOnceOption (
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: %a (%r)%s%s%a%a\n",
+    "%a: %a (%r)%s%s%a%a%a, %u entries\n",
     __func__,
     EFI_ERROR (Status) ? "not listed" : "listed",
     Status,
-    (Where != NULL) ? L", U-Boot on " : L"",
-    (Where != NULL) ? Where : L"",
+    (Found.Where != NULL) ? L", U-Boot on " : L"",
+    (Found.Where != NULL) ? Found.Where : L"",
     (Status == EFI_NO_MEDIA) ? ", and no system for it on any disk" : "",
-    (!EFI_ERROR (Status) && Default) ? ", the default" : ""
+    Default ? ", the default on the " : "",
+    Default ? ApDriveName (mArmbianEntries[First]) : "",
+    mArmbianEntryCount
     ));
 }
 

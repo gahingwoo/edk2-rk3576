@@ -32,7 +32,8 @@ Windows 10 (eMMC) starts in 5 s
   click on it. A key, a finger or the mouse stops the countdown.
 - "no graphics driver, once" (0.7.0 or later) is for a Windows that hangs
   because of its graphics driver: this start uses the basic display driver of
-  Windows, the next one the graphics driver again. With one Windows and no
+  Windows, the next one the graphics driver again. With two Windows, the entry
+  asks which one. With one Windows and no
   list, set "Windows graphics driver" to "Off, next start only" in RK3576
   Platform Configuration > ACPI / Device Tree.
 - Esc (two fingers) opens Setup and the Boot Manager, as on a normal boot.
@@ -76,11 +77,14 @@ and Armbian together.
   Remembered. With no Windows on any drive, it starts when nothing else does.
 - The name says on which drive the Armbian is: SD card, eMMC, NVMe or USB.
   Another Linux is called Linux. When the firmware cannot tell the drive, the
-  name is Armbian (U-Boot), as it always is in the Boot Manager.
-- One Armbian at a time: with Armbian on both the SD card and the eMMC there
-  is still one Armbian entry, and the SD card's U-Boot is used. Its
-  U-Boot usually starts the SD card's system too. Take the card out to start
-  the Armbian on the eMMC.
+  name is Armbian (U-Boot).
+- Each drive with an Armbian has its own entry, and it starts the Armbian on
+  that drive only. When it is gone, a message says so and the firmware is
+  back. Two USB drives share one entry. A default Armbian is remembered by its
+  drive; while that is away, no other Armbian starts in its place.
+- That needs the boot loader stage (SPL) of the same release. With an older
+  one there is one Armbian entry, for the drive that U-Boot looks at first:
+  the SD card on the TaishanPi 3M and the CM5-IO.
 - A restart that an OS asks for ("restart into", BootNext) goes there
   without the list.
 - While a Windows installation runs, there is no list, and a line above the

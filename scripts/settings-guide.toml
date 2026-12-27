@@ -161,8 +161,8 @@ when_en = "Set **Normal boot** if you never want the list."
 when_zh = "不想看到列表时改成**常规启动**。"
 
 [text.DefaultSystem]
-what_en = "The system that starts when you choose nothing."
-what_zh = "不选择时启动的系统。"
+what_en = "The system that starts when you choose nothing. An Armbian is remembered by its drive: while that drive is away, no other Armbian takes its place."
+what_zh = "不选择时启动的系统。Armbian 按所在的盘记住：那块盘不在时，不会换成别的 Armbian。"
 when_en = "The wrong system starts by itself."
 when_zh = "自动启动的不是你要的系统时。"
 default_en = "the first system in the boot order"

@@ -27,7 +27,8 @@ U-Boot it can start, and an Armbian on a connected drive.
 When that U-Boot is on the SD card, the entry is named after the card,
 with the system on it when the card says which, for example
 **SD card U-Boot (Armbian 26.11.0 resolute)**. Elsewhere it is
-**Armbian (U-Boot)**.
+**Armbian (U-Boot)**. With an Armbian on more than one drive there is an entry
+for each, for example **Armbian (U-Boot, eMMC)**.
 
 ## What you need
 
@@ -121,5 +122,6 @@ restarts. That restart lands in UEFI, so choose Armbian (U-Boot) again.
 (U-Boot) in Boot Settings ([choosing the system at boot](choose-system.md)).
 It works while the entry is listed.
 
-**"No system to start. Going back to the UEFI firmware."** Armbian's U-Boot
-found no Armbian. The board restarts after 5 seconds.
+**"No system to start on the SD card. Going back to the UEFI firmware."**
+Armbian's U-Boot found no Armbian on the drive you chose. The board restarts
+after 5 seconds.

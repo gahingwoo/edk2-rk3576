@@ -167,6 +167,68 @@ ArmbianOnceDiskRead (
   return Disk->DiskIo->ReadDisk (Disk->DiskIo, Disk->BlockIo->Media->MediaId, Offset, Size, Buffer);
 }
 
+UINT8
+EFIAPI
+ArmbianOnceDriveOf (
+  IN EFI_HANDLE  Handle
+  )
+{
+  EFI_DEVICE_PATH_PROTOCOL  *Node;
+
+  if (ArmbianOnceIsOnController (Handle, FixedPcdGet32 (PcdDwcSdhciBaseAddress))) {
+    return AP_DRIVE_EMMC;
+  }
+
+  if (ArmbianOnceIsOnController (Handle, FixedPcdGet32 (PcdRkSdmmcBaseAddress))) {
+    return AP_DRIVE_SD;
+  }
+
+  Node = DevicePathFromHandle (Handle);
+  for ( ; (Node != NULL) && !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
+    if (DevicePathType (Node) != MESSAGING_DEVICE_PATH) {
+      continue;
+    }
+
+    switch (DevicePathSubType (Node)) {
+      case MSG_SD_DP:
+        return AP_DRIVE_SD;
+      case MSG_NVME_NAMESPACE_DP:
+        return AP_DRIVE_NVME;
+      case MSG_SATA_DP:
+        return AP_DRIVE_SATA;
+      case MSG_USB_DP:
+      case MSG_USB_CLASS_DP:
+      case MSG_USB_WWID_DP:
+        return AP_DRIVE_USB;
+      default:
+        break;
+    }
+  }
+
+  return AP_DRIVE_ANY;
+}
+
+UINT8
+EFIAPI
+ArmbianOnceOptionDrive (
+  IN CONST VOID  *Data  OPTIONAL,
+  IN UINTN       Size
+  )
+{
+  ARMBIAN_ONCE_OPTION  Option;
+
+  if ((Data == NULL) || (Size != sizeof (Option))) {
+    return AP_DRIVE_ANY;
+  }
+
+  CopyMem (&Option, Data, sizeof (Option));
+  if ((Option.Signature != ARMBIAN_ONCE_OPTION_SIGNATURE) || (Option.Drive >= AP_DRIVE_MAX)) {
+    return AP_DRIVE_ANY;
+  }
+
+  return (UINT8)Option.Drive;
+}
+
 STATIC
 BOOLEAN
 PropIs (
@@ -312,32 +374,210 @@ ArmbianOnceClassifyFitOnDisk (
   return Kind;
 }
 
+/**
+  Where the device tree of the U-Boot in the FIT at Header is, from the start
+  of the FIT: the one of the default configuration.
+**/
+STATIC
 BOOLEAN
-EFIAPI
-ArmbianOnceSplTakesRequests (
-  IN ARMBIAN_ONCE_DISK  *Disk
+FindUBootFdt (
+  IN  VOID    *Header,
+  OUT UINT64  *Start,
+  OUT UINTN   *Size
   )
 {
-  CONST CHAR8  *Tag    = ARMBIAN_ONCE_SPL_TAG;
-  UINTN        TagSize = AsciiStrLen (ARMBIAN_ONCE_SPL_TAG);
-  UINTN        Size    = SIZE_1MB;
-  UINT8        *Buffer;
-  UINTN        Index;
-  BOOLEAN      Found = FALSE;
+  INT32         Images;
+  INT32         Node;
+  INT32         Len;
+  CONST CHAR8   *Name;
+  CONST UINT32  *Prop;
 
-  Buffer = AllocatePool (Size);
-  if (Buffer == NULL) {
+  Images = FdtPathOffset (Header, "/images");
+  Node   = FdtPathOffset (Header, "/configurations");
+  if ((Images < 0) || (Node < 0)) {
     return FALSE;
   }
 
-  if (!EFI_ERROR (ArmbianOnceDiskRead (Disk, 64 * SECTOR, Size, Buffer))) {
-    for (Index = 0; Index + TagSize <= Size && !Found; Index++) {
-      Found = (Buffer[Index] == Tag[0]) && (CompareMem (Buffer + Index, Tag, TagSize) == 0);
+  Name = FdtGetProp (Header, Node, "default", &Len);
+  if ((Name == NULL) || (Len <= 0) || (Name[Len - 1] != '\0')) {
+    return FALSE;
+  }
+
+  Node = FdtSubnodeOffset (Header, Node, Name);
+  if (Node < 0) {
+    return FALSE;
+  }
+
+  Name = FdtGetProp (Header, Node, "fdt", &Len);
+  if ((Name == NULL) || (Len <= 0) || (Name[Len - 1] != '\0')) {
+    return FALSE;
+  }
+
+  Node = FdtSubnodeOffset (Header, Images, Name);
+  if (  (Node < 0)
+     || ((FdtGetProp (Header, Node, "compression", &Len) != NULL) && !PropIs (Header, Node, "compression", "none")))
+  {
+    return FALSE;
+  }
+
+  Prop = FdtGetProp (Header, Node, "data", &Len);
+  if ((Prop != NULL) && (Len > 0)) {
+    *Start = (UINTN)Prop - (UINTN)Header;
+    *Size  = (UINTN)Len;
+    return TRUE;
+  }
+
+  Prop = FdtGetProp (Header, Node, "data-size", &Len);
+  if ((Prop == NULL) || (Len != sizeof (UINT32))) {
+    return FALSE;
+  }
+
+  *Size = Fdt32ToCpu (*Prop);
+  Prop  = FdtGetProp (Header, Node, "data-position", &Len);
+  if ((Prop != NULL) && (Len == sizeof (UINT32))) {
+    *Start = Fdt32ToCpu (*Prop);
+    return TRUE;
+  }
+
+  Prop = FdtGetProp (Header, Node, "data-offset", &Len);
+  if ((Prop == NULL) || (Len != sizeof (UINT32))) {
+    return FALSE;
+  }
+
+  *Start = ALIGN_VALUE ((UINT64)FdtTotalSize (Header), 4) + Fdt32ToCpu (*Prop);
+  return TRUE;
+}
+
+//
+// U-Boot's device trees have about 200 KiB.
+//
+#define UBOOT_FDT_MAX  SIZE_1MB
+
+BOOLEAN
+EFIAPI
+ArmbianOnceMmcNumbers (
+  IN  ARMBIAN_ONCE_DISK  *Disk,
+  IN  UINT64             Lba,
+  OUT AP_MMC             *Mmc
+  )
+{
+  VOID     *Header;
+  UINT8    *Fdt    = NULL;
+  UINT64   Offset  = MultU64x32 (Lba, SECTOR);
+  UINT64   Start   = 0;
+  UINTN    Size    = 0;
+  BOOLEAN  Known   = FALSE;
+
+  Mmc->Sd   = AP_MMC_UNKNOWN;
+  Mmc->Emmc = AP_MMC_UNKNOWN;
+
+  Header = AllocatePool (FIT_HEADER_MAX);
+  if (Header == NULL) {
+    return FALSE;
+  }
+
+  if (  !EFI_ERROR (ArmbianOnceDiskRead (Disk, Offset, FIT_HEADER_MAX, Header))
+     && (ArmbianOnceClassifyFit (Header, FIT_HEADER_MAX, NULL) == ArmbianOnceFitUBoot)
+     && FindUBootFdt (Header, &Start, &Size)
+     && (Size <= UBOOT_FDT_MAX))
+  {
+    Fdt = AllocatePool (Size);
+  }
+
+  FreePool (Header);
+  if (Fdt != NULL) {
+    Known = !EFI_ERROR (ArmbianOnceDiskRead (Disk, Offset + Start, Size, Fdt)) &&
+            ApMmcFromFdt (
+              Fdt,
+              (UINT32)Size,
+              FixedPcdGet32 (PcdRkSdmmcBaseAddress),
+              FixedPcdGet32 (PcdDwcSdhciBaseAddress),
+              Mmc
+              );
+    FreePool (Fdt);
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: U-Boot calls the SD card mmc%d and the eMMC mmc%d (-1: not said)\n",
+    __func__,
+    (Mmc->Sd == AP_MMC_UNKNOWN) ? -1 : (INT32)Mmc->Sd,
+    (Mmc->Emmc == AP_MMC_UNKNOWN) ? -1 : (INT32)Mmc->Emmc
+    ));
+  return Known;
+}
+
+STATIC
+BOOLEAN
+HasText (
+  IN CONST UINT8  *Buffer,
+  IN UINTN        Size,
+  IN CONST CHAR8  *Text
+  )
+{
+  UINTN  Length = AsciiStrLen (Text);
+  UINTN  Index;
+
+  for (Index = 0; Index + Length <= Size; Index++) {
+    if ((Buffer[Index] == (UINT8)Text[0]) && (CompareMem (Buffer + Index, Text, Length) == 0)) {
+      return TRUE;
     }
   }
 
+  return FALSE;
+}
+
+STATIC
+ARMBIAN_ONCE_SPL
+SplInBuffer (
+  IN CONST UINT8  *Buffer,
+  IN UINTN        Size
+  )
+{
+  if (!HasText (Buffer, Size, ARMBIAN_ONCE_SPL_TAG)) {
+    return ArmbianOnceSplNone;
+  }
+
+  return HasText (Buffer, Size, ARMBIAN_ONCE_SPL_COMMAND_TAG) ? ArmbianOnceSplCommands : ArmbianOnceSplRequests;
+}
+
+ARMBIAN_ONCE_SPL
+EFIAPI
+ArmbianOnceDiskSpl (
+  IN ARMBIAN_ONCE_DISK  *Disk
+  )
+{
+  UINT8             *Buffer;
+  ARMBIAN_ONCE_SPL  Spl = ArmbianOnceSplNone;
+
+  Buffer = AllocatePool (SIZE_1MB);
+  if (Buffer == NULL) {
+    return ArmbianOnceSplNone;
+  }
+
+  if (!EFI_ERROR (ArmbianOnceDiskRead (Disk, 64 * SECTOR, SIZE_1MB, Buffer))) {
+    Spl = SplInBuffer (Buffer, SIZE_1MB);
+  }
+
   FreePool (Buffer);
-  return Found;
+  return Spl;
+}
+
+ARMBIAN_ONCE_SPL
+EFIAPI
+ArmbianOnceBoardSpl (
+  IN ARMBIAN_ONCE_DISK  *Emmc,
+  IN ARMBIAN_ONCE_DISK  *Sd  OPTIONAL
+  )
+{
+  ARMBIAN_ONCE_SPL  Spl;
+
+  Spl = ArmbianOnceDiskSpl (Emmc);
+  if ((Spl == ArmbianOnceSplNone) && (Sd != NULL)) {
+    Spl = ArmbianOnceDiskSpl (Sd);
+  }
+
+  return Spl;
 }
 
 //
@@ -347,36 +587,31 @@ ArmbianOnceSplTakesRequests (
 #define SPI_IDB_OFFSET  0x8000
 #define SPI_IDB_SIZE    (0x60000 - SPI_IDB_OFFSET)
 
-BOOLEAN
+ARMBIAN_ONCE_SPL
 EFIAPI
-ArmbianOnceSpiSplTakesRequests (
+ArmbianOnceSpiSpl (
   VOID
   )
 {
-  CONST CHAR8             *Tag    = ARMBIAN_ONCE_SPL_TAG;
-  UINTN                   TagSize = AsciiStrLen (ARMBIAN_ONCE_SPL_TAG);
   UNI_NOR_FLASH_PROTOCOL  *Nor;
   UINT8                   *Buffer;
-  UINTN                   Index;
-  BOOLEAN                 Found = FALSE;
+  ARMBIAN_ONCE_SPL        Spl = ArmbianOnceSplNone;
 
   if (EFI_ERROR (gBS->LocateProtocol (&gUniNorFlashProtocolGuid, NULL, (VOID **)&Nor))) {
-    return FALSE;
+    return ArmbianOnceSplNone;
   }
 
   Buffer = AllocatePool (SPI_IDB_SIZE);
   if (Buffer == NULL) {
-    return FALSE;
+    return ArmbianOnceSplNone;
   }
 
   if (!EFI_ERROR (Nor->Read (Nor, SPI_IDB_OFFSET, Buffer, SPI_IDB_SIZE))) {
-    for (Index = 0; Index + TagSize <= SPI_IDB_SIZE && !Found; Index++) {
-      Found = (Buffer[Index] == Tag[0]) && (CompareMem (Buffer + Index, Tag, TagSize) == 0);
-    }
+    Spl = SplInBuffer (Buffer, SPI_IDB_SIZE);
   }
 
   FreePool (Buffer);
-  return Found;
+  return Spl;
 }
 
 BOOLEAN
@@ -482,14 +717,13 @@ ArmbianOnceConnectSd (
 **/
 STATIC
 BOOLEAN
-OtherDiskHasUBoot (
-  VOID
+FindOtherUBoot (
+  OUT ARMBIAN_ONCE_DISK  *Disk
   )
 {
   EFI_HANDLE         *Handles;
   UINTN              Count;
   UINTN              Index;
-  ARMBIAN_ONCE_DISK  Disk;
   BOOLEAN            Found = FALSE;
 
   if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiBlockIoProtocolGuid, NULL, &Count, &Handles))) {
@@ -499,8 +733,8 @@ OtherDiskHasUBoot (
   for (Index = 0; Index < Count && !Found; Index++) {
     Found = !ArmbianOnceIsOnController (Handles[Index], FixedPcdGet32 (PcdDwcSdhciBaseAddress)) &&
             !ArmbianOnceIsOnController (Handles[Index], FixedPcdGet32 (PcdRkSdmmcBaseAddress)) &&
-            ArmbianOnceOpenDisk (Handles[Index], &Disk) &&
-            (ArmbianOnceClassifyFitOnDisk (&Disk, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot);
+            ArmbianOnceOpenDisk (Handles[Index], Disk) &&
+            (ArmbianOnceClassifyFitOnDisk (Disk, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot);
   }
 
   FreePool (Handles);
@@ -510,18 +744,21 @@ OtherDiskHasUBoot (
 EFI_STATUS
 EFIAPI
 ArmbianOnceProbe (
-  OUT CONST CHAR16  **Where  OPTIONAL
+  OUT ARMBIAN_ONCE_FOUND  *Found
   )
 {
   ARMBIAN_ONCE_DISK      Emmc;
   ARMBIAN_ONCE_DISK      Sd;
+  ARMBIAN_ONCE_DISK      Other;
+  ARMBIAN_ONCE_DISK      *Disk = NULL;
+  UINT64                 Lba   = ARMBIAN_ONCE_FIT_LBA;
   BOOLEAN                HaveSd;
   ARMBIAN_ONCE_FIT_KIND  SdKind;
-  CONST CHAR16           *Found = NULL;
 
-  if (Where != NULL) {
-    *Where = NULL;
-  }
+  Found->Where    = NULL;
+  Found->Spl      = ArmbianOnceSplNone;
+  Found->Mmc.Sd   = AP_MMC_UNKNOWN;
+  Found->Mmc.Emmc = AP_MMC_UNKNOWN;
 
   //
   // SPI NOR board: the request goes to the SD card, and the SPL boots only
@@ -534,14 +771,13 @@ ArmbianOnceProbe (
       return EFI_NOT_FOUND;
     }
 
-    if (!ArmbianOnceSpiSplTakesRequests ()) {
+    Found->Spl = ArmbianOnceSpiSpl ();
+    if (Found->Spl == ArmbianOnceSplNone) {
       return EFI_UNSUPPORTED;
     }
 
-    if (Where != NULL) {
-      *Where = L"the SD card";
-    }
-
+    Found->Where = L"the SD card";
+    ArmbianOnceMmcNumbers (&Sd, ARMBIAN_ONCE_FIT_LBA, &Found->Mmc);
     return BootEntryUBootSystemIsHere () ? EFI_SUCCESS : EFI_NO_MEDIA;
   }
 
@@ -563,31 +799,35 @@ ArmbianOnceProbe (
   }
 
   if (SdKind == ArmbianOnceFitUBoot) {
-    Found = L"the SD card";
+    Found->Where = L"the SD card";
+    Disk         = &Sd;
   } else if (ArmbianOnceClassifyFitOnDisk (&Emmc, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot) {
-    Found = L"the eMMC";
-  } else if (OtherDiskHasUBoot ()) {
-    Found = L"a USB or NVMe disk";
+    Found->Where = L"the eMMC";
+    Disk         = &Emmc;
+  } else if (FindOtherUBoot (&Other)) {
+    Found->Where = L"a USB or NVMe disk";
+    Disk         = &Other;
   } else if (  ArmbianOnceSlotIsFree (&Emmc, NULL, NULL)
             && (ArmbianOnceClassifyFitOnDisk (&Emmc, ARMBIAN_ONCE_SLOT_LBA, NULL) == ArmbianOnceFitUBoot))
   {
-    Found = L"the eMMC slot";
+    Found->Where = L"the eMMC slot";
+    Disk         = &Emmc;
+    Lba          = ARMBIAN_ONCE_SLOT_LBA;
   }
 
-  if (Found == NULL) {
+  if (Disk == NULL) {
     return EFI_NOT_FOUND;
   }
 
   //
   // Only now, with something to boot, the 1 MiB read of the SPL.
   //
-  if (!ArmbianOnceSplTakesRequests (&Emmc) && !(HaveSd && ArmbianOnceSplTakesRequests (&Sd))) {
+  Found->Spl = ArmbianOnceBoardSpl (&Emmc, HaveSd ? &Sd : NULL);
+  if (Found->Spl == ArmbianOnceSplNone) {
     return EFI_UNSUPPORTED;
   }
 
-  if (Where != NULL) {
-    *Where = Found;
-  }
+  ArmbianOnceMmcNumbers (Disk, Lba, &Found->Mmc);
 
   //
   // A U-Boot with nothing to start ends at its prompt: the copy in the slot

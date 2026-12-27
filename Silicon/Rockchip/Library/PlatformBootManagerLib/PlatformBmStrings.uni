@@ -34,8 +34,13 @@
 #string STR_PICKER_USB_DISK_SHORT    #language en-US "Connect disks to a computer"
 #string STR_PICKER_NO_GPU            #language en-US "no graphics driver, once"
 #string STR_PICKER_NO_GPU_SHORT      #language en-US "no graphics driver"
+// With two Windows or more: one entry, which opens a list of them.
+#string STR_PICKER_NO_GPU_WHICH      #language en-US "Start Windows once without the graphics driver"
+#string STR_PICKER_TO_LIST           #language en-US "Back to the list"
 // Under the logo, when there is no list.
 #string STR_USB_DISK_HINT      #language en-US "F3: connect this board's disks to a computer (USB)"
+// The title when the default is an Armbian (%s) whose drive is not here.
+#string STR_PICKER_AWAY        #language en-US "The default is not here: %s"
 // "Armbian (%s)" and what is dim behind it; the other drives need no words.
 #string STR_PICKER_SD_CARD     #language en-US "SD card"
 #string STR_PICKER_VIA_UBOOT   #language en-US "via U-Boot"
@@ -83,10 +88,13 @@
 #string STR_PICKER_USB_DISK_SHORT    #language zh-Hans "\wide把存储连接到电脑\narrow"
 #string STR_PICKER_NO_GPU            #language zh-Hans "\wide不使用显卡驱动，仅一次\narrow"
 #string STR_PICKER_NO_GPU_SHORT      #language zh-Hans "\wide不使用显卡驱动\narrow"
+#string STR_PICKER_NO_GPU_WHICH      #language zh-Hans "\wide不使用显卡驱动启动\narrow Windows\wide，仅一次\narrow"
+#string STR_PICKER_TO_LIST           #language zh-Hans "\wide返回列表\narrow"
 #string STR_USB_DISK_HINT      #language zh-Hans "F3\wide：把板子的存储连接到电脑（\narrowUSB\wide）\narrow"
 #string STR_PICKER_GONE        #language zh-Hans "%s \wide无法启动：已连接的硬盘上都没有它。\narrow"
 #string STR_PICKER_FAILED      #language zh-Hans "%s \wide没有启动。\narrow"
 #string STR_PICKER_BACK        #language zh-Hans "\wide按任意键返回列表。\narrow"
+#string STR_PICKER_AWAY        #language zh-Hans "\wide默认系统不在：\narrow%s"
 #string STR_PICKER_SD_CARD     #language zh-Hans "SD \wide卡\narrow"
 #string STR_PICKER_VIA_UBOOT   #language zh-Hans "\wide通过\narrow U-Boot"
 #string STR_PICKER_SETUP_RUNS  #language zh-Hans "Windows \wide安装没有完成，这次不列出系统。\narrow"

@@ -42,6 +42,12 @@
 //
 #define ARMBIAN_ONCE_SPL_TAG  "ArmbianOnce/1"
 
+//
+// This one is in an SPL that gives U-Boot the command in the request.  An
+// older one has U-Boot go through all drives, and ignores Command.
+//
+#define ARMBIAN_ONCE_SPL_COMMAND_TAG  "ArmbianCommand/1"
+
 #pragma pack(1)
 typedef struct {
   CHAR8     Magic[8];
@@ -49,9 +55,20 @@ typedef struct {
   UINT32    Target;
   UINT32    SlotSector;     // ARMBIAN_ONCE_SLOT_LBA for TARGET_EMMC_SLOT, else 0
   UINT32    Reserved;
-  UINT8     Pad[484];
+  CHAR8     Command[484];   // for U-Boot, NUL terminated; empty: the SPL's own
   UINT32    Crc32;          // CRC-32 (IEEE) of the 508 bytes before it
 } ARMBIAN_ONCE_REQUEST;
+
+//
+// The optional data of an "Armbian (U-Boot)" boot option: the drive it is for
+// (AP_DRIVE_*, ArmbianPlan.h).  Without it, whichever U-Boot finds first.
+//
+typedef struct {
+  UINT32    Signature;
+  UINT32    Drive;
+} ARMBIAN_ONCE_OPTION;
 #pragma pack()
+
+#define ARMBIAN_ONCE_OPTION_SIGNATURE  SIGNATURE_32 ('A', 'R', 'M', 'D')
 
 #endif // ARMBIAN_ONCE_H_

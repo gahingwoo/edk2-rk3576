@@ -25,6 +25,12 @@
          are picked as for 0
     255  off: BootOrder is left alone
 
+  With 5, the variable DefaultArmbianDrive (UINT8, the same vendor GUID as
+  DefaultBootTarget, NV+BS) says which Armbian: the kind of drive it is on
+  (AP_DRIVE_*, ArmbianPlan.h).  While there is none, the setting is from a
+  firmware that had one entry for all; PlatformBm.c then takes the one U-Boot
+  started and stores its drive.
+
   A boot target is a device path; an entry matches it by partition and file
   path, not by Boot#### number, which Windows changes when it writes its
   entry again (WindowsBootPlan.h, WbpDpSameTarget).  DefaultBootTarget
@@ -65,6 +71,7 @@
 **/
 
 #include <Uefi.h>
+#include <ArmbianPlan.h>
 #include <Guid/GlobalVariable.h>
 #include <Library/BootEntryLib.h>
 #include <Library/PcdLib.h>
@@ -77,6 +84,7 @@
 
 #define DEFAULT_TARGET_VAR    L"DefaultBootTarget"
 #define DEFAULT_TARGET_MAX    1024
+#define DEFAULT_ARMBIAN_VAR   L"DefaultArmbianDrive"
 #define DEFAULT_MAX_ESPS      8
 
 STATIC EFI_DEVICE_PATH_PROTOCOL  *mFirstAtConsole;
@@ -672,6 +680,46 @@ PlatformDefaultIsArmbian (
   )
 {
   return DefaultMode () == WBP_DEFAULT_ARMBIAN;
+}
+
+UINT8
+PlatformDefaultArmbianDrive (
+  VOID
+  )
+{
+  UINT8  Drive;
+  UINTN  Size;
+
+  Size = sizeof (Drive);
+  if (  EFI_ERROR (gRT->GetVariable (DEFAULT_ARMBIAN_VAR, &gPlatformWindowsBootVarGuid, NULL, &Size, &Drive))
+     || (Size != sizeof (Drive))
+     || (Drive >= AP_DRIVE_MAX))
+  {
+    return AP_DRIVE_ANY;
+  }
+
+  return Drive;
+}
+
+VOID
+PlatformSetDefaultArmbianDrive (
+  IN UINT8  Drive
+  )
+{
+  EFI_STATUS  Status;
+
+  if (Drive == PlatformDefaultArmbianDrive ()) {
+    return;
+  }
+
+  Status = gRT->SetVariable (
+                  DEFAULT_ARMBIAN_VAR,
+                  &gPlatformWindowsBootVarGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+                  (Drive == AP_DRIVE_ANY) ? 0 : sizeof (Drive),
+                  &Drive
+                  );
+  DEBUG ((DEBUG_INFO, "%a: %u: %r\n", __func__, (UINT32)Drive, Status));
 }
 
 BOOLEAN

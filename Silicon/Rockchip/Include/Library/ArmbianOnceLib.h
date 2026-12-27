@@ -15,6 +15,7 @@
 
 #include <Uefi.h>
 #include <ArmbianOnce.h>
+#include <ArmbianPlan.h>
 #include <Protocol/BlockIo.h>
 #include <Protocol/DevicePath.h>
 #include <Protocol/DiskIo.h>
@@ -35,6 +36,21 @@ typedef struct {
   EFI_BLOCK_IO_PROTOCOL       *BlockIo;
   EFI_DISK_IO_PROTOCOL        *DiskIo;
 } ARMBIAN_ONCE_DISK;
+
+//
+// What the SPL can do.
+//
+typedef enum {
+  ArmbianOnceSplNone,
+  ArmbianOnceSplRequests,   // takes requests; U-Boot starts what it finds first
+  ArmbianOnceSplCommands    // and gives U-Boot the command in the request
+} ARMBIAN_ONCE_SPL;
+
+typedef struct {
+  CONST CHAR16        *Where;   // where the U-Boot is, for the log, or NULL
+  ARMBIAN_ONCE_SPL    Spl;
+  AP_MMC              Mmc;      // what that U-Boot calls the SD card and the eMMC
+} ARMBIAN_ONCE_FOUND;
 
 /**
   TRUE if Handle is on the Rockchip MMC controller at BaseAddress.
@@ -104,22 +120,66 @@ ArmbianOnceClassifyFitOnDisk (
   );
 
 /**
-  TRUE if the idbloader at sector 64 of Disk has an SPL that takes requests.
+  What U-Boot, whose FIT is at sector Lba of Disk, calls the SD card and the
+  eMMC: from the /aliases of its device tree.  FALSE, and both not known, when
+  that cannot be read.
 **/
 BOOLEAN
 EFIAPI
-ArmbianOnceSplTakesRequests (
+ArmbianOnceMmcNumbers (
+  IN  ARMBIAN_ONCE_DISK  *Disk,
+  IN  UINT64             Lba,
+  OUT AP_MMC             *Mmc
+  );
+
+/**
+  What the SPL in the idbloader at sector 64 of Disk can do.
+**/
+ARMBIAN_ONCE_SPL
+EFIAPI
+ArmbianOnceDiskSpl (
   IN ARMBIAN_ONCE_DISK  *Disk
   );
 
 /**
-  TRUE if the idbloader in the SPI NOR (at 0x8000, where package.sh writes
-  it) has an SPL that takes requests.  FALSE without a NOR flash driver.
+  What the SPL this board starts with can do: the one on the eMMC, or without
+  one there that takes requests, the one on the SD card.
 **/
-BOOLEAN
+ARMBIAN_ONCE_SPL
 EFIAPI
-ArmbianOnceSpiSplTakesRequests (
+ArmbianOnceBoardSpl (
+  IN ARMBIAN_ONCE_DISK  *Emmc,
+  IN ARMBIAN_ONCE_DISK  *Sd  OPTIONAL
+  );
+
+/**
+  What the SPL in the idbloader in the SPI NOR (at 0x8000, where package.sh
+  writes it) can do.  ArmbianOnceSplNone without a NOR flash driver.
+**/
+ARMBIAN_ONCE_SPL
+EFIAPI
+ArmbianOnceSpiSpl (
   VOID
+  );
+
+/**
+  The kind of drive Handle is on or is, AP_DRIVE_*.
+**/
+UINT8
+EFIAPI
+ArmbianOnceDriveOf (
+  IN EFI_HANDLE  Handle
+  );
+
+/**
+  The drive in the optional data of an "Armbian (U-Boot)" boot option, or
+  AP_DRIVE_ANY when there is none.
+**/
+UINT8
+EFIAPI
+ArmbianOnceOptionDrive (
+  IN CONST VOID  *Data  OPTIONAL,
+  IN UINTN       Size
   );
 
 /**
@@ -163,7 +223,7 @@ ArmbianOnceConnectSd (
   A U-Boot that only exists as /usr/lib/linux-u-boot-<branch>-<board>/u-boot-rockchip.bin
   in a file system is not looked for here; the application still finds it.
 
-  @param[out] Where  a static description of what was found, or NULL
+  @param[out] Found  what was found
 
   @retval EFI_SUCCESS     there is a U-Boot to boot, and a system for it
   @retval EFI_NOT_FOUND   there is no U-Boot
@@ -173,7 +233,7 @@ ArmbianOnceConnectSd (
 EFI_STATUS
 EFIAPI
 ArmbianOnceProbe (
-  OUT CONST CHAR16  **Where  OPTIONAL
+  OUT ARMBIAN_ONCE_FOUND  *Found
   );
 
 /**

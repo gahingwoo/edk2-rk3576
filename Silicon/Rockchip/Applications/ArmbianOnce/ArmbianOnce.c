@@ -22,6 +22,13 @@
  *           this firmware;
  *    3. writes the request to eMMC sector 0x3FFF and restarts.
  *
+ *  The boot option says which drive it is for (ARMBIAN_ONCE_OPTION).  Then the
+ *  U-Boot of that drive is preferred, and the request has the command for
+ *  U-Boot that looks at this drive only: when the system on it is gone, U-Boot
+ *  says so and restarts, it does not start another one.  A boot option without
+ *  a drive (an SPL that does not take a command) starts what U-Boot finds
+ *  first.
+ *
  *  On a board whose SPL and firmware are on SPI NOR and that has no eMMC
  *  (PcdArmbianOnceRequestOnSd, the Radxa ROCK 4D), the SPL is looked for in
  *  the SPI NOR, the only U-Boot it can boot is the FIT at sector 0x4000 of
@@ -54,6 +61,7 @@
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/BlockIo.h>
 #include <Protocol/DiskIo.h>
+#include <Protocol/LoadedImage.h>
 #include <Protocol/NonDiscoverableDevice.h>
 #include <Protocol/PartitionInfo.h>
 #include <Protocol/SimpleFileSystem.h>
@@ -62,6 +70,13 @@
 #define COPY_CHUNK      SIZE_256KB
 
 STATIC_ASSERT (sizeof (ARMBIAN_ONCE_REQUEST) == SECTOR, "the request is one sector");
+STATIC_ASSERT (sizeof (((ARMBIAN_ONCE_REQUEST *)0)->Command) == AP_COMMAND_SIZE, "ArmbianPlan.h: the command");
+STATIC_ASSERT (AP_DRIVE_SD == BootEntryDriveSd, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_EMMC == BootEntryDriveEmmc, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_NVME == BootEntryDriveNvme, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_SATA == BootEntryDriveSata, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_USB == BootEntryDriveUsb, "ArmbianPlan.h drives");
+STATIC_ASSERT (AP_DRIVE_MAX == BootEntryDriveMax, "ArmbianPlan.h drives");
 
 //
 // Armbian writes u-boot-rockchip.bin at sector 64, so the FIT inside it,
@@ -200,12 +215,14 @@ WriteSlot (
 
 /**
   Armbian's image layout on a disk the SPL cannot read (USB, NVMe): its
-  U-Boot FIT at sector 0x4000.
+  U-Boot FIT at sector 0x4000.  Drive: only on this kind of drive, or
+  AP_DRIVE_ANY.
 **/
 STATIC
 EFI_STATUS
 CopyFromOtherDisk (
-  IN ARMBIAN_ONCE_DISK  *Emmc
+  IN ARMBIAN_ONCE_DISK  *Emmc,
+  IN UINT8              Drive
   )
 {
   EFI_HANDLE  *Handles;
@@ -224,6 +241,7 @@ CopyFromOtherDisk (
   for (Index = 0; Index < Count && Status == EFI_NOT_FOUND; Index++) {
     if (  ArmbianOnceIsOnController (Handles[Index], FixedPcdGet32 (PcdDwcSdhciBaseAddress))
        || ArmbianOnceIsOnController (Handles[Index], FixedPcdGet32 (PcdRkSdmmcBaseAddress))
+       || ((Drive != AP_DRIVE_ANY) && (ArmbianOnceDriveOf (Handles[Index]) != Drive))
        || !ArmbianOnceOpenDisk (Handles[Index], &Disk)
        || (ArmbianOnceClassifyFitOnDisk (&Disk, ARMBIAN_ONCE_FIT_LBA, &Extent) != ArmbianOnceFitUBoot))
     {
@@ -290,12 +308,14 @@ GetInfo (
   Armbian's U-Boot package installs u-boot-rockchip.bin (idbloader plus
   FIT, as written to sector 64) under /usr/lib/linux-u-boot-<branch>-<board>.
   Every Armbian upgrade of U-Boot replaces it, so copying it on every use is
-  what keeps the slot in step.  The newest one on any volume wins.
+  what keeps the slot in step.  The newest one on any volume of Drive (or
+  AP_DRIVE_ANY) wins.
 **/
 STATIC
 EFI_STATUS
 CopyFromRootFs (
-  IN ARMBIAN_ONCE_DISK  *Emmc
+  IN ARMBIAN_ONCE_DISK  *Emmc,
+  IN UINT8              Drive
   )
 {
   EFI_HANDLE                       *Handles;
@@ -329,7 +349,8 @@ CopyFromRootFs (
   }
 
   for (Index = 0; Index < Count; Index++) {
-    if (  EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))
+    if (  ((Drive != AP_DRIVE_ANY) && (ArmbianOnceDriveOf (Handles[Index]) != Drive))
+       || EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))
        || EFI_ERROR (Fs->OpenVolume (Fs, &Root)))
     {
       continue;
@@ -422,6 +443,7 @@ EFI_STATUS
 WriteRequest (
   IN ARMBIAN_ONCE_DISK  *Emmc,
   IN UINT32    Target,
+  IN CONST CHAR8   *Command,
   IN CONST CHAR16  *Name
   )
 {
@@ -440,136 +462,311 @@ WriteRequest (
   Request.Version    = ARMBIAN_ONCE_VERSION;
   Request.Target     = Target;
   Request.SlotSector = (Target == ARMBIAN_ONCE_TARGET_EMMC_SLOT) ? ARMBIAN_ONCE_SLOT_LBA : 0;
+  AsciiStrCpyS (Request.Command, sizeof (Request.Command), Command);
   Request.Crc32      = CalculateCrc32 (&Request, OFFSET_OF (ARMBIAN_ONCE_REQUEST, Crc32));
 
   return DiskWriteVerify (Emmc, Offset, sizeof (Request), &Request);
 }
 
 /**
+  Is there a U-Boot in the eMMC slot from an earlier use?
+**/
+STATIC
+BOOLEAN
+SlotHasUBoot (
+  IN ARMBIAN_ONCE_DISK  *Emmc
+  )
+{
+  return ArmbianOnceSlotIsFree (Emmc, NULL, NULL) &&
+         (ArmbianOnceClassifyFitOnDisk (Emmc, ARMBIAN_ONCE_SLOT_LBA, NULL) == ArmbianOnceFitUBoot);
+}
+
+/**
+  Is there a system for U-Boot on Drive, now?
+**/
+STATIC
+BOOLEAN
+DriveHasSystem (
+  IN ARMBIAN_ONCE_DISK  *Emmc  OPTIONAL,
+  IN UINT8              Drive
+  )
+{
+  BOOT_ENTRY_UBOOT_SYSTEM  Systems[BootEntryDriveMax];
+  UINTN                    Count;
+  UINTN                    Index;
+
+  Count = BootEntryUBootSystems ((Emmc != NULL) ? Emmc->DevicePath : NULL, Systems);
+  for (Index = 0; Index < Count; Index++) {
+    if ((UINT8)Systems[Index].Drive == Drive) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+/**
+  The U-Boot that goes with the system on Drive: its own, or the one in the
+  eMMC slot.  Any U-Boot for this board can start it, so EFI_NOT_FOUND only
+  means that one from somewhere else has to do.
+**/
+STATIC
+EFI_STATUS
+FindOwnUBoot (
+  IN  ARMBIAN_ONCE_DISK  *Emmc,
+  IN  UINT8              Drive,
+  IN  BOOLEAN            SdHasUBoot,
+  IN  BOOLEAN            EmmcHasUBoot,
+  OUT UINT32             *Target
+  )
+{
+  EFI_STATUS  Status;
+
+  if ((Drive == AP_DRIVE_SD) && SdHasUBoot) {
+    Print (L"Found a U-Boot FIT on the SD card.\n");
+    *Target = ARMBIAN_ONCE_TARGET_SD;
+    return EFI_SUCCESS;
+  }
+
+  if ((Drive == AP_DRIVE_EMMC) && EmmcHasUBoot) {
+    Print (L"Found a U-Boot FIT on the eMMC.\n");
+    *Target = ARMBIAN_ONCE_TARGET_EMMC_FIT;
+    return EFI_SUCCESS;
+  }
+
+  *Target = ARMBIAN_ONCE_TARGET_EMMC_SLOT;
+  Status  = CopyFromOtherDisk (Emmc, Drive);
+  if (Status == EFI_NOT_FOUND) {
+    Status = CopyFromRootFs (Emmc, Drive);
+  }
+
+  if ((Status == EFI_NOT_FOUND) && SlotHasUBoot (Emmc)) {
+    Print (L"Using the U-Boot copied to the eMMC slot earlier.\n");
+    Status = EFI_SUCCESS;
+  }
+
+  return Status;
+}
+
+/**
+  The U-Boot to boot, copied to the eMMC slot when the SPL cannot read it where
+  it is.
+**/
+STATIC
+EFI_STATUS
+FindUBoot (
+  IN  ARMBIAN_ONCE_DISK  *Emmc,
+  IN  ARMBIAN_ONCE_DISK  *Sd  OPTIONAL,
+  IN  UINT8              Drive,
+  OUT UINT32             *Target
+  )
+{
+  EFI_STATUS  Status;
+  BOOLEAN     SdHasUBoot;
+  BOOLEAN     EmmcHasUBoot;
+
+  SdHasUBoot   = (Sd != NULL) && (ArmbianOnceClassifyFitOnDisk (Sd, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot);
+  EmmcHasUBoot = ArmbianOnceClassifyFitOnDisk (Emmc, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot;
+
+  if (Drive != AP_DRIVE_ANY) {
+    Status = FindOwnUBoot (Emmc, Drive, SdHasUBoot, EmmcHasUBoot, Target);
+    if (Status != EFI_NOT_FOUND) {
+      return Status;
+    }
+  }
+
+  if (SdHasUBoot) {
+    Print (L"Found a U-Boot FIT on the SD card.\n");
+    *Target = ARMBIAN_ONCE_TARGET_SD;
+    return EFI_SUCCESS;
+  }
+
+  if (EmmcHasUBoot) {
+    Print (L"Found a U-Boot FIT on the eMMC (this firmware runs from the SD card).\n");
+    *Target = ARMBIAN_ONCE_TARGET_EMMC_FIT;
+    return EFI_SUCCESS;
+  }
+
+  *Target = ARMBIAN_ONCE_TARGET_EMMC_SLOT;
+  Status  = CopyFromOtherDisk (Emmc, AP_DRIVE_ANY);
+  if (Status == EFI_NOT_FOUND) {
+    Status = CopyFromRootFs (Emmc, AP_DRIVE_ANY);
+  }
+
+  //
+  // Nothing to copy from any more, but an earlier use left a U-Boot in the
+  // slot: boot that one.  The boot manager shows this option for it too.
+  //
+  if ((Status == EFI_NOT_FOUND) && SlotHasUBoot (Emmc)) {
+    Print (L"Using the U-Boot copied to the eMMC slot earlier (its source is not here now).\n");
+    Status = EFI_SUCCESS;
+  }
+
+  if (Status == EFI_NOT_FOUND) {
+    Print (L"No Armbian U-Boot found: none at sector 0x4000 of the SD card,\n");
+    Print (L"the eMMC or a USB or NVMe disk, and no\n");
+    Print (L"/usr/lib/linux-u-boot-*/u-boot-rockchip.bin on any volume.\n");
+  }
+
+  return Status;
+}
+
+/**
+  The command that has the U-Boot, whose FIT is at Lba of Disk, start the
+  system on Drive and no other; empty for AP_DRIVE_ANY.
+**/
+STATIC
+EFI_STATUS
+MakeCommand (
+  IN  ARMBIAN_ONCE_DISK  *Disk,
+  IN  UINT64             Lba,
+  IN  UINT8              Drive,
+  OUT CHAR8              *Command
+  )
+{
+  AP_MMC  Mmc;
+
+  Command[0] = '\0';
+  if (Drive == AP_DRIVE_ANY) {
+    return EFI_SUCCESS;
+  }
+
+  ArmbianOnceMmcNumbers (Disk, Lba, &Mmc);
+  if (!ApCommand (Drive, &Mmc, Command, AP_COMMAND_SIZE)) {
+    Print (L"That U-Boot does not say what it calls the %a, so it could start another\n", ApDriveName (Drive));
+    Print (L"system. Nothing was changed.\n");
+    return EFI_UNSUPPORTED;
+  }
+
+  DEBUG ((DEBUG_INFO, "ArmbianOnce: U-Boot is to run \"%a\"\n", Command));
+  return EFI_SUCCESS;
+}
+
+/**
+  Can the SPL do what Drive needs?  Says why not.
+**/
+STATIC
+BOOLEAN
+SplIsEnough (
+  IN ARMBIAN_ONCE_SPL  Spl,
+  IN UINT8             Drive,
+  IN CONST CHAR16      *Where
+  )
+{
+  if (Spl == ArmbianOnceSplNone) {
+    Print (L"The SPL %s does not take requests (no \"%a\" in it).\n", Where, ARMBIAN_ONCE_SPL_TAG);
+  } else if ((Drive != AP_DRIVE_ANY) && (Spl != ArmbianOnceSplCommands)) {
+    Print (L"The SPL %s cannot say which drive to start from (no \"%a\" in it).\n", Where, ARMBIAN_ONCE_SPL_COMMAND_TAG);
+  } else {
+    return TRUE;
+  }
+
+  Print (L"It needs the SPL built with uboot/v2026.10 of this firmware.\n");
+  return FALSE;
+}
+
+/**
   Everything but the return value of UefiMain ().
+
+  @param[in] Drive  the drive to start from, or AP_DRIVE_ANY
 **/
 STATIC
 EFI_STATUS
 RequestOnce (
-  VOID
+  IN UINT8  Drive
   )
 {
-  EFI_STATUS  Status;
-  ARMBIAN_ONCE_DISK    Emmc;
-  ARMBIAN_ONCE_DISK    Sd;
-  BOOLEAN     HaveSd;
-  UINT32      Target;
+  EFI_STATUS         Status;
+  ARMBIAN_ONCE_DISK  Emmc;
+  ARMBIAN_ONCE_DISK  Sd;
+  ARMBIAN_ONCE_DISK  *RequestDisk;
+  BOOLEAN            HaveEmmc;
+  BOOLEAN            HaveSd;
+  BOOLEAN            OnSd;
+  UINT32             Target;
+  CHAR8              Command[AP_COMMAND_SIZE];
+  CONST CHAR16       *Name;
 
   Print (L"\nArmbian (U-Boot): the next boot runs Armbian's own U-Boot, once.\n\n");
 
-  if (!BootEntryUBootSystemIsHere ()) {
-    Print (L"No Armbian found on any connected drive. Nothing was changed.\n");
-    WaitForKey ();
+  OnSd     = FixedPcdGetBool (PcdArmbianOnceRequestOnSd);
+  HaveEmmc = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc);
+  HaveSd   = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdRkSdmmcBaseAddress), &Sd);
+
+  if (Drive == AP_DRIVE_ANY) {
+    if (!BootEntryUBootSystemIsHere ()) {
+      Print (L"No Armbian found on any connected drive. Nothing was changed.\n");
+      return EFI_NO_MEDIA;
+    }
+  } else if (!DriveHasSystem (HaveEmmc ? &Emmc : NULL, Drive)) {
+    Print (L"No Armbian found on the %a any more. Nothing was changed.\n", ApDriveName (Drive));
     return EFI_NO_MEDIA;
+  } else {
+    Print (L"It starts the system on the %a.\n", ApDriveName (Drive));
   }
 
-  if (FixedPcdGetBool (PcdArmbianOnceRequestOnSd)) {
+  if (OnSd) {
     //
     // SPI NOR board: the SPL and this firmware are in the SPI NOR, and the
     // SPL reads the request from the SD card and boots only that card's
     // U-Boot FIT.
     //
-    if (!ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdRkSdmmcBaseAddress), &Sd)) {
+    if (!HaveSd) {
       Print (L"No SD card found. On this board Armbian has to be on the SD card.\n");
-      WaitForKey ();
       return EFI_NOT_FOUND;
     }
 
-    if (!ArmbianOnceSpiSplTakesRequests ()) {
-      Print (L"The SPL in the SPI NOR does not take requests (no \"%a\" in it).\n", ARMBIAN_ONCE_SPL_TAG);
-      Print (L"It needs the SPL built with uboot/v2026.10 of this firmware.\n");
-      WaitForKey ();
+    if (!SplIsEnough (ArmbianOnceSpiSpl (), Drive, L"in the SPI NOR")) {
       return EFI_UNSUPPORTED;
     }
 
     if (ArmbianOnceClassifyFitOnDisk (&Sd, ARMBIAN_ONCE_FIT_LBA, NULL) != ArmbianOnceFitUBoot) {
       Print (L"No U-Boot FIT at sector 0x4000 of the SD card. On this board the SPL\n");
       Print (L"can only boot an Armbian U-Boot written to the SD card.\n");
-      WaitForKey ();
       return EFI_NOT_FOUND;
     }
 
     Print (L"Found a U-Boot FIT on the SD card.\n");
-    Status = WriteRequest (&Sd, ARMBIAN_ONCE_TARGET_SD, L"SD card");
-    if (EFI_ERROR (Status)) {
-      Print (L"Writing the request to SD card sector 0x%x failed: %r\n", ARMBIAN_ONCE_REQUEST_LBA, Status);
-      WaitForKey ();
-      return Status;
-    }
-
-    Print (L"Request written. Restarting; the boot after Armbian's is this firmware again.\n");
-    gBS->Stall (1000 * 1000);
-    gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
-    return EFI_SUCCESS;
-  }
-
-  if (!ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdDwcSdhciBaseAddress), &Emmc)) {
-    Print (L"No eMMC found. The request for the SPL is kept on the eMMC.\n");
-    WaitForKey ();
-    return EFI_NOT_FOUND;
-  }
-
-  HaveSd = ArmbianOnceFindMmcDisk (FixedPcdGet32 (PcdRkSdmmcBaseAddress), &Sd);
-
-  //
-  // The BootROM of these boards loads the SPL from the eMMC (from the SD
-  // card only when the eMMC has none), and the SPL reads the request from
-  // the eMMC either way.
-  //
-  if (!ArmbianOnceSplTakesRequests (&Emmc) && !(HaveSd && ArmbianOnceSplTakesRequests (&Sd))) {
-    Print (L"The SPL on this board does not take requests (no \"%a\" in it).\n", ARMBIAN_ONCE_SPL_TAG);
-    Print (L"It needs the SPL built with uboot/v2026.10 of this firmware.\n");
-    WaitForKey ();
-    return EFI_UNSUPPORTED;
-  }
-
-  if (HaveSd && (ArmbianOnceClassifyFitOnDisk (&Sd, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot)) {
-    Print (L"Found a U-Boot FIT on the SD card.\n");
-    Target = ARMBIAN_ONCE_TARGET_SD;
-  } else if (ArmbianOnceClassifyFitOnDisk (&Emmc, ARMBIAN_ONCE_FIT_LBA, NULL) == ArmbianOnceFitUBoot) {
-    Print (L"Found a U-Boot FIT on the eMMC (this firmware runs from the SD card).\n");
-    Target = ARMBIAN_ONCE_TARGET_EMMC_FIT;
+    Target      = ARMBIAN_ONCE_TARGET_SD;
+    RequestDisk = &Sd;
+    Name        = L"SD card";
   } else {
-    Status = CopyFromOtherDisk (&Emmc);
-    if (Status == EFI_NOT_FOUND) {
-      Status = CopyFromRootFs (&Emmc);
+    if (!HaveEmmc) {
+      Print (L"No eMMC found. The request for the SPL is kept on the eMMC.\n");
+      return EFI_NOT_FOUND;
     }
 
     //
-    // Nothing to copy from any more, but an earlier use left a U-Boot in the
-    // slot: boot that one.  The boot manager shows this option for it too.
+    // The BootROM of these boards loads the SPL from the eMMC (from the SD
+    // card only when the eMMC has none), and the SPL reads the request from
+    // the eMMC either way.
     //
-    if (  (Status == EFI_NOT_FOUND)
-       && ArmbianOnceSlotIsFree (&Emmc, NULL, NULL)
-       && (ArmbianOnceClassifyFitOnDisk (&Emmc, ARMBIAN_ONCE_SLOT_LBA, NULL) == ArmbianOnceFitUBoot))
-    {
-      Print (L"Using the U-Boot copied to the eMMC slot earlier (its source is not here now).\n");
-      Status = EFI_SUCCESS;
+    if (!SplIsEnough (ArmbianOnceBoardSpl (&Emmc, HaveSd ? &Sd : NULL), Drive, L"on this board")) {
+      return EFI_UNSUPPORTED;
     }
 
-    if (Status == EFI_NOT_FOUND) {
-      Print (L"No Armbian U-Boot found: none at sector 0x4000 of the SD card,\n");
-      Print (L"the eMMC or a USB or NVMe disk, and no\n");
-      Print (L"/usr/lib/linux-u-boot-*/u-boot-rockchip.bin on any volume.\n");
-    }
-
+    Status = FindUBoot (&Emmc, HaveSd ? &Sd : NULL, Drive, &Target);
     if (EFI_ERROR (Status)) {
-      WaitForKey ();
       return Status;
     }
 
-    Target = ARMBIAN_ONCE_TARGET_EMMC_SLOT;
+    RequestDisk = &Emmc;
+    Name        = L"eMMC";
   }
 
-  Status = WriteRequest (&Emmc, Target, L"eMMC");
+  Status = MakeCommand (
+             (Target == ARMBIAN_ONCE_TARGET_SD) ? &Sd : &Emmc,
+             (Target == ARMBIAN_ONCE_TARGET_EMMC_SLOT) ? ARMBIAN_ONCE_SLOT_LBA : ARMBIAN_ONCE_FIT_LBA,
+             Drive,
+             Command
+             );
   if (EFI_ERROR (Status)) {
-    Print (L"Writing the request to eMMC sector 0x%x failed: %r\n", ARMBIAN_ONCE_REQUEST_LBA, Status);
-    WaitForKey ();
+    return Status;
+  }
+
+  Status = WriteRequest (RequestDisk, Target, Command, Name);
+  if (EFI_ERROR (Status)) {
+    Print (L"Writing the request to %s sector 0x%x failed: %r\n", Name, ARMBIAN_ONCE_REQUEST_LBA, Status);
     return Status;
   }
 
@@ -591,5 +788,17 @@ UefiMain (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  return EFI_ERROR (RequestOnce ()) ? EFI_ABORTED : EFI_SUCCESS;
+  EFI_LOADED_IMAGE_PROTOCOL  *Image;
+  UINT8                      Drive = AP_DRIVE_ANY;
+
+  if (!EFI_ERROR (gBS->HandleProtocol (ImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&Image))) {
+    Drive = ArmbianOnceOptionDrive (Image->LoadOptions, Image->LoadOptionsSize);
+  }
+
+  if (EFI_ERROR (RequestOnce (Drive))) {
+    WaitForKey ();
+    return EFI_ABORTED;
+  }
+
+  return EFI_SUCCESS;
 }

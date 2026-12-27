@@ -8,6 +8,7 @@ plugged in or not, and an HDMI port.
 
 SPDX-License-Identifier: BSD-2-Clause-Patent
 """
+import os
 import random
 import re
 import struct
@@ -293,15 +294,72 @@ def other_default(m):
 GPU_HIDDEN = "the GPU is hidden from Windows this start: 1"
 
 
-@case("gpu-off-once", systems=2)
-def gpu_off_once(m):
-    """The entry under the systems starts the default Windows, this once."""
+NO_GPU = "Start Windows once without the graphics driver"
+
+
+@case("gpu-off-once-one", systems=1, disks=lambda m: [emmc(armbian(bootable=True))])
+def gpu_off_once_one(m):
+    """One Windows: its entry starts it, as before."""
     m.start()
-    name = m.expect(r"1\. (Windows \d) \((?:NVMe|USB)\)").group(1)
-    m.expect(r"3\. " + name + r" \((?:NVMe|USB)\)  no graphics driver, once")
+    m.expect(r"3\. Windows 1  no graphics driver, once")
+    m.expect(DRAWN)
+    m.send("3")
+    m.expect(GPU_HIDDEN, refuse=NO_GPU)
+    started(m, "Windows 1")
+
+
+@case("gpu-off-back", systems=3)
+def gpu_off_back(m):
+    """Back to the list, which has no countdown any more, and Esc in the second one is Setup."""
+    m.start()
+    m.expect(DRAWN)
+    m.send("4")
+    m.expect(NO_GPU)
+    m.expect(r"4\. Back to the list")
+    m.send(UP, ENTER)
+    m.expect(PICKER)
+    m.expect(r"> 4\. Windows  no graphics driver, once")
+    m.quiet(9)
+    m.refuse("PlatformPickOs: starting")
+    m.send(ENTER)
+    m.expect(NO_GPU)
+    m.send(ESC)
+    m.expect(qemuboot.FRONT_PAGE)
+
+
+@case("gpu-off-touch", attached=True, systems=2, panel=(800, 1280, 0), language=b"zh-Hans\0", picker_timeout=30)
+def gpu_off_touch(m):
+    """Both lists on the panel, with a finger, in Chinese."""
+    m.start()
+    m.expect(PLACE)
     m.expect(DRAWN)
     m.screenshot("picker")
     m.send("3")
+    place = m.expect(PLACE)
+    m.expect("\u8fd4\u56de\u5217\u8868")
+    m.expect(DRAWN)
+    m.screenshot("which")
+    m.touch(*row(m, place, 1))
+    m.expect(GPU_HIDDEN)
+    m.expect("TESTLOADER: done")
+
+
+@case("gpu-off-once", systems=2)
+def gpu_off_once(m):
+    """With two Windows the entry asks which; it is for this once."""
+    m.start()
+    m.expect(r"1\. (Windows \d) \((?:NVMe|USB)\)")
+    name = m.expect(r"2\. (Windows \d) \((?:NVMe|USB)\)").group(1)
+    m.expect(r"3\. Windows  no graphics driver, once")
+    m.expect(DRAWN)
+    m.screenshot("picker")
+    m.send("3")
+    m.expect(NO_GPU)
+    m.expect(r"2\. " + name)
+    m.expect(r"3\. Back to the list")
+    m.expect(DRAWN)
+    m.screenshot("which")
+    m.send(DOWN, ENTER)
     m.expect(GPU_HIDDEN)
     started(m, name)
     m.qmp("system_reset")
@@ -581,36 +639,60 @@ SLOT = 0x10000
 ARMBIAN = {"boot/boot.scr": b"boot script"}
 
 
-def uboot_fit():
-    """The head of a FIT with an arm64 U-Boot for the RK3576 in it."""
+def device_tree(nodes):
+    """{name: a value, or the dict of a node}, as a flattened device tree."""
     names, tree = b"", b""
 
-    def prop(name, value):
+    def add(node):
         nonlocal names, tree
-        tree += struct.pack(">III", 3, len(value), len(names)) + value.ljust((len(value) + 3) & ~3, b"\0")
-        names += name + b"\0"
+        for name, value in node.items():
+            if isinstance(value, dict):
+                tree += struct.pack(">I", 1) + (name + b"\0").ljust((len(name) + 4) & ~3, b"\0")
+                add(value)
+                tree += struct.pack(">I", 2)
+            else:
+                value = struct.pack(">I", value) if isinstance(value, int) else value + b"\0"
+                tree += struct.pack(">III", 3, len(value), len(names)) + value.ljust((len(value) + 3) & ~3, b"\0")
+                names += name + b"\0"
 
-    def begin(name):
-        nonlocal tree
-        tree += struct.pack(">I", 1) + (name + b"\0").ljust((len(name) + 4) & ~3, b"\0")
-
-    begin(b"")
-    begin(b"images")
-    begin(b"uboot")
-    prop(b"os", b"u-boot\0")
-    prop(b"arch", b"arm64\0")
-    prop(b"load", struct.pack(">I", 0x40800000))
-    prop(b"data-size", struct.pack(">I", 4096))
-    prop(b"data-offset", struct.pack(">I", 0))
-    tree += struct.pack(">IIII", 2, 2, 2, 9)
+    add({b"": nodes})
+    tree += struct.pack(">I", 9)
     head = 40 + 16
     return struct.pack(">10I", 0xD00DFEED, head + len(tree) + len(names), head, head + len(tree), 40, 17, 16, 0,
                        len(names), len(tree)) + b"\0" * 16 + tree + names
 
 
-def emmc(*partitions):
-    """The eMMC, with an SPL that takes requests and a U-Boot in the slot."""
-    return Disk("mmio", partitions, areas={100: b"ArmbianOnce/1", SLOT: uboot_fit()})
+def uboot_fit(mmc=()):
+    """
+    A FIT with an arm64 U-Boot for the RK3576 in it.  mmc: what that U-Boot
+    calls mmc0, mmc1 ("sd", "emmc"), in its device tree.
+    """
+    where = {"sd": b"/soc/mmc@2a310000", "emmc": b"/soc/mmc@2a330000"}
+    own = device_tree({b"aliases": {b"mmc%d" % i: where[name] for i, name in enumerate(mmc)}})
+    fit = device_tree({
+        b"images": {
+            b"uboot": {b"os": b"u-boot", b"arch": b"arm64", b"load": 0x40800000, b"data-size": 4096, b"data-offset": 0},
+            b"fdt-1": {b"type": b"flat_dt", b"compression": b"none", b"data-size": len(own), b"data-offset": 4096}},
+        b"configurations": {b"default": b"config-1", b"config-1": {b"fdt": b"fdt-1"}}})
+    return fit.ljust((len(fit) + 3) & ~3, b"\0") + b"\0" * 4096 + own
+
+
+def emmc(*partitions, mmc=None):
+    """
+    The eMMC, with an SPL that takes requests and a U-Boot in the slot.  mmc,
+    as for uboot_fit: the SPL also takes a command for U-Boot.
+    """
+    tags = b"ArmbianOnce/1" + (b"\0ArmbianCommand/1" if mmc else b"")
+    return Disk("mmio", partitions, areas={100: tags, SLOT: uboot_fit(mmc or ("emmc", "sd"))})
+
+
+def request(m, index=0):
+    """The command for U-Boot in the request on disks[index]."""
+    with open(os.path.join(m._scratch, "disk%d" % index), "rb") as f:
+        f.seek(0x3FFF * 512)
+        sector = f.read(512)
+    need(sector[:8] == b"ARMBONCE" and zlib.crc32(sector[:508]) == struct.unpack("<I", sector[508:])[0], "no request")
+    return sector[24:508].split(b"\0")[0].decode()
 
 
 ARMBIAN_DEFAULT = [("DefaultBootOs", b"\5", FORMSET)]
@@ -736,6 +818,150 @@ def armbian_where_changes(m):
     second = m.expect(r'starting Boot([0-9A-F]+) "Linux \(NVMe\)" \(the default\)').group(1)
     if first != second:
         raise qemuboot.Failed("Boot%s became Boot%s" % (first, second))
+
+
+# ---- an Armbian on more than one drive ----
+
+SD_IS_1, SD_IS_0 = ("emmc", "sd"), ("sd", "emmc")          # TaishanPi 3M and CM5-IO; TaishanPi 4M
+DRIVES = {"eMMC": "eMMC", "SD card": "SD card", "NVMe": "NVMe drive", "USB": "USB drive"}
+
+
+def several(mmc, *more):
+    """Windows and an Armbian on the eMMC, and one on each of more."""
+    return lambda m: [emmc(windows(m, "Windows 11"), armbian(bootable=True), mmc=mmc)] + [on(bus) for bus in more]
+
+
+def armbian_each(m, drive, target, count):
+    """Each has its entry, and U-Boot is told to look at that drive only."""
+    m.start()
+    m.expect(SHOWN % (count + 1))
+    m.expect(DRAWN)
+    m.screenshot("list")
+    names = re.findall(r"\d\. Armbian \(([^)]+)\)  via U-Boot", m.text)
+    need(len(set(names)) == count, "the entries are %s" % names)
+    m.send(re.search(r"(\d)\. Armbian \(%s\)" % drive, m.text).group(1))
+    m.expect("It starts the system on the " + DRIVES[drive])
+    m.expect("Request written")
+    need(request(m) == "setenv bootmeths script extlinux; setenv boot_targets %s; bootflow scan -lb; echo No system to "
+         "start on the %s. Going back to the UEFI firmware.; sleep 5; reset" % (target, DRIVES[drive]), request(m))
+    m.expect(SHOWN % (count + 1), timeout=40)
+
+
+for name, mmc, more, each in (
+        ("sd-is-1", SD_IS_1, ["sd"], {"eMMC": "mmc0", "SD card": "mmc1"}),
+        ("sd-is-0", SD_IS_0, ["sd"], {"eMMC": "mmc1", "SD card": "mmc0"}),
+        ("three", SD_IS_0, ["sd", "nvme"], {"eMMC": "mmc1", "SD card": "mmc0", "NVMe": "nvme"}),
+        ("usb", SD_IS_1, ["usb"], {"eMMC": "mmc0", "USB": "usb"})):
+    for drive, target in each.items():
+        add_case(lambda m, drive=drive, target=target, count=len(each): armbian_each(m, drive, target, count),
+                 "armbian-each-%s-%s" % (name, drive.split()[0].lower()), disks=several(mmc, *more), picker_timeout=20)
+
+
+@case("armbian-each-old-spl", disks=lambda m: [
+    Disk("mmio", [windows(m, "Windows 11"), armbian(bootable=True)],
+         areas={100: b"ArmbianOnce/1", SLOT: uboot_fit(SD_IS_0)}), on("sd")])
+def armbian_each_old_spl(m):
+    """One entry, for the one U-Boot starts by itself, and no command."""
+    m.start()
+    m.expect("the SPL is an older one")
+    m.expect(SHOWN % 2)
+    m.expect(r"2\. Armbian \(eMMC\)  via U-Boot", refuse=r"Armbian \(SD card\)")
+    m.expect(DRAWN)
+    m.send("2")
+    m.expect("Request written")
+    need(request(m) == "", request(m))
+
+
+@case("armbian-each-chinese", disks=several(SD_IS_0, "sd", "nvme"), language=b"zh-Hans\0", attached=True,
+      panel=(800, 1280, 0), picker_timeout=20)
+def armbian_each_chinese(m):
+    """The longest list there is on a board, on the narrow screen."""
+    m.start()
+    m.expect(SHOWN % 4)
+    m.expect("Armbian \\(SD \u5361\\)")
+    m.expect(DRAWN)
+    m.screenshot("list")
+
+
+@case("armbian-default-old-setting", disks=several(SD_IS_0, "sd"), variables=ARMBIAN_DEFAULT, picker_timeout=3)
+def armbian_default_old_setting(m):
+    """The setting of a firmware with one entry: the one U-Boot started stays the default."""
+    m.start()
+    m.expect(r"PlatformSetDefaultArmbianDrive: 2: Success")
+    m.expect(r"listed \(Success\), U-Boot on the eMMC slot, the default on the eMMC, 2 entries")
+    m.expect(r'starting Boot[0-9A-F]+ "Armbian \(eMMC\)" \(the default\)')
+    m.expect("Request written")
+    need("boot_targets mmc1;" in request(m), request(m))
+
+
+@case("armbian-default-sd", disks=several(SD_IS_0, "sd"), picker_timeout=3,
+      variables=ARMBIAN_DEFAULT + [("DefaultArmbianDrive", b"\1", BOOT_VARS, NV_BS)])
+def armbian_default_sd(m):
+    m.start()
+    m.expect("the default on the SD card, 2 entries")
+    m.expect(r'starting Boot[0-9A-F]+ "Armbian \(SD card\)" \(the default\)')
+    m.expect("Request written")
+    need("boot_targets mmc0;" in request(m), request(m))
+
+
+@case("armbian-default-away", disks=several(SD_IS_0), picker_timeout=3,
+      variables=ARMBIAN_DEFAULT + [("DefaultArmbianDrive", b"\1", BOOT_VARS, NV_BS)])
+def armbian_default_away(m):
+    """The card of the default is out: Windows, not the other Armbian."""
+    m.start()
+    m.expect("the default is the Armbian on the SD card, which is not here")
+    m.expect(SHOWN % 2)
+    m.expect(r"The default is not here: Armbian \(SD card\)")
+    m.expect(r"\d\. Armbian \(eMMC\)")
+    m.screenshot("list")
+    m.expect(r'starting Boot[0-9A-F]+ "Windows 11" \(the default\)')
+    m.expect("TESTLOADER: done")
+
+
+@case("armbian-default-away-alone", variables=ARMBIAN_DEFAULT + [("DefaultArmbianDrive", b"\1", BOOT_VARS, NV_BS)],
+      disks=lambda m: [emmc(armbian(bootable=True), mmc=SD_IS_0)])
+def armbian_default_away_alone(m):
+    """No Windows either: nothing starts in its place, and a line says why."""
+    m.start()
+    m.expect(r"PlatformPickOs: not shown \(1 systems\)")
+    m.expect("BdsWait")
+    m.quiet(1)
+    m.screenshot("line")
+    m.expect(qemuboot.FRONT_PAGE, timeout=80, refuse="Request written")
+
+
+@case("armbian-card-out", disks=several(SD_IS_0, "sd"), picker_timeout=30)
+def armbian_card_out(m):
+    """The card is taken out while the list is shown."""
+    m.start()
+    m.expect(SHOWN % 3)
+    m.expect(DRAWN)
+    number = re.search(r"(\d)\. Armbian \(SD card\)", m.text).group(1)
+    m.qmp("eject", device="disk1", force=True)
+    m.quiet(3)
+    m.send(number)
+    m.expect(r"Armbian \(SD card\) cannot start: it is not on any connected drive\.", refuse="Request written")
+    m.screenshot("sentence")
+    m.send(" ")
+    m.expect(PICKER)
+    m.send(re.search(r"(\d)\. Armbian \(eMMC\)", m.text).group(1))
+    m.expect("Request written")
+    need("boot_targets mmc1;" in request(m), request(m))
+
+
+@case("armbian-each-settings", disks=several(SD_IS_0, "sd"))
+def armbian_each_settings(m):
+    """Boot Settings has both, and the choice is remembered with its drive."""
+    m.start()
+    to_setup(m)
+    boot_settings(m)
+    m.send(DOWN, ENTER, gap=1)
+    m.expect(r"Armbian \(SD card\)")
+    m.screenshot("choice")
+    m.send(DOWN, DOWN, ENTER, F10, "y", gap=1)
+    drive = m.expect(r"PlatformSetDefaultArmbianDrive: (\d): Success", timeout=20).group(1)
+    m.qmp("system_reset")
+    m.expect("the default on the " + {"1": "SD card", "2": "eMMC"}[drive], timeout=60)
 
 
 def look_armbian(m, language, default):

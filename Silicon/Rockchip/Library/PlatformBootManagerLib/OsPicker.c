@@ -4,8 +4,8 @@
  *  there is more than one.
  *
  *  The systems are the Windows boot options PlatformSyncWindowsBootOptions
- *  found this boot ("Windows 11 (NVMe)" ...) and "Armbian (U-Boot)" when it
- *  is listed, in BootOrder order (PlatformListSystems).  With two or more,
+ *  found this boot ("Windows 11 (NVMe)" ...) and one "Armbian (U-Boot)" for
+ *  each drive that has one, in BootOrder order (PlatformListSystems).  With two or more,
  *  at the end of AfterConsole, the picker lists them for OsPickerTimeout
  *  seconds (Setup: Boot Settings, BootSettings.c; Boot Style "quick start",
  *  timeout read through PcdOsPickerTimeout, default 5), with the default
@@ -56,7 +56,9 @@
  *  Among the other entries, when one of the systems is a Windows and "Windows
  *  graphics driver" is on: that Windows (the default, else the first one) "no
  *  graphics driver, once".  It hides the GPU from Windows for this start
- *  only (PcdAcpiGpuHideOnce), for a graphics driver that hangs Windows.
+ *  only (PcdAcpiGpuHideOnce), for a graphics driver that hangs Windows.  With
+ *  two Windows or more the entry is "Windows" and opens a second list of them,
+ *  so that the first one stays short; the keys do the same there.
  *
  *  Not shown when BootNext is set (an OS's "restart to", or a tool that
  *  boots something once), when OsIndications asks for setup, or when a
@@ -162,6 +164,9 @@ typedef enum {
   PickerUsbDiskShort,    // on a narrow screen
   PickerNoGpu,           // behind the name of a Windows
   PickerNoGpuShort,
+  PickerNoGpuWhich,      // the title of the list of them
+  PickerToList,          // its last entry
+  PickerAway,            // %s the default Armbian
   PickerGone,            // %s the system
   PickerFailed,          // %s the system
   PickerBack,
@@ -180,6 +185,9 @@ STATIC CONST EFI_STRING_ID  mTextIds[PickerTextCount] = {
   STRING_TOKEN (STR_PICKER_USB_DISK_SHORT),
   STRING_TOKEN (STR_PICKER_NO_GPU),
   STRING_TOKEN (STR_PICKER_NO_GPU_SHORT),
+  STRING_TOKEN (STR_PICKER_NO_GPU_WHICH),
+  STRING_TOKEN (STR_PICKER_TO_LIST),
+  STRING_TOKEN (STR_PICKER_AWAY),
   STRING_TOKEN (STR_PICKER_GONE),
   STRING_TOKEN (STR_PICKER_FAILED),
   STRING_TOKEN (STR_PICKER_BACK),
@@ -197,6 +205,9 @@ STATIC CONST CHAR16  *mEnglish[PickerTextCount] = {
   L"Connect disks to a computer",
   L"no graphics driver, once",
   L"no graphics driver",
+  L"Start Windows once without the graphics driver",
+  L"Back to the list",
+  L"The default is not here: %s",
   L"%s cannot start: it is not on any connected drive.",
   L"%s did not start.",
   L"Press any key to go back to the list.",
@@ -217,7 +228,9 @@ typedef enum {
   PickerDoStart,        // System
   PickerDoGoOn,         // leave the rest to the boot manager
   PickerDoSetup,
-  PickerDoUsbDisk
+  PickerDoUsbDisk,
+  PickerDoNoGpu,        // ask for which Windows
+  PickerDoBack          // to the first list
 } PICKER_ACTION;
 
 #define PICKER_MAX_ENTRIES  (PICKER_MAX_SYSTEMS + 4)
@@ -611,10 +624,31 @@ PlatformPickerNotice (
   EFI_HII_HANDLE  HiiHandle;
   CHAR16          *Format;
   CHAR16          *Text;
+  CONST CHAR16    *Away;
 
   HiiHandle = PlatformBmStrings ();
-  if ((mSetup == WBP_SETUP_NONE) || (HiiHandle == NULL)) {
+  if (HiiHandle == NULL) {
     return NULL;
+  }
+
+  if (mSetup == WBP_SETUP_NONE) {
+    //
+    // The default is an Armbian whose drive is not here: what starts now is
+    // something else.
+    //
+    Away = PlatformArmbianAwayName (NULL);
+    if (Away == NULL) {
+      return NULL;
+    }
+
+    Format = HiiGetString (HiiHandle, STRING_TOKEN (STR_PICKER_GONE), NULL);
+    if (Format == NULL) {
+      return NULL;
+    }
+
+    Text = CatSPrint (NULL, Format, Away);
+    FreePool (Format);
+    return Text;
   }
 
   Format = HiiGetString (
@@ -936,7 +970,7 @@ PlatformListSystems (
     }
 
     if (PlatformIsArmbianOnceOption (&Options[Each])) {
-      Name                  = PlatformArmbianName (PickerHasScreen () ? NULL : "en-US", &Systems[Found].Detail);
+      Name                  = PlatformArmbianName (&Options[Each], PickerHasScreen () ? NULL : "en-US", &Systems[Found].Detail);
       Systems[Found].Option = Each;
       Systems[Found].Name   = (Name != NULL) ? Name : Options[Each].Description;
       Found++;
@@ -968,39 +1002,162 @@ PlatformListSystems (
 }
 
 /**
-  The Windows to offer once more, without the graphics driver: Default when
-  it is a Windows, else the first one listed.
+  The Windows to offer once more, without the graphics driver: their places in
+  Systems into Which (room for SystemCount).
 
-  @return  Its place in Systems, or PICKER_NO_DEFAULT: there is none, or
-           Windows does not get the GPU anyway.
+  @return  How many: none when Windows does not get the GPU anyway.
 **/
 STATIC
 UINTN
-PickerNoGpuSystem (
-  IN PICKER_SYSTEM  *Systems,
-  IN UINTN          SystemCount,
-  IN UINTN          Default
+PickerNoGpuSystems (
+  IN  PICKER_SYSTEM  *Systems,
+  IN  UINTN          SystemCount,
+  OUT UINTN          *Which
   )
 {
   UINTN  Index;
+  UINTN  Found;
 
   if (  ((PcdGet32 (PcdConfigTableMode) & CONFIG_TABLE_MODE_ACPI) == 0)
      || (PcdGet8 (PcdAcpiGpu) != ACPI_GPU_ON))
   {
-    return PICKER_NO_DEFAULT;
+    return 0;
   }
 
-  if ((Default != PICKER_NO_DEFAULT) && PlatformIsWindowsOption (Systems[Default].Option)) {
-    return Default;
-  }
-
+  Found = 0;
   for (Index = 0; Index < SystemCount; Index++) {
     if (PlatformIsWindowsOption (Systems[Index].Option)) {
-      return Index;
+      Which[Found++] = Index;
     }
   }
 
-  return PICKER_NO_DEFAULT;
+  return Found;
+}
+
+STATIC
+VOID
+PickerLogPlace (
+  IN CONST SYSTEM_LIST_PLACE  *Place,
+  IN UINTN                    Count
+  )
+{
+  DEBUG ((
+    DEBUG_INFO,
+    "PickerDrawLogo: %ux%u at %u,%u on %ux%u, text x%u, %u of %u entries shown, the first at %u,%u, %u high\n",
+    (UINT32)Place->LogoWidth,
+    (UINT32)Place->LogoHeight,
+    (UINT32)Place->LogoX,
+    (UINT32)Place->LogoY,
+    (UINT32)Place->ScreenWidth,
+    (UINT32)Place->ScreenHeight,
+    (UINT32)Place->Scale,
+    (UINT32)Place->Visible,
+    (UINT32)Count,
+    (UINT32)Place->ListX,
+    (UINT32)Place->ListY,
+    (UINT32)Place->RowHeight
+    ));
+}
+
+/**
+  The second list: which Windows to start without the graphics driver.  First
+  is the list it was opened from, whose view is open; that has to be refreshed
+  when it is shown again.
+
+  @param[out] Leave  a key was typed that leaves the picker
+
+  @return  the place in Systems of the one chosen, or PICKER_NO_DEFAULT: back
+**/
+STATIC
+UINTN
+PickerAskNoGpu (
+  IN  CONST SYSTEM_LIST  *First,
+  IN  PICKER_SYSTEM      *Systems,
+  IN  CONST UINTN        *Which,
+  IN  UINTN              Count,
+  IN  EFI_EVENT          Timer,
+  OUT BOOLEAN            *Leave
+  )
+{
+  PICKER_ENTRIES     Entries;
+  SYSTEM_LIST        List;
+  SYSTEM_LIST_VIEW   *View;
+  SYSTEM_LIST_PLACE  Place;
+  EFI_INPUT_KEY      Key;
+  UINTN              Choice;
+  UINTN              Start;
+  UINTN              Index;
+  UINT32             Number;
+
+  *Leave = FALSE;
+  ZeroMem (&Entries, sizeof (Entries));
+  for (Index = 0; Index < Count; Index++) {
+    Entries.System[Index] = Which[Index];
+    PickerAddEntry (&Entries, Systems[Which[Index]].Name, PickerDoStart);
+  }
+
+  PickerAddEntry (&Entries, PickerText (PickerToList), PickerDoBack);
+  Entries.Items[Count].NewGroup = TRUE;
+
+  CopyMem (&List, First, sizeof (List));
+  List.Title     = PickerText (PickerNoGpuWhich);
+  List.Countdown = NULL;
+  List.Items     = Entries.Items;
+  List.Count     = Entries.Count;
+  if (EFI_ERROR (SystemListOpen (&List, &View, &Place))) {
+    return PICKER_NO_DEFAULT;
+  }
+
+  DEBUG ((DEBUG_INFO, "%a: %u Windows\n", __func__, (UINT32)Count));
+  PickerLogPlace (&Place, Entries.Count);
+  Choice = 0;
+  Start  = PICKER_NO_DEFAULT;
+  while (!*Leave && (Start == PICKER_NO_DEFAULT)) {
+    SystemListDraw (View, Choice, NULL);
+    switch (SystemListWait (View, Timer, &Key, &Index)) {
+      case SystemListTick:
+      case SystemListTouch:
+        break;
+
+      case SystemListPick:
+        Start = Index;
+        break;
+
+      case SystemListKey:
+        switch (WbpPickerKey (Key.ScanCode, Key.UnicodeChar, (wbp_u32)Entries.Count, &Number)) {
+          case WBP_KEY_UP:
+            Choice = (Choice == 0) ? Entries.Count - 1 : Choice - 1;
+            break;
+          case WBP_KEY_DOWN:
+            Choice = (Choice + 1 == Entries.Count) ? 0 : Choice + 1;
+            break;
+          case WBP_KEY_START:
+            Start = Choice;
+            break;
+          case WBP_KEY_PICK:
+            Start = Number;
+            break;
+          case WBP_KEY_LEAVE:
+            *Leave = TRUE;
+            break;
+          default:
+            break;
+        }
+
+        break;
+
+      default:
+        *Leave = TRUE;
+        break;
+    }
+  }
+
+  SystemListClose (View, FALSE);
+  if (*Leave || (Entries.Action[Start] == PickerDoBack)) {
+    return PICKER_NO_DEFAULT;
+  }
+
+  return Entries.System[Start];
 }
 
 /**
@@ -1019,24 +1176,25 @@ PickerDropContinueKey (
 }
 
 /**
-  Say that System, which the user chose, did not start, and wait for a key.
-  "Armbian (U-Boot)" that gave up has said why and waited itself.
+  Say that System did not start, and wait for a key.  "Armbian (U-Boot)" that
+  gave up has said why and waited itself, unless Gone: it was not asked.
 **/
 STATIC
 VOID
 PickerSayFailed (
-  IN CONST PICKER_SYSTEM  *System
+  IN CONST PICKER_SYSTEM  *System,
+  IN BOOLEAN              Gone
   )
 {
   CHAR16       Text[PICKER_LINE_SIZE];
   PICKER_TEXT  Which;
   UINTN        Index;
 
-  if (PlatformIsArmbianOnceOption (System->Option)) {
+  if (PlatformIsArmbianOnceOption (System->Option) && !Gone) {
     return;
   }
 
-  Which = BootEntryPartitionIsHere (System->Option->FilePath) ? PickerFailed : PickerGone;
+  Which = !Gone && BootEntryPartitionIsHere (System->Option->FilePath) ? PickerFailed : PickerGone;
   DEBUG ((DEBUG_INFO, "%a: %a\n", __func__, (Which == PickerGone) ? "its partition is not here" : "it did not start"));
 
   PickerLoadTexts ();
@@ -1074,7 +1232,8 @@ PickerShow (
   UINT32                        Setup;
   CONST CHAR16                  *SetupKind;
   UINTN                         SystemCount;
-  UINTN                         NoGpu;
+  UINTN                         NoGpu[PICKER_MAX_SYSTEMS];
+  UINTN                         NoGpuCount;
   EFI_BOOT_MANAGER_LOAD_OPTION  BootManagerMenu;
   UINTN                         First;
   UINTN                         Next;
@@ -1089,6 +1248,8 @@ PickerShow (
   CONST CHAR16                  *DefaultName;
   CHAR16                        DefaultNote[PICKER_LINE_SIZE];
   CHAR16                        BoardName[64];
+  CHAR16                        Title[PICKER_LINE_SIZE];
+  CONST CHAR16                  *Away;
   UINTN                         Choice;
   UINTN                         Start;
   PICKER_ACTION                 Do;
@@ -1104,6 +1265,7 @@ PickerShow (
   BOOLEAN                       Hotkey;
   BOOLEAN                       FirstIsHere;
   BOOLEAN                       Failed;
+  BOOLEAN                       Gone;
 
   PlatformUsbDiskKey ();                      // typed before there was a list
 
@@ -1209,15 +1371,22 @@ PickerShow (
     Item->Note   = PickerText (PickerDefault);
   }
 
-  Index = Entries.Count;                        // the first of the second group
-  NoGpu = PickerNoGpuSystem (Systems, SystemCount, Default);
-  if (NoGpu != PICKER_NO_DEFAULT) {
-    Systems[SystemCount]          = Systems[NoGpu];
+  Index      = Entries.Count;                   // the first of the second group
+  NoGpuCount = PickerNoGpuSystems (Systems, SystemCount, NoGpu);
+  if (NoGpuCount != 0) {
+    //
+    // The place behind the systems is for the one that starts without it.
+    //
+    CopyMem (&Systems[SystemCount], &Systems[NoGpu[0]], sizeof (Systems[0]));
     Systems[SystemCount].NoGpu    = TRUE;
     Entries.System[Entries.Count] = SystemCount;
-    Item                          = PickerAddEntry (&Entries, Systems[NoGpu].Name, PickerDoStart);
-    Item->Note                    = PickerText (PickerNoGpu);
-    Item->ShortNote               = PickerText (PickerNoGpuShort);
+    Item                          = PickerAddEntry (
+                                      &Entries,
+                                      (NoGpuCount == 1) ? Systems[NoGpu[0]].Name : L"Windows",
+                                      (NoGpuCount == 1) ? PickerDoStart : PickerDoNoGpu
+                                      );
+    Item->Note      = PickerText (PickerNoGpu);
+    Item->ShortNote = PickerText (PickerNoGpuShort);
   }
 
   PickerAddEntry (&Entries, PickerText (PickerSetup), PickerDoSetup);
@@ -1232,6 +1401,15 @@ PickerShow (
   PickerCountdown (Countdown, DefaultName, Timeout);
   ZeroMem (&List, sizeof (List));
   List.Title     = PickerText (PickerTitle);
+  Away           = PlatformArmbianAwayName (PickerHasScreen () ? NULL : "en-US");
+  if (Away != NULL) {
+    //
+    // Why something else is the default this time.
+    //
+    UnicodeSPrint (Title, sizeof (Title), PickerText (PickerAway), Away);
+    List.Title = Title;
+  }
+
   List.Countdown = Again ? NULL : Countdown;
   List.Hint      = PickerText (PickerHint);
   List.Board     = BoardName;
@@ -1251,22 +1429,7 @@ PickerShow (
     return FALSE;
   }
 
-  DEBUG ((
-    DEBUG_INFO,
-    "PickerDrawLogo: %ux%u at %u,%u on %ux%u, text x%u, %u of %u entries shown, the first at %u,%u, %u high\n",
-    (UINT32)Place.LogoWidth,
-    (UINT32)Place.LogoHeight,
-    (UINT32)Place.LogoX,
-    (UINT32)Place.LogoY,
-    (UINT32)Place.ScreenWidth,
-    (UINT32)Place.ScreenHeight,
-    (UINT32)Place.Scale,
-    (UINT32)Place.Visible,
-    (UINT32)Entries.Count,
-    (UINT32)Place.ListX,
-    (UINT32)Place.ListY,
-    (UINT32)Place.RowHeight
-    ));
+  PickerLogPlace (&Place, Entries.Count);
 
   Choice      = (DefaultEntry != PICKER_NO_DEFAULT) ? DefaultEntry : 0;
   SecondsLeft = Timeout;
@@ -1364,6 +1527,22 @@ PickerShow (
       Choice = Start;
       Start  = PICKER_NO_DEFAULT;
     }
+
+    if ((Start != PICKER_NO_DEFAULT) && (Entries.Action[Start] == PickerDoNoGpu)) {
+      Index = PickerAskNoGpu (&List, Systems, NoGpu, NoGpuCount, Timer, &Leave);
+      if (Index != PICKER_NO_DEFAULT) {
+        CopyMem (&Systems[SystemCount], &Systems[Index], sizeof (Systems[0]));
+        Systems[SystemCount].NoGpu = TRUE;
+        Entries.Action[Start]      = PickerDoStart;
+      } else {
+        //
+        // The list as it was, without the countdown.
+        //
+        SystemListRefresh (View);
+        Choice = Start;
+        Start  = PICKER_NO_DEFAULT;
+      }
+    }
   }
 
   if (Leave && Again) {
@@ -1423,7 +1602,17 @@ PickerShow (
     DEBUG ((DEBUG_INFO, "PlatformPickOs: the GPU is hidden from Windows this start: %u\n", PcdGetBool (PcdAcpiGpuHideOnce)));
   }
 
-  EfiBootManagerBoot (System->Option);
+  //
+  // An Armbian whose card was taken out since: U-Boot would look for it, too,
+  // but only after a restart.
+  //
+  Gone = (BOOLEAN)(PlatformIsArmbianOnceOption (System->Option) && !PlatformArmbianIsHere (System->Option));
+  if (Gone) {
+    System->Option->Status = EFI_NOT_FOUND;
+  } else {
+    EfiBootManagerBoot (System->Option);
+  }
+
   if (System->NoGpu) {
     PcdSetBoolS (PcdAcpiGpuHideOnce, FALSE);
   }
@@ -1431,10 +1620,10 @@ PickerShow (
   DEBUG ((DEBUG_INFO, "PlatformPickOs: Boot%04x came back: %r\n", (UINT32)System->Option->OptionNumber, System->Option->Status));
 
   PickerClear ();
-  Failed = (BOOLEAN)(!Counting && EFI_ERROR (System->Option->Status));
+  Failed = (BOOLEAN)(Gone || (!Counting && EFI_ERROR (System->Option->Status)));
   if (Failed) {
     PickerDropContinueKey ();
-    PickerSayFailed (System);
+    PickerSayFailed (System, Gone);
   } else {
     BootLogoEnableLogo ();
   }

@@ -50,6 +50,7 @@ eMMC 用户区，512 字节扇区：
 | 12 | 目标：1 SD 卡 0x4000 处的 FIT；2 eMMC 槽位；3 eMMC 0x4000 处的 FIT |
 | 16 | 槽位扇区（目标 2 时为 0x10000，否则为 0） |
 | 20 | 保留 |
+| 24 | 给 U-Boot 的命令，以 NUL 结尾，484 字节；为空时用 SPL 自带的。不带 `ArmbianCommand/1` 的 SPL 会忽略它 |
 | 508 | 第 0..507 字节的 CRC-32（IEEE，`crc32(0, ...)` / `CalculateCrc32`） |
 
 ## SPL 这边
@@ -72,7 +73,7 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
    - 没有请求：如果 eMMC 上有固件，就跳过 SD 卡上的外来 FIT（否则插着 Armbian 卡时每次都会从卡启动）。
      eMMC 上没有固件时，卡照常启动，可以当救援卡；
 4. 只在外来路径上，把加载的 U-Boot 的 DT 里的 `/config/bootcmd` 设为
-   `setenv bootmeths script extlinux; bootflow scan -lb`，后面再加 5 秒后重启，找不到系统的 U-Boot 不会停在提示符（`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`；留空即禁用）。见 R2。
+   `setenv bootmeths script extlinux; bootflow scan -lb`，后面再加 5 秒后重启，找不到系统的 U-Boot 不会停在提示符（`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`；留空即禁用）。见 R2。请求里有命令时改用它（补丁 0005）。
 
 哈希校验失败的 FIT 会被跳过，所以损坏的 Armbian FIT 最后会启动固件。
 
@@ -89,9 +90,15 @@ TaishanPi 3M 的 SPL 是主线 U-Boot v2026.10，配 Armbian 的 `lckfb-tspi-3m-
 或 `os-release` 的 `PRETTY_NAME`，都没有时叫 `SD card U-Boot`；其他位置叫 `Armbian (U-Boot)`。名字变了会重写。没插卡时只读 eMMC 的一两个扇区；找到 U-Boot 后再打开几个文件。
 
 系统列表和启动设置里显示的是所在的盘："Armbian (NVMe)"，后面是 "通过 U-Boot"（`PlatformArmbianName()`）。
-这就是 U-Boot 会启动的那块盘：它的 Rockchip 板子的 `boot_targets` 是 `mmc1 mmc0 nvme scsi usb`，SD 卡最先；在一块盘上，
+这就是 U-Boot 会启动的那块盘：它的 Rockchip 板子的 `boot_targets` 是 `mmc1 mmc0 nvme scsi usb`；在一块盘上，
 `bootflow scan` 只看带 legacy boot 属性的分区，没有时只看第一个（`BootEntryUBootStarts()`）。有 `armbianEnv.txt`、`armbian-release`
 或 `armbi*` 标签才叫 "Armbian"，否则叫 "Linux"。前面还有一块 U-Boot 可能启动的盘时，保留原来的名字。
+
+每块盘一个启动项（`ArmbianPlan.h`，`ApEntries()`），盘写在可选数据里。应用程序把命令写进请求：
+`setenv boot_targets mmc1; bootflow scan -lb`，然后是提示和重启，所以 U-Boot 不会接着去看别的盘。
+SD 卡是 `mmc0` 还是 `mmc1`，不同板子、不同 U-Boot 版本都可能不一样（TaishanPi 3M 和 CM5-IO 是 `mmc1`，ROCK 4D 是 `mmc0`），
+所以编号从将要运行的那个 FIT 的设备树 `/aliases` 里读。优先用所选盘自己的 U-Boot，其次是槽位里的。
+`DefaultArmbianDrive` 记住默认 Armbian 在哪块盘上。SPL 不带 `ArmbianCommand/1` 时和以前一样只有一项，日志里会说明。
 
 在文件系统里搜索 `u-boot-rockchip.bin` 不属于这个检查（每次启动都做太慢），所以只装在 eMMC 分区里的 Armbian，
 要等槽位填过之后才有这个启动项。

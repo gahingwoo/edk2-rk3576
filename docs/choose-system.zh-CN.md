@@ -24,7 +24,7 @@ Windows 10 (eMMC) starts in 5 s
 ```
 
 - 用上下键和 Enter，或数字键 1 到 9，启动对应的一项；轻点或点击它也可以。按键、手指碰屏幕或移动鼠标会停止倒计时。
-- “不使用显卡驱动，仅一次”（0.7.0 或更新）用于因显卡驱动停止响应的 Windows：这次启动用 Windows 自带的基本显示驱动，下次又用显卡驱动。只有一个 Windows、没有列表时，在 RK3576 平台配置 > ACPI / 设备树 里把“Windows 使用显卡驱动”设为“仅下次启动关闭”。
+- “不使用显卡驱动，仅一次”（0.7.0 或更新）用于因显卡驱动停止响应的 Windows：这次启动用 Windows 自带的基本显示驱动，下次又用显卡驱动。有两个 Windows 时，会再问是哪一个。只有一个 Windows、没有列表时，在 RK3576 平台配置 > ACPI / 设备树 里把“Windows 使用显卡驱动”设为“仅下次启动关闭”。
 - Esc（双指）打开设置和启动管理器，和平时开机一样。
 - 屏幕够大时，列表上方有板子的名称、固件版本和项目网页的二维码。
 - 什么都不按就启动默认系统。
@@ -50,8 +50,9 @@ Maskrom Studio 同时安装 Windows 和 Armbian 时会设置默认系统和等�
   手动删除：设置里的 启动维护管理器 > 高级启动选项 > 删除启动选项。
 - 只有固件找得到 Armbian 的 U-Boot，并且已连接的盘上有 Armbian 时，才能选 Armbian (U-Boot)
   （见 [Armbian (U-Boot)](armbian-boot.zh-CN.md)）。找不到时按 Remembered 处理。所有盘上都没有 Windows 时，别的都启动不了就启动它。
-- 名字里写着 Armbian 在哪块盘上：SD 卡、eMMC、NVMe 或 USB。别的 Linux 显示为 Linux。固件分不清是哪块盘时显示 Armbian (U-Boot)；启动管理器里始终是这个名字。
-- 一次只认一个 Armbian：SD 卡和 eMMC 上都有 Armbian 时，列表里仍然只有一项 Armbian，用的是 SD 卡上的 U-Boot，它通常也会启动 SD 卡上的系统。要启动 eMMC 上的 Armbian，先拔掉 SD 卡。
+- 名字里写着 Armbian 在哪块盘上：SD 卡、eMMC、NVMe 或 USB。别的 Linux 显示为 Linux。固件分不清是哪块盘时显示 Armbian (U-Boot)。
+- 每块有 Armbian 的盘各有一项，只启动那块盘上的 Armbian。它不在了会有提示，然后回到固件。两个 U 盘共用一项。默认的 Armbian 按所在的盘记住；那块盘不在时，不会启动别的 Armbian。
+- 这需要同一版本的引导程序（SPL）。引导程序较旧时只有一项 Armbian，对应 U-Boot 最先查看的盘：TaishanPi 3M 和 CM5-IO 上是 SD 卡。
 - 操作系统要求的重启（"重启到"、BootNext）直接启动目标，不显示列表。
 - 安装 Windows 期间不显示列表，启动提示上方会有一行说明。指的是板子正在启动 Windows 安装盘（带
   `\sources\boot.wim` 的卡或 U 盘），或者 `\EFI\Rockchip\os-setup-pending` 还在

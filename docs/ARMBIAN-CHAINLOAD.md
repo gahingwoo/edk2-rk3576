@@ -60,6 +60,7 @@ the SPL):
 | 12 | target: 1 SD card FIT at 0x4000; 2 eMMC slot; 3 eMMC FIT at 0x4000 |
 | 16 | slot sector (0x10000 for target 2, else 0) |
 | 20 | reserved |
+| 24 | command for U-Boot, NUL terminated, 484 bytes; empty: the SPL's own. An SPL without `ArmbianCommand/1` in it ignores it |
 | 508 | CRC-32 (IEEE, `crc32(0, ...)` / `CalculateCrc32`) of bytes 0..507 |
 
 ## The SPL side
@@ -95,6 +96,7 @@ On every boot, at the first MMC device it tries, the SPL:
    after 5 seconds, so that a U-Boot that finds nothing does not stay at its
    prompt
    (`CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD`; empty disables it). See R2.
+   A command in the request is used in its place (patch 0005).
 
 A FIT whose hashes fail is skipped, so a damaged Armbian FIT ends in the
 firmware.
@@ -123,11 +125,22 @@ sector or two of the eMMC, and with a U-Boot found it opens a few files.
 
 The list of systems and Boot Settings show the drive instead: "Armbian (NVMe)",
 detail "via U-Boot" (`PlatformArmbianName()`). It is the drive that U-Boot
-starts: `boot_targets` of its Rockchip boards is `mmc1 mmc0 nvme scsi usb`, SD
-card first, and on a disk `bootflow scan` looks at the partitions with the
+starts: `boot_targets` of its Rockchip boards is `mmc1 mmc0 nvme scsi usb`, and
+on a disk `bootflow scan` looks at the partitions with the
 legacy boot attribute, else at the first (`BootEntryUBootStarts()`).
 "Armbian" needs `armbianEnv.txt`, `armbian-release` or a label `armbi*`, else
 it is "Linux". When a drive U-Boot may start comes before, the plain name stays.
+
+There is one option per drive (`ArmbianPlan.h`, `ApEntries()`), with the drive
+in its optional data. The application writes the command into the request:
+`setenv boot_targets mmc1; bootflow scan -lb`, then the message and a reset, so
+that U-Boot never goes on to another drive. Whether the SD card is `mmc0` or
+`mmc1` differs between boards and between U-Boot builds (TaishanPi 3M and
+CM5-IO: `mmc1`, ROCK 4D: `mmc0`), so the number is read from `/aliases` of the
+device tree in the FIT that is going to run. The U-Boot of the chosen drive is
+preferred, then the one in the slot. `DefaultArmbianDrive` remembers the drive
+of a default Armbian. With an SPL without `ArmbianCommand/1` there is one
+option, as before, and the log says so.
 
 The file-system search for `u-boot-rockchip.bin` is not part of the probe
 (too slow for every boot), so Armbian living only in an eMMC partition gets

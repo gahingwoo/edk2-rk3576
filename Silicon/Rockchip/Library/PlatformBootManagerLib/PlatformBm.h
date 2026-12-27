@@ -128,6 +128,23 @@ PlatformDefaultIsArmbian (
   );
 
 /**
+  The drive of the Armbian that is the default (AP_DRIVE_*, ArmbianPlan.h), or
+  AP_DRIVE_ANY when none is remembered (DefaultBoot.c).
+**/
+UINT8
+PlatformDefaultArmbianDrive (
+  VOID
+  );
+
+/**
+  Remember Drive for PlatformDefaultArmbianDrive; AP_DRIVE_ANY forgets it.
+**/
+VOID
+PlatformSetDefaultArmbianDrive (
+  IN UINT8  Drive
+  );
+
+/**
   TRUE when the remembered default is a Windows whose partition is not
   connected: its drive is slow or unplugged (DefaultBoot.c).  After
   PlatformApplyDefaultBootEntry, which forgets one that is gone.
@@ -174,7 +191,7 @@ typedef struct {
 
 /**
   The systems the picker lists, in BootOrder order: one per Windows the
-  firmware found (its first shown, active option) and "Armbian (U-Boot)"
+  firmware found (its first shown, active option) and each "Armbian (U-Boot)"
   (OsPicker.c).  A Windows is named after its BCD (PlatformWindowsName),
   whatever its option's description says, so that every page shows the
   same name.  Fills Systems and returns how many, at most Max.
@@ -206,11 +223,12 @@ PlatformInstallBootSettings (
   );
 
 /**
-  What the list calls "Armbian (U-Boot)": the drive of the system its U-Boot
-  starts, "Armbian (NVMe)", or "Linux (NVMe)" when it does not say that it is
+  What the list calls Option, an "Armbian (U-Boot)": the drive it is for, or
+  for an option without one the drive of the system its U-Boot starts first, "Armbian (NVMe)", or "Linux (NVMe)" when it does not say that it is
   Armbian, with *Detail "via U-Boot" (PlatformBm.c).  The boot option keeps
-  its description.  Both stay valid until the next call.
+  its description.  Name stays valid until the next call for the same drive.
 
+  @param[in]  Option    PlatformIsArmbianOnceOption
   @param[in]  Language  for HiiGetString, NULL: the one set in Setup
   @param[out] Detail    NULL when NULL is returned
 
@@ -218,8 +236,36 @@ PlatformInstallBootSettings (
 **/
 CONST CHAR16 *
 PlatformArmbianName (
-  IN  CONST CHAR8   *Language  OPTIONAL,
-  OUT CONST CHAR16  **Detail
+  IN  CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option,
+  IN  CONST CHAR8                         *Language  OPTIONAL,
+  OUT CONST CHAR16                        **Detail
+  );
+
+/**
+  The same for the default Armbian when its drive is not here this time, else
+  NULL (PlatformBm.c).
+**/
+CONST CHAR16 *
+PlatformArmbianAwayName (
+  IN CONST CHAR8  *Language  OPTIONAL
+  );
+
+/**
+  The drive Option, an "Armbian (U-Boot)", starts from (AP_DRIVE_*,
+  ArmbianPlan.h), AP_DRIVE_ANY when it does not say (PlatformBm.c).
+**/
+UINT8
+PlatformArmbianDrive (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
+  );
+
+/**
+  FALSE when the drive Option, an "Armbian (U-Boot)", starts from has no
+  system any more: the card was taken out (PlatformBm.c).
+**/
+BOOLEAN
+PlatformArmbianIsHere (
+  IN CONST EFI_BOOT_MANAGER_LOAD_OPTION  *Option
   );
 
 /**
