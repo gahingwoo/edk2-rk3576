@@ -129,7 +129,9 @@ IDB="$WORK/build/idbloader.img"
 [ "$(head -c 4 "$IDB")" = "RKNS" ] || die "idbloader.img does not start with RKNS"
 SPL_VER="$(strings -n 20 "$IDB" | grep -o 'U-Boot SPL [0-9][^ ]*' | head -1 || true)"
 if grep -qx 'CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE=y' "$WORK/build/.config"; then
-    grep -qa 'ArmbianOnce/1' "$IDB" || die "SPL_ROCKCHIP_ARMBIAN_ONCE is on but its tag is not in the SPL"
+    for tag in ArmbianOnce/1 ArmbianCommand/1; do
+        grep -qa "$tag" "$IDB" || die "SPL_ROCKCHIP_ARMBIAN_ONCE is on but $tag is not in the SPL"
+    done
 fi
 
 # What the option promises: the way back to the boot ROM is in the SPL, and

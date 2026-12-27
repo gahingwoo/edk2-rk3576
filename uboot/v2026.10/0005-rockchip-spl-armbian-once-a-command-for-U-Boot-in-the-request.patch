@@ -1,0 +1,78 @@
+From: gahingwoo <gahing@gahingwoo.com>
+Subject: [PATCH] rockchip: spl: armbian-once: a command for U-Boot in the
+ request
+
+The other U-Boot runs one command that is built into the SPL: "bootflow
+scan" over all drives.  With an Armbian on the eMMC and another one on the
+SD card it starts the one on mmc1, whichever that is on the board, and not
+the one that was chosen in the firmware's list.
+
+Take the command from the request when there is one.  The firmware knows
+which drive was chosen and what the U-Boot it asks for calls that drive.
+The text is in what was padding, so the version stays 1: an older firmware
+leaves it empty and gets the built-in command, and an older SPL does not
+look at it.  The firmware tells such an SPL by "ArmbianCommand/1" in it.
+
+Signed-off-by: gahingwoo <gahing@gahingwoo.com>
+---
+diff --git a/arch/arm/mach-rockchip/spl-armbian-once.c b/arch/arm/mach-rockchip/spl-armbian-once.c
+--- a/arch/arm/mach-rockchip/spl-armbian-once.c
++++ b/arch/arm/mach-rockchip/spl-armbian-once.c
+@@ -18,6 +18,10 @@
+  *
+  * If the record cannot be erased, nothing but the firmware is booted.
+  *
++ * With an Armbian on more than one drive, the record also has the command the
++ * other U-Boot is to run, which looks at the drive that was chosen and at no
++ * other.
++ *
+  * Without a request, a FIT that is not the firmware's (no /images/edk2) is
+  * skipped on the SD card when the eMMC carries the firmware, so an Armbian
+  * card left in the slot no longer takes over every boot.  With no firmware
+@@ -62,7 +66,7 @@
+ 	__le32	target;
+ 	__le32	slot_sector;
+ 	__le32	reserved;
+-	u8	pad[484];
++	char	command[484];	/* for U-Boot; empty: the default */
+ 	__le32	crc32;		/* crc32(0, bytes 0..507) */
+ } __packed;
+ 
+@@ -71,6 +75,10 @@
+ /* Also the string the firmware looks for to tell that this SPL can do it. */
+ static const char ao_tag[] = "ArmbianOnce/1";
+ 
++/* The same for a request with a command for U-Boot in it. */
++static const char ao_command_tag[] = "ArmbianCommand/1";
++static char ao_command[sizeof(((struct ao_request *)0)->command)];
++
+ static bool ao_done;
+ static bool ao_requested;
+ static u32 ao_target;
+@@ -181,6 +189,8 @@
+ 	if (blk_dread(bd, AO_REQ_SECTOR, 1, req) != 1 || !ao_request_valid(req))
+ 		return;
+ 	target = le32_to_cpu(req->target);
++	if (!req->command[sizeof(req->command) - 1])
++		strcpy(ao_command, req->command);
+ 
+ 	/*
+ 	 * Consume the request before anything is loaded.  If that does not
+@@ -283,7 +293,8 @@
+ 
+ void spl_perform_board_fixups(struct spl_image_info *spl_image)
+ {
+-	const char *cmd = CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD;
++	const char *cmd = *ao_command ? ao_command :
++			  CONFIG_SPL_ROCKCHIP_ARMBIAN_ONCE_BOOTCMD;
+ 	void *blob = spl_image_fdt_addr(spl_image);
+ 	int node, ret;
+ 
+@@ -301,5 +312,6 @@
+ 	if (ret)
+ 		printf("%s: could not set /config/bootcmd: %d\n", ao_tag, ret);
+ 	else
+-		printf("%s: U-Boot will run \"%s\"\n", ao_tag, cmd);
++		printf("%s: U-Boot will run \"%s\"\n",
++		       *ao_command ? ao_command_tag : ao_tag, cmd);
+ }
