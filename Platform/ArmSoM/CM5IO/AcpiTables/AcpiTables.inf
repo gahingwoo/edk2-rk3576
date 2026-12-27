@@ -70,6 +70,9 @@
   # LED SSDT, installed only when "Board LEDs for the OS" is enabled in
   # setup (PcdAcpiLeds).
   Leds.asl
+  # The USB-C port with DisplayPort, installed only when "USB-C DisplayPort"
+  # is enabled in setup (PcdUsbcDp).
+  UsbCDp.asl
 
 [Packages]
   ArmPkg/ArmPkg.dec
