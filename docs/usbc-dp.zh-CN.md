@@ -12,7 +12,7 @@
 
 | | |
 |---|---|
-| 默认 | TaishanPi 3M：开。CM5-IO：关 |
+| 默认 | TaishanPi 3M：开。CM5-IO：开 |
 | 固件用哪块屏 | 先 DSI 屏，再是 5 秒内给出热插拔信号的 HDMI 显示器，最后是 USB-C 显示器。顺序可以在 "Display Connectors Priority" 里改。只点亮一块屏，USB-C 不做复制输出 |
 | 链路 | 固定两条 DP lane，另外两条留给 USB 3；HBR2 下最高 2560x1440 60 Hz |
 | 不支持 | 从这个口给板子供电的显示器 |

@@ -21,7 +21,7 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | Armbian (U-Boot) once | yes | yes | yes |
 | HDMI output | yes | yes | yes |
 | MIPI DSI screen | no | no | yes |
-| USB-C DisplayPort | yes, off | no | yes, on |
+| USB-C DisplayPort | yes, on | no | yes, on |
 | CPU idle states | yes, off | yes, off | yes, off |
 | Fan control | yes, always-on | yes, always-on | yes, always-on |
 | Network boot (PXE) | yes, on | yes, on | yes, on |
@@ -32,7 +32,7 @@ board pages ([ROCK 4D](boards/rock4d.md), [CM5-IO](boards/cm5io.md),
 | GPU voltage (`PcdGpuRail775Supported`) | 775 mV (702 MHz) | 775 mV (702 MHz) | 775 mV (702 MHz) |
 | Fan Mode (`PcdAcpiFanControlSupported`) | Always on | Always on | Always on |
 | NPU (experimental) (`AcpiNpuSupported`) | Enabled * | Enabled * | Enabled * |
-| USB-C DisplayPort (experimental) (`PcdUsbcDpSupported`) | Disabled | hidden | Enabled |
+| USB-C DisplayPort (experimental) (`PcdUsbcDpSupported`) | Enabled | hidden | Enabled |
 | SDIO Wi-Fi (experimental) (`PcdAcpiSdioWifiSupported`) | Disabled | hidden | Disabled |
 | 40-pin UART (experimental) (`PcdPin40Supported`) | Disabled | Disabled | Disabled |
 | 40-pin GPIO/I2C/SPI for apps (`PcdPin40Supported`) | Disabled | Disabled | Disabled |

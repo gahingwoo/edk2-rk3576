@@ -103,7 +103,7 @@
 | **CPU 空闲状态**<br>CPU Idle States | 让空闲的 CPU 核心断电。 | 禁用 | 保持禁用：启用后 Windows 11 启动时蓝屏（0x5C）。 |
 | **NPU（实验性）**<br>NPU (experimental) | 为 Windows 的 NPU 驱动打开 AI 处理器。 | 启用 | 不用 NPU、想省电时禁用。 |
 | **视频解码器（实验性）**<br>Video Decoder (experimental) | 为 Windows 驱动打开视频解码器。 | 启用 | 保持启用。Windows 的解码驱动有问题时禁用。 |
-| **USB-C DisplayPort（实验性）**<br>USB-C DisplayPort (experimental) | 只有 TaishanPi 3M 和 CM5-IO 有。使用 USB-C 口上的显示器：没有接其他屏幕时显示菜单，在 Windows 里也能用。 | TaishanPi 3M: 启用<br>CM5-IO: 禁用 | 在 USB-C 口上接显示器、扩展坞或转接头时。要看菜单，请在开机前接好。 |
+| **USB-C DisplayPort（实验性）**<br>USB-C DisplayPort (experimental) | 只有 TaishanPi 3M 和 CM5-IO 有。使用 USB-C 口上的显示器：没有接其他屏幕时显示菜单，在 Windows 里也能用。 | 启用 | 在 USB-C 口上接显示器、扩展坞或转接头时。要看菜单，请在开机前接好。 |
 | **SDIO Wi-Fi（实验性）**<br>SDIO Wi-Fi (experimental) | 只有 TaishanPi 3M 和 CM5-IO 有。为 Windows 驱动打开 Wi-Fi 模块。 | 禁用 | 想在 Windows 里用 Wi-Fi 时启用。Linux 不需要。 |
 | **40针 UART（实验性）**<br>40-pin UART (experimental) | 把 40 针排针上的串口引脚变成 Windows 的 COM 口。 | 禁用 | 在 Windows 下给排针接串口设备时。 |
 | **40针 GPIO/I2C/SPI 供应用使用**<br>40-pin GPIO/I2C/SPI for apps | 让 Windows 应用使用 40 针排针上的 GPIO、I2C 和 SPI。 | 禁用 | 你的应用要控制接在排针上的硬件时。 |

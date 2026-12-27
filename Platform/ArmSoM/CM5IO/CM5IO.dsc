@@ -134,9 +134,10 @@
 ################################################################################
 [PcdsFixedAtBuild.common]
   # USB-C DisplayPort Alt Mode (docs/usbc-dp.md): the option exists on this
-  # board (TYPEC_AUXP/N on SBU1/2, sbu1/2-dc-gpios GPIO4_C4/C5) and is off
+  # board (TYPEC_AUXP/N on SBU1/2, sbu1/2-dc-gpios GPIO4_C4/C5) and is on
   # by default.
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
+  gRK3576TokenSpaceGuid.PcdUsbcDpDefault|1
 !if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode on the USB-C port (docs/dev/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1

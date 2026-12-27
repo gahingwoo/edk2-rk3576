@@ -39,7 +39,7 @@ several.
 | RK3576 Platform Configuration > ACPI / Device Tree | CPU Idle States | `AcpiCpuIdleStates` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | NPU (experimental) | `AcpiNpu` | Disabled, Enabled | Enabled | Enabled | Enabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | Video Decoder (experimental) | `AcpiVdec` | Disabled, Enabled | Enabled | Enabled | Enabled |
-| RK3576 Platform Configuration > ACPI / Device Tree | USB-C DisplayPort (experimental) | `UsbcDp` | Disabled, Enabled | Disabled | hidden | Enabled |
+| RK3576 Platform Configuration > ACPI / Device Tree | USB-C DisplayPort (experimental) | `UsbcDp` | Disabled, Enabled | Enabled | hidden | Enabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | SDIO Wi-Fi (experimental) | `AcpiSdioWifi` | Disabled, Enabled | Disabled | hidden | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40-pin UART (experimental) | `Pin40Uart` | Disabled, Enabled | Disabled | Disabled | Disabled |
 | RK3576 Platform Configuration > ACPI / Device Tree | 40-pin GPIO/I2C/SPI for apps | `Pin40RhProxy` | Disabled, Enabled | Disabled | Disabled | Disabled |
