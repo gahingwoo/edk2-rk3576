@@ -39,6 +39,7 @@
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   RockchipPlatformLib
+  Rk3576UsbDpPhyLib
   DevicePathLib
   UefiLib
 
@@ -52,6 +53,7 @@
 
 [FixedPcd]
   gRK3576TokenSpaceGuid.PcdUsbCDeviceWaitMs
+  gRK3576TokenSpaceGuid.PcdUsbcDpSupported
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector
   gRK3576TokenSpaceGuid.PcdUsbDevicePortMarking
   gRK3576TokenSpaceGuid.PcdUsbDiskBoardId
@@ -60,6 +62,7 @@
 [Pcd]
   gRK3576TokenSpaceGuid.PcdComboPhy1Mode
   gRK3576TokenSpaceGuid.PcdUsbcDp
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState
 
 [Protocols]
   gOhciDeviceProtocolGuid           ## PRODUCES

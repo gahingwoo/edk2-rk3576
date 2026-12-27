@@ -495,6 +495,7 @@ EFI_STATUS
 EFIAPI
 UsbTypeCDpAltModeEnter (
   IN  UINT32              Port,
+  IN  UINT32              Flags,
   OUT USB_TYPEC_DP_STATE  *State
   )
 {
@@ -502,7 +503,20 @@ UsbTypeCDpAltModeEnter (
   State->Hpd           = FALSE;
   State->PinAssignment = '-';
   State->Orientation   = UsbTypeCOrientationUnknown;
+  State->Source        = FALSE;
+  State->NoDp          = TRUE;
   return EFI_UNSUPPORTED;
+}
+
+UINT32
+EFIAPI
+UsbTypeCDpService (
+  IN  UINT32   Port,
+  OUT BOOLEAN  *Hpd
+  )
+{
+  *Hpd = FALSE;
+  return 0;
 }
 
 VOID

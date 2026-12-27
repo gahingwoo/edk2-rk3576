@@ -136,6 +136,12 @@ PortEnter (
     return Status;
   }
 
+  //
+  // The port is no display any more: UsbcDpDisplayDxe, if it runs a monitor
+  // there, stops talking to the Type-C controller.
+  //
+  PcdSet32S (PcdUsbcDpBootState, 0);
+
   VbusValid (FALSE);
   Status = UsbDevicePortPrepare (PORT);
   if (EFI_ERROR (Status)) {

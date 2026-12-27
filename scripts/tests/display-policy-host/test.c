@@ -37,6 +37,7 @@ struct scene {
     int          dsi_first, dsi_then;  /* the panel answers PreInit, detection */
     int          has_dsi;              /* TaishanPi 3M, else CM5-IO and ROCK 4D */
     int          no_force;             /* "Force Output" off */
+    int          dp;                   /* USB-C in DP alt mode at boot: 1 a monitor, 2 an adapter without one */
     dsp_u32      set_w, set_h;         /* a mode chosen in setup */
     dsp_u32      set_rotation;         /* "Screen Rotation": 0 is the default */
 };
@@ -56,14 +57,15 @@ static struct result start(const struct scene *s)
     struct line hpd = s->hpd;
     HPD_OPS ops = { level, wait_ms, &hpd };
     struct result r = { 0 };
-    dsp_u32 kinds[2], n = 0, primary = NEVER, w, h, src;
-    int assumed = 0;
+    dsp_u32 kinds[3], n = 0, primary = NEVER, w, h, src;
+    int assumed = 0, other = s->dsi_first;
 
     now = 0;
     if (!s->dsi_first) {                      /* DwHdmiQpConnectorPreInit */
         while (now < 5000 && !level(&hpd))
             now += 100;
-        assumed = now >= 5000;
+        assumed = now >= 5000 && !s->dp;
+        other = now >= 5000 && s->dp;
     }
     now += 100;                               /* the panel's I2C timeouts */
 
@@ -73,12 +75,17 @@ static struct result start(const struct scene *s)
         kinds[n++] = DSP_DSI;
     }
     if (primary == NEVER) {                   /* DetectAll is off */
-        r.sink = HpdDetect(&ops, assumed, s->dsi_first);
+        r.sink = HpdDetect(&ops, assumed, other);
         if (DspKeep(DSP_HDMI, r.sink != HPD_ABSENT, !s->no_force)) {
             if (r.sink != HPD_ABSENT)
                 primary = n;
             kinds[n++] = DSP_HDMI;
         }
+    }
+    if (primary == NEVER && s->dp && DspKeep(DSP_OTHER, s->dp == 1, !s->no_force)) {
+        if (s->dp == 1)                       /* UsbcDpConnectorDetect */
+            primary = n;
+        kinds[n++] = DSP_OTHER;
     }
     r.ms = now;
     if (n == 0)
@@ -89,7 +96,7 @@ static struct result start(const struct scene *s)
 
     if (r.kind == DSP_DSI) {
         w = 800, h = 1280;
-    } else if (s->edid_w && level(&hpd)) {
+    } else if (s->edid_w && (r.kind == DSP_OTHER || level(&hpd))) {
         w = s->edid_w, h = s->edid_h;
     } else {
         w = 1920, h = 1080;                   /* DwHdmiQpConnectorGetEdid */
@@ -157,6 +164,15 @@ int main(void)
         expect((struct scene){ .name = "480x320 monitor", .hpd = ALWAYS, .edid_w = 480, .edid_h = 320, .has_dsi = dsi }, DSP_HDMI, 1920, 1080, HPD_PRESENT);
         expect((struct scene){ .name = "480x800 monitor", .hpd = ALWAYS, .edid_w = 480, .edid_h = 800, .set_rotation = 90, .has_dsi = dsi }, DSP_HDMI, 1080, 1920, HPD_PRESENT);
     }
+
+    /* A DisplayPort monitor on USB-C (UsbcDpDisplayDxe) is last in the order. */
+    for (dsi = 0; dsi < 2; dsi++) {
+        r = expect((struct scene){ .name = "USB-C only", .hpd = NONE, .edid_w = 2560, .edid_h = 1440, .dp = 1, .has_dsi = dsi }, DSP_OTHER, 2560, 1440, HPD_ABSENT);
+        CHECK(r.ms <= 5200, "USB-C only: %u ms, no second wait for HDMI", r.ms);
+        expect((struct scene){ .name = "HDMI and USB-C", .hpd = ALWAYS, .edid_w = 1920, .edid_h = 1200, .dp = 1, .has_dsi = dsi }, DSP_HDMI, 1920, 1200, HPD_PRESENT);
+        expect((struct scene){ .name = "USB-C adapter without a monitor", .hpd = NONE, .dp = 2, .has_dsi = dsi }, DSP_HDMI, 1920, 1080, HPD_ABSENT);
+    }
+    expect((struct scene){ .name = "DSI and USB-C", .hpd = NONE, .has_dsi = 1, .dsi_first = 1, .dsi_then = 1, .dp = 1 }, DSP_DSI, 1280, 800, 0);
 
     r = expect((struct scene){ .name = "DSI only", .hpd = NONE, .has_dsi = 1, .dsi_first = 1, .dsi_then = 1 }, DSP_DSI, 1280, 800, 0);
     CHECK(r.ms == 100, "DSI only: %u ms, no wait for HDMI", r.ms);

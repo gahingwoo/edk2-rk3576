@@ -50,6 +50,16 @@ Fusb302RegReadBurst (
   IN  UINTN  Len
   );
 
+/**
+  TRUE while another driver is in the middle of a transfer on this
+  controller (CON.EN is set only for the length of one).  For a caller that
+  may have interrupted it, a timer; the others run to the end themselves.
+**/
+BOOLEAN
+Fusb302BusBusy (
+  IN CONST RK3576_FUSB302_BUS  *Bus
+  );
+
 VOID
 Fusb302BusOpen (
   IN  CONST RK3576_FUSB302_BUS  *Bus,

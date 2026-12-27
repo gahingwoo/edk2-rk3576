@@ -212,6 +212,10 @@
   # (experimental)" (PcdAcpiUsbcPort, default PcdAcpiUsbcPortDefault).
   gRK3576TokenSpaceGuid.PcdAcpiUsbcPortSupported|FALSE|BOOLEAN|0x00010980
   gRK3576TokenSpaceGuid.PcdAcpiUsbcPortDefault|0|UINT8|0x00010981
+  # TRUE: the USB-C port's FUSB302 is on the I2C bus of the RTC that the
+  # firmware's runtime services read, so they use the virtual clock while
+  # Windows drives the port (PcdRtcBusUsedByOs).
+  gRK3576TokenSpaceGuid.PcdUsbcPortOnRtcBus|FALSE|BOOLEAN|0x00010982
   #
   # Board LEDs for an ACPI OS (setup option PcdAcpiLeds, default
   # PcdAcpiLedsDefault, off; shown only where PcdAcpiLedsSupported is TRUE,
@@ -313,12 +317,13 @@
   # registers the regulators and loses a USB stick it is booting from.
   gRK3576TokenSpaceGuid.PcdFdtUsbAVbusAlwaysOn|FALSE|BOOLEAN|0x00010704
 
-  # "USB-C DisplayPort (experimental)" setup option (PcdUsbcDp): 1 makes
-  # UsbHcd ask the board to enter DisplayPort Alt Mode on its USB-C port at
-  # ExitBootServices (PD contract and VDMs with the FUSB302), mux two DP
-  # lanes next to USB3 in the USBDP PHY and power the DP controller for the
-  # OS display driver (docs/usbc-dp.md).  Off by default: nothing changes.
-  # Shown only where PcdUsbcDpSupported is TRUE (a board whose
+  # "USB-C DisplayPort (experimental)" setup option (PcdUsbcDp,
+  # docs/usbc-dp.md): 1 makes UsbcDpDisplayDxe enter DisplayPort Alt Mode for
+  # a monitor on the USB-C port at boot, so that the firmware's screens can
+  # show on it; UsbHcd hands it to the OS at ExitBootServices, with the DP
+  # controller powered also when nothing is plugged in; and the port's ACPI
+  # device (the board's UsbCDp.asl) lets Windows run it from then on.  0: none
+  # of it.  Shown only where PcdUsbcDpSupported is TRUE (a board whose
   # UsbTypeCDpAltModeEnter does the work: CM5-IO, TaishanPi 3M).
   gRK3576TokenSpaceGuid.PcdUsbcDpDefault|0|UINT8|0x0001070A
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|FALSE|BOOLEAN|0x0001070B
@@ -355,6 +360,10 @@
   gRK3576TokenSpaceGuid.PcdPin40RhProxy|0|UINT8|0x00000308
   gRK3576TokenSpaceGuid.PcdUsbcDp|0|UINT8|0x00000309
   gRK3576TokenSpaceGuid.PcdAcpiHibernate|0|UINT8|0x00000970
+  # What UsbcDpDisplayDxe found and did at boot (Rk3576UsbDpPhyLib.h
+  # USBC_DP_BOOT_*), 0 with the option above off.  Read by UsbHcd, the boards'
+  # UsbPortPowerEnable and Usb2PhyResume, and DwHdmiQpLib.
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState|0|UINT32|0x0000030A
   gRK3576TokenSpaceGuid.PcdHwWatchdog|0|UINT8|0x00000A00
   gRK3576TokenSpaceGuid.PcdAcpiPwrKey|0|UINT8|0x00000A01
   gRK3576TokenSpaceGuid.PcdAcpiLeds|0|UINT8|0x00000A02
