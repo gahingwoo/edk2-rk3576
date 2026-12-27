@@ -315,3 +315,11 @@ _SB.I2C1.PWRK hid=RKCP806B uid=0
 _SB.LEDS hid=RKCP1ED0 uid=0
   gpioio _SB.GPI2 pin 24 PullNone
   gpioio _SB.GPI2 pin 25 PullNone
+
+[UsbCDp.asl]
+_SB.I2C0.PDC0 hid=RKCP7302 uid=0
+  i2c _SB.I2C0 at 0x22 400000 Hz
+  gpioint _SB.GPI0 pin 12 Edge ActiveLow PullUp
+  gpioio _SB.GPI2 pin 14 PullNone
+  gpioio _SB.GPI4 pin 20 PullNone
+  gpioio _SB.GPI4 pin 21 PullNone

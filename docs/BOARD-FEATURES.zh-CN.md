@@ -18,7 +18,7 @@
 | Armbian (U-Boot) 一次启动 | 有 | 有 | 有 |
 | HDMI 输出 | 有 | 有 | 有 |
 | MIPI DSI 屏 | 无 | 无 | 有 |
-| USB-C DisplayPort | 有，关 | 无 | 有，关 |
+| USB-C DisplayPort | 有，开 | 无 | 有，开 |
 | CPU 空闲状态 | 有，关 | 有，关 | 有，关 |
 | 风扇控制 | 有，常开 | 有，常开 | 有，常开 |
 | 网络启动（PXE） | 有，开 | 有，开 | 有，开 |
@@ -29,7 +29,7 @@
 | GPU 电压 (`PcdGpuRail775Supported`) | 775 mV（702 MHz） | 775 mV（702 MHz） | 775 mV（702 MHz） |
 | 风扇模式 (`PcdAcpiFanControlSupported`) | 常开 | 常开 | 常开 |
 | NPU（实验性） (`AcpiNpuSupported`) | 启用 * | 启用 * | 启用 * |
-| USB-C DisplayPort（实验性） (`PcdUsbcDpSupported`) | 禁用 | 隐藏 | 禁用 |
+| USB-C DisplayPort（实验性） (`PcdUsbcDpSupported`) | 启用 | 隐藏 | 启用 |
 | SDIO Wi-Fi（实验性） (`PcdAcpiSdioWifiSupported`) | 禁用 | 隐藏 | 禁用 |
 | 40针 UART（实验性） (`PcdPin40Supported`) | 禁用 | 禁用 | 禁用 |
 | 40针 GPIO/I2C/SPI 供应用使用 (`PcdPin40Supported`) | 禁用 | 禁用 | 禁用 |

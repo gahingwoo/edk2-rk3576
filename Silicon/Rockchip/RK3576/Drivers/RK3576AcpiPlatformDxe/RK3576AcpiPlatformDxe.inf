@@ -70,6 +70,8 @@
   gRK3576TokenSpaceGuid.PcdAcpiSaradcSupported
   gRK3576TokenSpaceGuid.PcdAcpiVencSupported
   gRK3576TokenSpaceGuid.PcdAcpiUsbcPortSupported
+  gRK3576TokenSpaceGuid.PcdUsbcDpSupported
+  gRK3576TokenSpaceGuid.PcdUsbcPortOnRtcBus
 
 [Pcd]
   gRK3576TokenSpaceGuid.PcdConfigTableMode
@@ -90,6 +92,7 @@
   gRK3576TokenSpaceGuid.PcdAcpiSaradc
   gRK3576TokenSpaceGuid.PcdAcpiVenc
   gRK3576TokenSpaceGuid.PcdAcpiUsbcPort
+  gRK3576TokenSpaceGuid.PcdUsbcDp
   gRockchipTokenSpaceGuid.PcdRtcBusUsedByOs
   gRK3576TokenSpaceGuid.PcdComboPhy0Mode
   gRK3576TokenSpaceGuid.PcdComboPhy1Mode

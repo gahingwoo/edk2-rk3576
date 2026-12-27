@@ -62,6 +62,7 @@ unless noted.
 | SARADC and keys (SSDT `RKSARADC`, `\_SB.ADC0`) | `RKCP0ADC` | R T | option "ADC keys (experimental)" with `PcdAcpiSaradcSupported` (on by default on T); always in R's DSDT. Off, the SARADC clock is not set either. T's Recovery key reports HID System Power Down (`0x00010081`), Windows' power button. For rk3xsaradc |
 | Video encoder (SSDT `RKVENC`, `\_SB.VENC`) | `RKCP0510` | T | option "Video encoder (experimental)", on by default. `_STA` powers PD_VI and PD_VEPU0 |
 | USB-C port chip (SSDT `RKUSBC`, `\_SB.I2C2.PDC0`) | `RKCP7302` | T | option "USB-C port driver (experimental)", off by default. On, the runtime time services use the virtual clock: the RTC is on the same I2C bus |
+| USB-C port with DisplayPort (SSDT `RKUSBCDP`, `PDC0` on `I2C2` (T), `I2C0` (C)) | `RKCP7302` | C T | option "USB-C DisplayPort (experimental)", instead of `RKUSBC` ([usbc-dp.md](../usbc-dp.md)). On T the runtime time services use the virtual clock then |
 
 Rule for optional SSDTs: refer (`External`) only to objects in the DSDT,
 never to a device in another optional SSDT. SSDTs are installed in FV order,

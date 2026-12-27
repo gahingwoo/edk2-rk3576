@@ -307,10 +307,10 @@ when_en = "Leave it on. Disable it when Windows has trouble with its driver."
 when_zh = "保持启用。Windows 的解码驱动有问题时禁用。"
 
 [text.UsbcDp]
-what_en = "A monitor on the USB-C port as a second screen in Windows."
-what_zh = "在 Windows 里把 USB-C 口上的显示器用作第二个屏幕。"
-when_en = "You connect a USB-C monitor before power-on. The menu itself stays on HDMI or DSI. Not tested on a board yet."
-when_zh = "开机前接好 USB-C 显示器时。菜单仍显示在 HDMI 或 DSI 上。还没有在板子上测过。"
+what_en = "A monitor on the USB-C port, for the menu when no other screen is connected and in Windows."
+what_zh = "使用 USB-C 口上的显示器：没有接其他屏幕时显示菜单，在 Windows 里也能用。"
+when_en = "You connect a monitor, dock or adapter to the USB-C port. For the menu, connect it before power-on."
+when_zh = "在 USB-C 口上接显示器、扩展坞或转接头时。要看菜单，请在开机前接好。"
 
 [text.AcpiSdioWifi]
 what_en = "Turns on the Wi-Fi module for the Windows drivers."

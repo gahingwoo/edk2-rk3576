@@ -166,26 +166,47 @@ typedef struct {
   BOOLEAN           Vconn;        // VCONN turned on (Ra on the other line)
   BOOLEAN           VbusCycled;   // VBUS was switched off and on again
   UINT32            CapsSent;     // Source_Capabilities transmissions
+  UINT32            CapsAcked;    // ... of them acknowledged with GoodCRC; 0: no PD there
   UINT32            IdHeader;     // Discover Identity's ID header VDO
   UINT32            ModeVdo;      // the DisplayPort capabilities VDO used
   UINT32            StatusVdo;    // the partner's last DP Status
   UINT32            ConfigVdo;    // what DP Configure asked for
+  //
+  // PD state kept between Rk3576Fusb302DpAltMode and Rk3576Fusb302DpService
+  // (private to the library).
+  //
+  BOOLEAN           Cc1;
+  BOOLEAN           Contract;
+  UINT8             TxId;
+  INT8              RxId;
+  UINT8             DetachCount;
 } RK3576_FUSB302_DP;
+
+//
+// Rk3576Fusb302DpService results.
+//
+#define RK3576_FUSB302_EVENT_HPD_CHANGED  BIT0   // Dp->Hpd changed (an Attention)
+#define RK3576_FUSB302_EVENT_DETACHED     BIT1   // the attached line went open
+#define RK3576_FUSB302_EVENT_HARD_RESET   BIT2   // the partner dropped the contract and the mode
+#define RK3576_FUSB302_EVENT_BUSY         BIT3   // the I2C controller was busy, nothing done
 
 /**
   Negotiate a PD contract as a 5 V source and DFP and enter DisplayPort Alt
   Mode, polled, once.
 
   Only for a sink found by Rk3576Fusb302Probe with Rp presented (State) and
-  with the port's VBUS already on.  Takes up to about four seconds when the
-  partner does not answer.  VbusSet, when given, may be called to switch
-  VBUS off for a second and on again, once, when the partner never sends a
-  Request (a sink that gave up on PD before the firmware got here).
+  with the port's VBUS already on.  Takes about one second for a partner
+  without PD (a USB disk), up to about four for one that stops answering.
+  VbusSet, when given, may be called to switch VBUS off for a second and on
+  again, once, for a partner that acknowledged our capabilities but never
+  sent a Request (a sink that gave up on PD before the firmware got here) or
+  that sent a Hard Reset; never for one without PD.
 
-  What is left running for the OS: the PD receiver with automatic GoodCRC,
-  so the partner's later messages (HPD Attention) are acknowledged, and
-  VCONN when it was turned on.  Nobody reads them after this; see
-  docs/usbc-dp.md.
+  Configured: the PD receiver is left running with automatic GoodCRC, so
+  that the partner's later messages (HPD Attention) are acknowledged, and
+  VCONN when it was turned on; Rk3576Fusb302DpService answers them while the
+  firmware runs.  Not configured: the chip is left as Rk3576Fusb302Probe
+  left it.
 
   @param[in]   Bus      The I2C controller the chip is on.
   @param[in]   State    Rk3576Fusb302Probe's answer.
@@ -199,6 +220,24 @@ Rk3576Fusb302DpAltMode (
   IN  CONST RK3576_FUSB302_STATE  *State,
   IN  RK3576_FUSB302_VBUS_SET     VbusSet  OPTIONAL,
   OUT RK3576_FUSB302_DP           *Dp
+  );
+
+/**
+  After Rk3576Fusb302DpAltMode entered the mode: read the partner's messages
+  (a few at most), answer them as tcpm.c does in SRC_READY, take the DP
+  Status of an Attention, and check that the partner is still attached.  For
+  a timer: does nothing while another driver is using the controller.
+
+  DETACHED and HARD_RESET: the chip has been reset and Dp cleared; the
+  caller turns its VBUS off as its port wants.
+
+  @return RK3576_FUSB302_EVENT_* bits.
+**/
+UINT32
+EFIAPI
+Rk3576Fusb302DpService (
+  IN     CONST RK3576_FUSB302_BUS  *Bus,
+  IN OUT RK3576_FUSB302_DP         *Dp
   );
 
 #endif // RK3576_FUSB302_LIB_H_

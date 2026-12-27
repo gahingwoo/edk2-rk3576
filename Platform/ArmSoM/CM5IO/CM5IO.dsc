@@ -134,9 +134,10 @@
 ################################################################################
 [PcdsFixedAtBuild.common]
   # USB-C DisplayPort Alt Mode (docs/usbc-dp.md): the option exists on this
-  # board (TYPEC_AUXP/N on SBU1/2, sbu1/2-dc-gpios GPIO4_C4/C5) and is off
+  # board (TYPEC_AUXP/N on SBU1/2, sbu1/2-dc-gpios GPIO4_C4/C5) and is on
   # by default.
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
+  gRK3576TokenSpaceGuid.PcdUsbcDpDefault|1
 !if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode on the USB-C port (docs/dev/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1
@@ -290,6 +291,17 @@
 gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault|{ 0x00, 0x00, 0x00, 0x80 }
 
   #
+  # DP0 after HDMI: a DisplayPort monitor on USB-C (setup option "USB-C
+  # DisplayPort", UsbcDpDisplayDxe).  Offered only when the option is on and
+  # the alt mode was entered at boot; HDMI still has its 5 s to raise
+  # hot-plug and wins if it does (docs/usbc-dp.md).
+  #
+  gRK3588TokenSpaceGuid.PcdDisplayConnectors|{CODE({
+    VOP_OUTPUT_IF_HDMI0,
+    VOP_OUTPUT_IF_DP0
+  })}
+
+  #
   # HDMI audio: at ExitBootServices, mclk_sai6 = 12.288 MHz and the HDMI
   # controller set up for 48 kHz 2-channel L-PCM (DwHdmiQpAudio.c), and
   # \_SB.SAI6 published for the woa-rk3576 audio drivers (Sai.asl).
@@ -401,6 +413,9 @@ gRK3588TokenSpaceGuid.PcdDisplayModePresetDefault|{ 0x00, 0x00, 0x00, 0x80 }
 
   # Power the board off through the RK806 at a shutdown (PcdRk806I2cBase).
   Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
+
+  # USB-C DisplayPort for the firmware's own screens (docs/usbc-dp.md)
+  Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/UsbcDpDisplayDxe.inf
 
   # RK3576Dxe, FdtPlatformDxe, the PCIe stack and the GMAC stack are common to
   # every RK3576 board and are declared in RK3576Base.dsc.inc.

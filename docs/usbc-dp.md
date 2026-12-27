@@ -2,139 +2,107 @@
 
 [English](usbc-dp.md) | [简体中文](usbc-dp.zh-CN.md)
 
-On `main`, off by default. A monitor on the USB-C port of a JLCLab (LCKFB) TaishanPi 3M or a CM5-IO
-through DisplayPort Alt Mode, as a second display next to HDMI under
-Windows. The firmware's half is described here; the Windows display driver's
-half is wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md). It is
-experimental. With the option off nothing in the boot changes.
+A monitor, dock or adapter on the USB-C port of a JLCLab (LCKFB) TaishanPi 3M
+or an ArmSoM CM5-IO, through DisplayPort Alt Mode: the firmware's own screens
+and Windows.
 
 ## Using it
 
-1. Plug the USB-C monitor, dock or adapter in **before power-on**.
-2. Setup, RK3576 settings: **USB-C DisplayPort (experimental)** = Enabled
-   (only on the TaishanPi 3M and the CM5-IO).
-3. In Windows, the display driver's `UsbcDp` Device Parameter = 1.
+1. Setup, RK3576 Platform Configuration: **USB-C DisplayPort (experimental)** = Enabled.
+2. For the firmware's screens, plug the monitor in **before power-on** and
+   leave HDMI and the DSI screen unplugged.
+3. For Windows, install woa-rockchip's `rkusbcpd` and wddm-mali's `maliwddm`
+   with `UsbcDp` = 2
+   ([USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/dev/USBC-DP.md)).
+   The monitor can then come and go at any time.
 
-Not supported: plugging in after boot (no Type-C driver runs under Windows),
-a monitor that powers this port (it presents itself as a source; the port
-would need to be a sink and swap data roles), the boot screen on DP.
+| | |
+|---|---|
+| Default | TaishanPi 3M: on. CM5-IO: on |
+| Screen the firmware uses | the DSI screen, else an HDMI monitor that raises hot-plug within 5 s, else the USB-C monitor. "Display Connectors Priority" changes the order. One screen only: USB-C is never a duplicate |
+| Link | always two DP lanes, USB 3 stays on the other two; up to 2560x1440 at 60 Hz with HBR2 |
+| Not supported | a monitor that powers the board through the port |
+| Plugged in while the menu is up | not shown by the firmware; the system gets it |
+| A USB device on the port | about one second more at the start (no answer to PD) |
+| Time (TaishanPi 3M) | Windows does not store the time in the board's clock: the clock chip is on the port chip's I2C bus |
 
-## What the firmware does
+## 5 V on the port
 
-At ExitBootServices, in UsbHcd's handler, between the Type-C measurement and
-the USBDP PHY's USB3 bring-up:
+| What is plugged in | TaishanPi 3M | CM5-IO, option off | CM5-IO, option on |
+|---|---|---|---|
+| a device, a monitor | on | on | on |
+| a charger or a PC | off | on | **off** |
+| nothing | off | on | on in the firmware; `rkusbcpd` turns it off until something comes |
 
-1. `UsbTypeCGetOrientation`: the FUSB302 measures CC, as before. A sink on
-   one line gets Rp; on the TaishanPi its VBUS switch goes on.
-2. **`UsbTypeCDpAltModeEnter`** (new, board library): on the CM5-IO VBUS on
-   (GPIO2_B6, `vcc_5v0_typec0` in the DTS); the SBU bias pins GPIO4_C4/C5 by
-   orientation (normal 0/1, flipped 1/0, as mainline's
-   `phy-rockchip-usbdp.c`); then `Rk3576Fusb302DpAltMode`:
-   - VCONN on the other CC line if it shows Ra (an e-marked cable, a
-     VCONN-powered adapter), as `tcpm_src_attach` decides.
-   - PD 2.0 as a 5 V source and DFP: Source_Capabilities (one 5 V 900 mA
-     PDO, USB communications capable), Request, Accept, PS_RDY. No Request
-     within ten caps: VBUS off for one second and on again, once (a sink
-     that gave up on PD during the boot menu only starts over after VBUS
-     goes away).
-   - Discover Identity (modal), Discover SVIDs (0xFF01), Discover Modes,
-     Enter Mode, DP Status Update, DP Configure, the order Linux's tcpm and
-     `altmodes/displayport.c` use. Pin assignment **D** when the partner has
-     it (DP on two lanes, USB3 kept on the other two), else **C**, else E.
-   - Waits up to two seconds for HPD in an Attention if the Status ACK did
-     not have it (an adapter whose own monitor comes up later).
-   - Partner messages on the way are answered as `tcpm.c` answers them in
-     SRC_READY: Soft_Reset, Get_Source_Cap, a new Request, role swaps
-     (rejected), the partner's VDM requests (NAK).
-3. The USBDP PHY's USB3 bring-up with **DP_INIT_RSTN** released at step 3,
-   as mainline does for USB+DP mode; the lane mux is the one it always used
-   (two pads USB, two DP).
-4. After the LCPLL locks, `Rk3576UsbDpDpEnable`: clocks (aclk/hclk/pclk_vo1_root,
-   clk_aux16mhz_0, aclk/pclk_dp0, the HDCP1 clocks the power domain's
-   handshake needs), the AUX clock divider, **PD_VO1** on (the sequence
-   Vop2Rk3576.c runs for PD_VOP/PD_VO0, with `rk3576_pm_domains`' VO1
-   bits), the DP resets released, the two DP lane enables in PMA 0x288,
-   VO1_GRF_SOC_CON0 lane select and AUX polarity (inverted when flipped),
-   and the controller's HPD forced high.
+A sink is only ever switched off and on when it speaks USB PD and then stops
+answering, and only at boot, before any driver uses the port. A USB disk
+keeps its power.
 
-The serial log has one line per step: `DP alt mode: <last step>; caps sent,
-VCONN, VBUS cycled; id, mode, status, config VDOs; pin, HPD` and
-`UsbDpPhy DP: PD_VO1 on, lanes 0x.., VO1_GRF_SOC_CON0 0x....`.
+## What happens
 
-What is left running for Windows: the FUSB302 with automatic GoodCRC (so the
-partner's later messages are acknowledged), VCONN if it was turned on, VBUS,
-PD_VO1 and the DP clocks. The display driver does the link rate, training,
-EDID and the video stream (wddm-mali `dp.c`).
+- **Boot** (`UsbcDpDisplayDxe`): the FUSB302 measures CC. For a sink: PD 2.0 as
+  a 5 V source, then Discover Identity, SVIDs and Modes, Enter Mode, DP Status
+  and Configure, as Linux's `tcpm` and `altmodes/displayport.c`. Pin D when
+  offered, else C or E, two lanes in each case. Then the USBDP PHY, PD_VO1 and
+  the DP controller; DP0 becomes a display connector.
+- **While the firmware runs**: every 200 ms the partner's messages are answered.
+  A monitor switched off and on gets its picture back. Unplugged: DP is given
+  up and VBUS follows the table above.
+- **ExitBootServices** (`UsbHcd`): the alt mode is kept as it is (no FUSB302
+  reset, no PHY reset). Something plugged in since boot is negotiated now.
+  With nothing there, PD_VO1 and the DP clocks are on all the same and the
+  DP half of the PHY is out of reset, so that Windows can light a monitor
+  later.
+- **Windows**: the SSDT `RKUSBCDP` gives `rkusbcpd` the FUSB302, its interrupt,
+  the VBUS switch and the two SBU bias pins.
 
-## Why the firmware, and not a Windows Type-C driver
+A failed negotiation leaves the FUSB302 as the CC measurement left it (Rp on
+the attached line, no PD, no VCONN), the SBU pins inputs and the PHY as
+without the option.
 
-Windows' options for a port controller: UCSI needs a PPM (an EC firmware
-running PD), which these boards do not have; `UcmTcpciCx` is Microsoft's
-software PD engine with DisplayPort alt mode notifications, over a
-TCPCI-shaped client interface (the FUSB302 is not TCPCI; the client would
-map onto its FIFO-token register set); a UcmCx client would carry its own PD
-stack. Each needs the Windows I2C and GPIO drivers and an ACPI device for
-the FUSB302, and on the TaishanPi the FUSB302's I2C2 is shared with the
-HYM8563 that the firmware's runtime RTC service drives for Windows.
+## What the OS finds
 
-For "plugged in before boot", the firmware is the cheapest place: no OS
-driver, no ACPI device, no bus sharing at runtime, and the same code can
-later give a boot picture. Hot-plug needs the Windows driver; that is phase
-2 (wddm-mali's [USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)).
+| | |
+|---|---|
+| Alt mode entered | `VO1_GRF_SOC_CON0` (0x26036000) bits 11:10 = 11 (HPD forced high), 9:8 AUX polarity, 7:0 lane select; PMA 0x2B018288 bits 3:0 the two DP lanes, 7:4 the DP mux; FUSB302 with automatic GoodCRC |
+| Not entered | bits 11:10 = 00, no DP lane enabled; the mux as the plug (or unflipped) |
+| Both | PD_VO1 on, `aclk/pclk_dp0` and `clk_aux16mhz_0` open, DP_INIT_RSTN (PMA 0x2B01838C bit 3) released |
 
-## Why always two DP lanes
+## Serial log
 
-The USB3 half of this PHY is already brought up at ExitBootServices with the
-mainline default Type-C mapping (pads 0/1 USB, 2/3 DP for a normal plug;
-the other way round flipped), and the earlier WHEA bugcheck came from an SS
-port with no running PHY behind it. Keeping that mapping and adding DP on
-the two DP pads means no PHY reset, no change to the U3 port and no new
-state for XHC0. Two lanes at HBR2 carry 8.64 Gb/s, more than VOP2 VP1's
-largest mode (2560x1600 at 60 Hz) needs. Mainline uses the same pad for DP
-lanes 0 and 1 in pin assignments C, D and E, so a C-only adapter works on two
-lanes as well; the sink sees lane count 2 in DPCD 0x101.
+```
+TSPI-3M I2C2 DP alt mode: configured; caps sent 1 acked 1, ...; pin D, HPD high
+UsbcDp: DisplayPort Alt Mode entered at boot, pin D, unflipped, partner HPD 1 (state 0x...)
+UsbcDp: controller up, HPD state 7 (plugged)
+[RK3576-HDMI] HPD timeout after 5000 ms, DP monitor on USB-C: bypass not armed
+UsbcDp: sink DPCD 1.x, 2 lane(s) at ... Mb/s max
+VOP2: DP0 on VP0, dclk = GPLL/8 = 148500 kHz
+UsbcDp: link trained, 2 lane(s) at 5400 Mb/s
+UsbHcd ExitBootServices: DP alt mode from boot kept, unflipped, LCPLL locked
+```
+
+With nothing or something else on the port:
+
+```
+UsbcDp: no DisplayPort monitor on USB-C at boot (state 0x8)       nothing (0x18: a USB device, 0x28: a charger or a PC)
+UsbHcd ExitBootServices: no DisplayPort on USB-C, PD_VO1 on for a monitor plugged in later
+```
+
+## Test state
+
+| | TaishanPi 3M | CM5-IO |
+|---|---|---|
+| Alt mode at ExitBootServices, picture in Windows | works | not tested |
+| Firmware's screens | not tested | not tested |
+| Plugging in under Windows | not tested | not tested |
 
 ## Code
 
 | File | What |
 |---|---|
-| `Silicon/Rockchip/RK3576/Library/Rk3576Fusb302Lib/Rk3576Fusb302Pd.c` | PD and alt mode over the FUSB302 |
-| `.../Rk3576Fusb302Lib/UsbPdDp.h` | message arithmetic, host-tested (`scripts/tests/usbpd-host`, CI job `host-tests`) |
-| `.../Rk3576Fusb302Lib/Rk3576Fusb302Lib.c` | I2C burst transfers, bus open/close at 375 kHz |
-| `Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.c` | the call, DP_INIT_RSTN, `Rk3576UsbDpDpEnable` |
-| `Platform/*/Library/RockchipPlatformLib/RockchipPlatformLib.c` | `UsbTypeCDpAltModeEnter` per board (ROCK 4D: unsupported) |
-| `RK3576.dec`, `RK3576Base.dsc.inc`, boards' `.dsc`, `RK3576Dxe` | the option: `PcdUsbcDp` (variable `UsbcDp`), `PcdUsbcDpSupported` |
-
-Sizes: PD and alt mode about 760 lines with the header, the PHY/clock/power
-part about 150, option and boards about 200.
-
-## Board test (TaishanPi 3M)
-
-1. From the PR's `build` run, artifact `tspi3m-firmware`, take
-   `TaishanPi3M-emmc.img`. Flash only the firmware range so Windows and
-   the UEFI settings stay
-   ([flashing](flash.md#updating-the-firmware-and-keeping-everything-else)).
-2. Option off (the default): boot Windows once with a USB disk on USB-C.
-   It must behave as before (USB-C still USB 3, no new log lines).
-3. Plug the DP monitor or adapter into USB-C, power on, setup:
-   **USB-C DisplayPort (experimental)** = Enabled, save, reset.
-4. Serial log at OS start: the `DP alt mode:` line (want `config` and
-   `HPD`) and the `UsbDpPhy DP: PD_VO1 on` line. Windows must still
-   reach the desktop on HDMI with the driver's `UsbcDp` still 0.
-5. Then install wddm-mali `usbc-dp` and set `UsbcDp` = 1 ([USBC-DP.md](https://github.com/gahingwoo/wddm-mali/blob/main/docs/USBC-DP.md)). Both plug orientations, three boots each.
-
-Back out: setup option to Disabled, or reflash the main build.
-
-## Risks
-
-- PD timing in a polled loop at 375 kHz I2C: each FIFO poll is a register
-  read; answers within tens of milliseconds are expected, the waits allow
-  60 ms.
-- The FUSB302's RX FIFO is never drained after boot. If a partner sends
-  enough messages to fill it, what the chip does is not documented in what
-  was read; the partner may then reset PD and drop the alt mode.
-- VBUS cycling only happens when the option is on and a sink never sent a
-  Request; a USB disk without PD on the port is power-cycled once at
-  ExitBootServices then (before Windows' USB stack starts).
-- CM5-IO VBUS on GPIO2_B6 and the FUSB302's VCONN supply are from the DTS
-  and schematic text, not measured.
+| `Silicon/Rockchip/RK3576/Library/Rk3576Fusb302Lib/` | CC, PD and alt mode; `UsbPdDp.h` is host-tested (`scripts/tests/usbpd-host`) |
+| `Silicon/Rockchip/RK3576/Library/Rk3576UsbDpPhyLib/` | the USBDP PHY, PD_VO1, lanes, link rate and drive levels |
+| `Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/` | boot, DP0 as a connector, the 200 ms service |
+| `Silicon/Rockchip/Drivers/UsbHcdInitDxe/UsbHcd.c` | ExitBootServices |
+| `Platform/*/*/Library/RockchipPlatformLib/` | `UsbTypeCDpAltModeEnter`, `UsbTypeCDpService`: buses, VBUS, SBU |
+| `Platform/*/*/AcpiTables/UsbCDp.asl` | the port for Windows |

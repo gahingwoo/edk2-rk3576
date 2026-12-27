@@ -1707,7 +1707,106 @@ Vop2IfConfig (
       );
   }
 
-  if (OutputIf & VOP_OUTPUT_IF_DP0) {
+  if ((OutputIf & VOP_OUTPUT_IF_DP0) && (Vop2->Version == VOP_VERSION_RK3576)) {
+    /*
+     * RK3576 DP0 (USB-C DisplayPort Alt Mode, UsbcDpDisplayDxe): its own
+     * interface register, RK3576_DP0_IF_CTRL (0x18C), with the layout of
+     * HDMI0_IF_CTRL and MIPI0_IF_CTRL.  Mainline rk3576_set_intf_mux() for
+     * ROCKCHIP_VOP2_EP_DP0 with RGB output: CFG_DONE_IMD, PIN_POL from the
+     * sync flags, MUX = the port, CLK_OUT_EN, EN, PCLK_DIV only on a port
+     * with pixel rate 1 (VP1, VP2), DCLK_SEL_OUT clear; VP_CLK_CTRL core
+     * div 1 on VP0 (two pixels per clock: dclk_in = pixel clock >
+     * dclk_core = pixel clock / 2), 0 on VP1/VP2; out div 0.
+     *
+     * The pixel clock comes from the CRU as for DSI (the HDMI PHY's PLL is
+     * not running for DP): DCLK_VPx_SRC (CLKSEL_CON145 + x, mux [10:8]
+     * gpll 0 / cpll 1, divider [7:0] + 1, clk-rk3576.c
+     * gpll_cpll_vpll_bpll_lpll_p), DCLK_VPx from it (CLKSEL_CON147 bit
+     * 11 + x = 0).  VPLL is left alone (nothing here programs it); of GPLL
+     * 1188 MHz and CPLL 1000 MHz the divider nearest the mode's clock is
+     * used.  148.5 MHz (1080p60) is GPLL / 8 exactly, 74.25 MHz GPLL / 16,
+     * 297 MHz GPLL / 4.  The DP controller sends the stream at the link
+     * rate and measures the pixel clock for its MSA, so an inexact clock
+     * moves the refresh rate (2560x1440 CVT-RB at 241.5 MHz becomes GPLL / 5
+     * = 237.6 MHz, 59.0 Hz) and nothing else.
+     */
+    {
+      STATIC CONST UINT32  PllKhz[2]  = { 1188000, 1000000 };   /* mux 0 gpll, 1 cpll */
+      STATIC CONST CHAR8   *PllName[2] = { "GPLL", "CPLL" };
+      UINT32               SrcGate[3]  = { 10, 11, 12 };        /* CLKGATE_CON61 */
+      UINTN                Cru         = 0x27200000;
+      UINT32               Vp          = CrtcState->CrtcID;
+      UINT32               ClkKhz      = DisplayMode->CrtcClock ? DisplayMode->CrtcClock : DisplayMode->Clock;
+      UINT32               Best        = 0;
+      UINT32               BestDiv     = 0;
+      UINT32               BestErr     = MAX_UINT32;
+      UINT32               Pll;
+      UINT32               Div;
+      UINT32               Err;
+      UINT32               IfCtrl;
+
+      if ((Vp > 2) || (ClkKhz == 0)) {
+        return 0;
+      }
+
+      for (Pll = 0; Pll < 2; Pll++) {
+        Div = (PllKhz[Pll] + ClkKhz / 2) / ClkKhz;
+        if (Div < 1) {
+          Div = 1;
+        } else if (Div > 256) {
+          Div = 256;
+        }
+
+        Err = (PllKhz[Pll] / Div > ClkKhz) ? (PllKhz[Pll] / Div - ClkKhz) : (ClkKhz - PllKhz[Pll] / Div);
+        if (Err < BestErr) {
+          Best    = Pll;
+          BestDiv = Div;
+          BestErr = Err;
+        }
+      }
+
+      /* DCLK_VPx_SRC: mux [10:8], divider [7:0] (mask 0x7FF, HIWORD) */
+      MmioWrite32 (Cru + 0x300 + (145 + Vp) * 4, (0x7FFU << 16) | (Best << 8) | (BestDiv - 1));
+      /* DCLK_VPx: take DCLK_VPx_SRC, not the HDMI PHY's pixel clock */
+      MmioWrite32 (Cru + 0x300 + 147 * 4, (1U << (11 + Vp)) << 16);
+      /* ungate DCLK_VPx_SRC (CON61 bits 10..12) and DCLK_VPx
+         (VP0: CON61 bit 13, VP1: CON62 bit 0, VP2: CON62 bit 1) */
+      MmioWrite32 (Cru + 0x800 + 61 * 4, (1U << SrcGate[Vp]) << 16);
+      if (Vp == 0) {
+        MmioWrite32 (Cru + 0x800 + 61 * 4, (1U << 13) << 16);
+      } else {
+        MmioWrite32 (Cru + 0x800 + 62 * 4, (1U << (Vp - 1)) << 16);
+      }
+
+      IfCtrl  = (1U << RK3576_DSP_IF_EN_BIT) | (1U << RK3576_DSP_IF_CLK_OUT_EN_BIT);
+      IfCtrl |= (1U << RK3576_DSP_IF_CFG_DONE_IMD_BIT);
+      IfCtrl |= ((Vp & RK3576_DSP_IF_MUX_MASK) << RK3576_DSP_IF_MUX_SHIFT);
+      IfCtrl |= ((Val & RK3576_DSP_IF_DCLK_DIV_MASK) << RK3576_DSP_IF_DCLK_DIV_SHIFT);  /* PIN_POL [5:4] */
+      if (Vp != 0) {
+        IfCtrl |= (1U << RK3576_DSP_IF_PCLK_DIV_BIT);
+      }
+
+      MmioWrite32 (Vop2->BaseAddress + RK3576_DP0_IF_CTRL, IfCtrl);
+
+      DclkCoreDiv            = (Vp == 0) ? 1 : 0;
+      DclkOutDiv             = 0;
+      CrtcState->DclkCoreDiv = DclkCoreDiv;
+      CrtcState->DclkOutDiv  = DclkOutDiv;
+      DclkRate               = PllKhz[Best] / BestDiv;
+
+      DEBUG ((
+        DEBUG_INFO,
+        "VOP2: DP0 on VP%u, dclk = %a/%u = %u kHz (mode %u kHz), DP0_IF_CTRL 0x%08x, core div %u\n",
+        Vp,
+        PllName[Best],
+        BestDiv,
+        DclkRate,
+        ClkKhz,
+        IfCtrl,
+        DclkCoreDiv
+        ));
+    }
+  } else if (OutputIf & VOP_OUTPUT_IF_DP0) {
     Vop2MaskWrite (
       Vop2->BaseAddress,
       RK3568_DSP_IF_EN,

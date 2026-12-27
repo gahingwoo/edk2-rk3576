@@ -138,20 +138,32 @@ UsbDevicePortAttached (
 
 //
 // DisplayPort Alt Mode on a USB-C port, entered by the board when the
-// "USB-C DisplayPort" setup option is on (docs/usbc-dp.md).  Called by
-// UsbHcd's ExitBootServices handler right after UsbTypeCGetOrientation,
-// before the USBDP PHY's lanes are set up.  The board negotiates PD and the
-// alt mode with its Type-C controller and sets the SBU (AUX) bias; the PHY,
-// the DP controller's clocks and HPD are UsbHcd's.
+// "USB-C DisplayPort" setup option is on (docs/usbc-dp.md).  Called right
+// after UsbTypeCGetOrientation, before the USBDP PHY's lanes are set up: at
+// boot by UsbcDpDisplayDxe, and by UsbHcd's ExitBootServices handler for a
+// partner that came later.  The board negotiates PD and the alt mode with
+// its Type-C controller and sets the SBU (AUX) bias; the PHY, the DP
+// controller's clocks and HPD are the caller's.
 //
+// Not Active: the port, its VBUS and its Type-C controller are left as
+// UsbTypeCGetOrientation left them, with one exception: our 5 V is off
+// whenever the far end is a source.
+//
+#define USB_TYPEC_DP_CHECK_ONLY     BIT0   // no negotiation, only the VBUS rule
+#define USB_TYPEC_DP_KEEP_VBUS      BIT1   // never switch VBUS off and on for a sink that does not answer
+
 typedef struct {
   BOOLEAN                  Active;         // DP Configure acknowledged
   BOOLEAN                  Hpd;            // the partner's HPD_State
   CHAR8                    PinAssignment;  // 'C', 'D' or 'E'
   USB_TYPEC_ORIENTATION    Orientation;
+  BOOLEAN                  Source;         // the far end supplies VBUS: a charger, a PC
+  BOOLEAN                  NoDp;           // a sink without PD, or without alternate modes: no use asking again
 } USB_TYPEC_DP_STATE;
 
 /**
+  @param[in]   Flags  USB_TYPEC_DP_*.
+
   @retval EFI_SUCCESS      State says what happened (Active may be FALSE).
   @retval EFI_UNSUPPORTED  This board's port does not carry DisplayPort.
 **/
@@ -159,7 +171,29 @@ EFI_STATUS
 EFIAPI
 UsbTypeCDpAltModeEnter (
   IN  UINT32              Port,
+  IN  UINT32              Flags,
   OUT USB_TYPEC_DP_STATE  *State
+  );
+
+#define USB_TYPEC_DP_EVENT_HPD   BIT0   // the partner's HPD changed
+#define USB_TYPEC_DP_EVENT_GONE  BIT1   // unplugged, or the partner ended the mode
+
+/**
+  After UsbTypeCDpAltModeEnter came back Active, in the same driver, about
+  five times a second while the firmware runs: answers the partner's
+  messages and notices that it is gone.  Safe in a timer callback.  When it
+  is gone the Type-C controller is reset, the SBU bias off and VBUS as on a
+  port with nothing plugged in.
+
+  @param[out]  Hpd  The partner's HPD now.
+
+  @return USB_TYPEC_DP_EVENT_* bits.
+**/
+UINT32
+EFIAPI
+UsbTypeCDpService (
+  IN  UINT32   Port,
+  OUT BOOLEAN  *Hpd
   );
 
 VOID

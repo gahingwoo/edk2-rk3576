@@ -35,6 +35,7 @@
 #include <Library/PcdLib.h>
 #include <Library/Rk3576Fusb302Lib.h>
 #include <Library/Rk3576PwmLib.h>
+#include <Library/Rk3576UsbDpPhyLib.h>
 #include <Library/TimerLib.h>
 #include <Soc.h>
 #include <VarStoreData.h>
@@ -517,11 +518,35 @@ UsbPortPowerEnable (
   VOID
   )
 {
+  UINT32  BootState;
+
   DEBUG ((DEBUG_INFO, "TSPI-3M UsbPortPowerEnable: GPIO2 PB5 and GPIO0 PC3 high (USB-A 5V)\n"));
   GpioPinWrite (2, GPIO_PIN_PB5, TRUE);
   GpioPinSetDirection (2, GPIO_PIN_PB5, GPIO_PIN_OUTPUT);
   GpioPinWrite (0, GPIO_PIN_PC3, TRUE);
   GpioPinSetDirection (0, GPIO_PIN_PC3, GPIO_PIN_OUTPUT);
+
+  //
+  // DisplayPort Alt Mode was entered at boot (UsbcDpDisplayDxe, which ran
+  // the same CC measurement and turned VBUS on for the sink): the VBUS it
+  // set is ours, not a previous OS's, and switching it off or measuring CC
+  // again (the measurement resets the FUSB302) would end the PD contract
+  // and the alt mode with it.  The USB-C port is left as it is.
+  //
+  BootState = PcdGet32 (PcdUsbcDpBootState);
+  if ((BootState & USBC_DP_BOOT_ACTIVE) != 0) {
+    DEBUG ((DEBUG_INFO, "TSPI-3M USB-C boot: DP alt mode entered at boot, VBUS and FUSB302 left as they are\n"));
+    return;
+  }
+
+  //
+  // Measured at boot already, with no DisplayPort there: what VBUS is now is
+  // this boot's answer, and a disk is not switched off and on once more.
+  //
+  if ((BootState & USBC_DP_BOOT_MEASURED) != 0) {
+    Tspi3mTypeCProbeAndPower ("boot");
+    return;
+  }
 
   if (GpioPinReadActual (TSPI_TYPEC_VBUS_GROUP, TSPI_TYPEC_VBUS_PIN)) {
     DEBUG ((DEBUG_INFO, "TSPI-3M USB-C boot: VBUS GPIO0_B6 was left on, switching it off first\n"));
@@ -565,7 +590,26 @@ UsbTypeCGetOrientation (
     return UsbTypeCOrientationUnknown;
   }
 
-  return Tspi3mTypeCProbeAndPower ("ExitBootServices");
+  //
+  // UsbHcd measures at boot (UsbPortPowerEnable) before it asks here at
+  // ExitBootServices; a driver that asks first is UsbcDpDisplayDxe, at
+  // boot, entering DisplayPort Alt Mode for the firmware's picture.
+  //
+  if (mTspiTypeCStateValid) {
+    return Tspi3mTypeCProbeAndPower ("ExitBootServices");
+  }
+
+  //
+  // As UsbPortPowerEnable does: a VBUS left on by the OS before a restart
+  // goes off first, which also ends that OS's PD contract and alt mode.
+  // Longer than there, so that a monitor's PD controller notices.
+  //
+  if (GpioPinReadActual (TSPI_TYPEC_VBUS_GROUP, TSPI_TYPEC_VBUS_PIN)) {
+    Tspi3mTypeCVbusSet (FALSE);
+    MicroSecondDelay (300000);
+  }
+
+  return Tspi3mTypeCProbeAndPower ("boot, for DP alt mode");
 }
 
 /*
@@ -621,55 +665,127 @@ Tspi3mTypeCVbusSetCb (
  * TYPEC_DPTX_AUX_PUPDCTL1 on ball AL3 GPIO4_C4 and TYPEC_DPTX_AUX_PUPDCTL2
  * on ball AK1 GPIO4_C5 (the same pins as the CM5-IO's sbu1/sbu2-dc-gpios).
  * Mainline phy-rockchip-usbdp.c drives them by orientation: normal
- * sbu1 = 0, sbu2 = 1; flipped the other way round.  The board's VBUS
- * switch is already on when a sink was found (UsbTypeCGetOrientation).
+ * sbu1 = 0, sbu2 = 1; flipped the other way round.  They are only driven
+ * once the mode is entered.  The board's VBUS switch follows the partner
+ * already (UsbTypeCGetOrientation): on for a sink, off for anything else.
  */
+STATIC RK3576_FUSB302_DP  mTspi3mDp;
+
+STATIC
+VOID
+Tspi3mSbuSet (
+  IN BOOLEAN  Attached,
+  IN BOOLEAN  Flip
+  )
+{
+  if (Attached) {
+    GpioPinWrite (4, GPIO_PIN_PC4, Flip);
+    GpioPinWrite (4, GPIO_PIN_PC5, !Flip);
+    GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_OUTPUT);
+    GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_OUTPUT);
+    GpioPinSetFunction (4, GPIO_PIN_PC4, 0);
+    GpioPinSetFunction (4, GPIO_PIN_PC5, 0);
+  } else {
+    // Inputs, as a cold boot has them.
+    GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_INPUT);
+    GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_INPUT);
+  }
+}
+
 EFI_STATUS
 EFIAPI
 UsbTypeCDpAltModeEnter (
   IN  UINT32              Port,
+  IN  UINT32              Flags,
   OUT USB_TYPEC_DP_STATE  *State
   )
 {
-  RK3576_FUSB302_DP  Dp;
+  RK3576_FUSB302_DP  *Dp;
   BOOLEAN            Flip;
 
+  Dp                   = &mTspi3mDp;
   State->Active        = FALSE;
   State->Hpd           = FALSE;
   State->PinAssignment = '-';
   State->Orientation   = UsbTypeCOrientationUnknown;
+  State->Source        = FALSE;
+  State->NoDp          = FALSE;
   if ((Port != 0) || !mTspiTypeCStateValid) {
     return EFI_SUCCESS;
   }
 
   State->Orientation = mTspiTypeCState.Orientation;
-  if ((mTspiTypeCState.Partner != Rk3576Fusb302Sink) || !mTspiTypeCState.RpPresented) {
+  if (mTspiTypeCState.Partner == Rk3576Fusb302Source) {
+    State->Source = TRUE;
     return EFI_SUCCESS;
   }
 
-  Flip = mTspiTypeCState.Orientation == UsbTypeCOrientationReverse;
-  GpioPinWrite (4, GPIO_PIN_PC4, Flip);
-  GpioPinWrite (4, GPIO_PIN_PC5, !Flip);
-  GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_OUTPUT);
-  GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_OUTPUT);
-  GpioPinSetFunction (4, GPIO_PIN_PC4, 0);
-  GpioPinSetFunction (4, GPIO_PIN_PC5, 0);
+  if (((Flags & USB_TYPEC_DP_CHECK_ONLY) != 0) ||
+      (mTspiTypeCState.Partner != Rk3576Fusb302Sink) || !mTspiTypeCState.RpPresented)
+  {
+    return EFI_SUCCESS;
+  }
 
   I2cIomux (2);
-  Rk3576Fusb302DpAltMode (&mTspiFusb302Bus, &mTspiTypeCState, Tspi3mTypeCVbusSetCb, &Dp);
-  State->Active        = Dp.Configured;
-  State->Hpd           = Dp.Hpd;
-  State->PinAssignment = Dp.PinName;
+  Rk3576Fusb302DpAltMode (
+    &mTspiFusb302Bus,
+    &mTspiTypeCState,
+    ((Flags & USB_TYPEC_DP_KEEP_VBUS) != 0) ? NULL : Tspi3mTypeCVbusSetCb,
+    Dp
+    );
+
+  Flip = mTspiTypeCState.Orientation == UsbTypeCOrientationReverse;
+  if (Dp->Configured) {
+    Tspi3mSbuSet (TRUE, Flip);
+  }
+
+  State->Active        = Dp->Configured;
+  State->Hpd           = Dp->Hpd;
+  State->PinAssignment = Dp->PinName;
+  State->NoDp          = (Dp->CapsAcked == 0) || ((Dp->Step == Rk3576DpStepContract) && (Dp->IdHeader != 0));
   DEBUG ((
     DEBUG_INFO,
-    "TSPI-3M USB-C DP: %a, pin %c, HPD %u, SBU GPIO4_C4 %u GPIO4_C5 %u\n",
-    Dp.Configured ? "alt mode entered" : "not entered",
-    Dp.PinName,
-    Dp.Hpd,
-    Flip,
-    !Flip
+    "TSPI-3M USB-C DP: %a, pin %c, HPD %u, %a\n",
+    Dp->Configured ? "alt mode entered" : (State->NoDp ? "no DisplayPort there" : "not entered"),
+    Dp->PinName,
+    Dp->Hpd,
+    Flip ? "flipped" : "unflipped"
     ));
   return EFI_SUCCESS;
+}
+
+UINT32
+EFIAPI
+UsbTypeCDpService (
+  IN  UINT32   Port,
+  OUT BOOLEAN  *Hpd
+  )
+{
+  UINT32  Events;
+  UINT32  Result;
+
+  *Hpd = mTspi3mDp.Hpd;
+  if ((Port != 0) || !mTspi3mDp.Configured) {
+    return 0;
+  }
+
+  Events = Rk3576Fusb302DpService (&mTspiFusb302Bus, &mTspi3mDp);
+  Result = 0;
+  if ((Events & (RK3576_FUSB302_EVENT_DETACHED | RK3576_FUSB302_EVENT_HARD_RESET)) != 0) {
+    Tspi3mTypeCVbusSet (FALSE);
+    Tspi3mSbuSet (FALSE, FALSE);
+    DEBUG ((
+      DEBUG_INFO,
+      "TSPI-3M USB-C DP: %a\n",
+      ((Events & RK3576_FUSB302_EVENT_DETACHED) != 0) ? "unplugged" : "partner sent Hard Reset"
+      ));
+    Result = USB_TYPEC_DP_EVENT_GONE;
+  } else if ((Events & RK3576_FUSB302_EVENT_HPD_CHANGED) != 0) {
+    Result = USB_TYPEC_DP_EVENT_HPD;
+  }
+
+  *Hpd = mTspi3mDp.Hpd;
+  return Result;
 }
 
 /*

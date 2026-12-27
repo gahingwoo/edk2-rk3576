@@ -3,16 +3,16 @@
  *  DisplayPort Alt Mode on a USB-C port with an FCS FUSB302, entered once by
  *  the firmware: a PD 2.0 contract as a 5 V source and DFP, then the
  *  structured VDMs that put the partner (a USB-C monitor, a dock, a USB-C to
- *  DP or HDMI adapter) into DisplayPort mode.  Polled, no interrupt, one
- *  pass; used from UsbHcd's ExitBootServices handler when the "USB-C
- *  DisplayPort" setup option is on (docs/usbc-dp.md).
+ *  DP or HDMI adapter) into DisplayPort mode.  Polled, no interrupt; used
+ *  at boot (UsbcDpDisplayDxe) and from UsbHcd's ExitBootServices handler
+ *  when the "USB-C DisplayPort" setup option is on (docs/usbc-dp.md).
+ *  Rk3576Fusb302DpService keeps answering the partner while the firmware
+ *  runs.
  *
- *  Windows has no driver for this chip, so nothing answers the partner
- *  after this has run.  What it leaves running is the chip's automatic
- *  GoodCRC, which acknowledges every later message at the PHY layer; the
- *  partner's HPD Attentions are then acknowledged and lost.  Hot-plug and
- *  an HPD change after boot need an OS-side port driver (phase 2 in the
- *  docs).
+ *  What is left running at ExitBootServices is the chip's automatic GoodCRC,
+ *  which acknowledges every later message at the PHY layer.  Under Windows
+ *  woa-rockchip's rkusbcpd takes the session over; without it the partner's
+ *  HPD Attentions are acknowledged and lost.
  *
  *  The sequence is mainline Linux's, cut down to one path:
  *
@@ -33,7 +33,8 @@
  *  port presents Rp, and Rk3576Fusb302Probe does not call it a sink), and
  *  re-entry after a hard reset beyond one VBUS cycle.
  *
- *  THIS FILE HAS NOT BEEN RUN ON HARDWARE.
+ *  A negotiation that does not end in DisplayPort leaves the chip as
+ *  Rk3576Fusb302Probe left it: Rp on the attached line and nothing else.
  *
  *  Copyright (c) 2026, Jiaxing Hu <gahing@gahingwoo.com>
  *
@@ -71,6 +72,7 @@
 #define SW1_TXCC1               BIT0
 #define REG_MEASURE             0x04
 #define MDAC_0V2                0x05      // 42 mV steps, as Rk3576Fusb302Lib.c
+#define MDAC_1V6                0x26
 #define REG_CONTROL0            0x06
 #define CTL0_TX_FLUSH           BIT6
 #define REG_CONTROL1            0x07
@@ -78,6 +80,10 @@
 #define REG_CONTROL3            0x09
 #define CTL3_RETRIES_3_AUTO     0x07      // N_RETRIES 3, AUTO_RETRY
 #define REG_MASK                0x0A
+#define REG_POWER               0x0B
+#define POWER_ALL               0x0F
+#define REG_RESET               0x0C
+#define RESET_SW                BIT0
 #define REG_MASKA               0x0E
 #define REG_MASKB               0x0F
 #define REG_INTERRUPTA          0x3E
@@ -108,6 +114,8 @@
 #define T_VBUS_ON               100000
 
 #define CAPS_TRIES              10        // nCapsCount is 50; 1.5 s is plenty
+#define CAPS_TRIES_NO_GOODCRC   6         // none acknowledged: no PD on the far end
+#define RX_SKIP_MAX             64        // GoodCRCs and repeats in a row before it is an error
 
 typedef struct {
   UINT16    Hdr;
@@ -127,11 +135,8 @@ typedef struct {
   UINTN                Base;
   CONST CHAR8          *Name;
   UINT32               Pdo;
-  UINT8                TxId;
-  INT8                 RxId;      // -1: none yet
   UINT8                IrqA;      // INTERRUPTA bits seen and not yet used
-  BOOLEAN              Contract;
-  RK3576_FUSB302_DP    *Dp;
+  RK3576_FUSB302_DP    *Dp;       // also the MessageIDs (RxId -1: none yet) and Contract
 } PD_CTX;
 
 STATIC
@@ -212,8 +217,8 @@ PdInit (
        Fusb302RegRead (Ctx->Base, REG_INTERRUPTB, &Dummy) &&
        Fusb302RegRead (Ctx->Base, REG_INTERRUPT, &Dummy);
 
-  Ctx->TxId = 0;
-  Ctx->RxId = -1;
+  Ctx->Dp->TxId = 0;
+  Ctx->Dp->RxId = -1;
   Ctx->IrqA = 0;
   return Ok;
 }
@@ -237,7 +242,7 @@ PdTx (
   UINT64  End;
   UINT8   Irq;
 
-  Len = UpdFifoMessage (UpdHeader (Type, N, Ctx->TxId), Obj, N, Buf);
+  Len = UpdFifoMessage (UpdHeader (Type, N, Ctx->Dp->TxId), Obj, N, Buf);
   if ((Len == 0) || (Len > 30)) {
     return FALSE;
   }
@@ -256,7 +261,7 @@ PdTx (
 
     if ((Ctx->IrqA & IRQA_TX_SUCCESS) != 0) {
       Ctx->IrqA &= (UINT8)~IRQA_TX_SUCCESS;
-      Ctx->TxId  = (Ctx->TxId + 1) & 7;
+      Ctx->Dp->TxId  = (Ctx->Dp->TxId + 1) & 7;
       return TRUE;
     }
 
@@ -288,7 +293,12 @@ PdTxSourceCaps (
   )
 {
   Ctx->Dp->CapsSent++;
-  return PdTx (Ctx, PD_DATA_SOURCE_CAP, &Ctx->Pdo, 1);
+  if (!PdTx (Ctx, PD_DATA_SOURCE_CAP, &Ctx->Pdo, 1)) {
+    return FALSE;
+  }
+
+  Ctx->Dp->CapsAcked++;
+  return TRUE;
 }
 
 /*
@@ -309,8 +319,9 @@ PdRxOne (
   UINT8   Rest[32];
   UINT32  Index;
   UINT32  Id;
+  UINT32  Skipped;
 
-  for ( ; ; ) {
+  for (Skipped = 0; Skipped < RX_SKIP_MAX; Skipped++) {
     if (!PollIrqA (Ctx)) {
       return PdRxError;
     }
@@ -348,13 +359,16 @@ PdRxOne (
     }
 
     Id = UpdHdrMsgId (Msg->Hdr);
-    if (!UpdIsCtrl (Msg->Hdr, PD_CTRL_SOFT_RESET) && (Ctx->RxId == (INT8)Id)) {
+    if (!UpdIsCtrl (Msg->Hdr, PD_CTRL_SOFT_RESET) && (Ctx->Dp->RxId == (INT8)Id)) {
       continue;
     }
 
-    Ctx->RxId = (INT8)Id;
+    Ctx->Dp->RxId = (INT8)Id;
     return PdRxMsg;
   }
+
+  // A FIFO that never reads empty: the chip is gone, or the partner floods.
+  return PdRxError;
 }
 
 /* The partner's DP Status, from a Status Update ACK or an Attention. */
@@ -386,17 +400,18 @@ PdUnsolicited (
   UINT32  Nak;
 
   if (UpdIsCtrl (Msg->Hdr, PD_CTRL_SOFT_RESET)) {
+    // Both sides start over at MessageID 0, our Accept included.
+    Ctx->Dp->TxId     = 0;
     PdTxCtrl (Ctx, PD_CTRL_ACCEPT);
-    Ctx->TxId     = 0;
-    Ctx->RxId     = -1;
-    Ctx->Contract = FALSE;
+    Ctx->Dp->RxId     = -1;
+    Ctx->Dp->Contract = FALSE;
     return PdRxSoftReset;
   }
 
   if (UpdIsData (Msg->Hdr, PD_DATA_REQUEST)) {
     if (UpdRequestOk (Msg->Obj[0], Ctx->Pdo) && PdTxCtrl (Ctx, PD_CTRL_ACCEPT)) {
       MicroSecondDelay (T_SRC_TRANSITION);
-      Ctx->Contract = PdTxCtrl (Ctx, PD_CTRL_PS_RDY);
+      Ctx->Dp->Contract = PdTxCtrl (Ctx, PD_CTRL_PS_RDY);
     } else {
       PdTxCtrl (Ctx, PD_CTRL_REJECT);
     }
@@ -532,7 +547,15 @@ PdContract (
   PD_RX   Rx;
   UINT32  Try;
 
-  for (Try = 0; Try < CAPS_TRIES && !Ctx->Contract; Try++) {
+  for (Try = 0; Try < CAPS_TRIES && !Ctx->Dp->Contract; Try++) {
+    //
+    // No GoodCRC to any of them: nothing on the far end speaks PD (a USB
+    // disk, a keyboard), and waiting longer only delays the boot.
+    //
+    if ((Try >= CAPS_TRIES_NO_GOODCRC) && (Ctx->Dp->CapsAcked == 0)) {
+      break;
+    }
+
     if (!PdTxSourceCaps (Ctx)) {
       MicroSecondDelay (T_SEND_SOURCE_CAP);
       continue;
@@ -549,13 +572,13 @@ PdContract (
 
     if (UpdRequestOk (Msg.Obj[0], Ctx->Pdo) && PdTxCtrl (Ctx, PD_CTRL_ACCEPT)) {
       MicroSecondDelay (T_SRC_TRANSITION);
-      Ctx->Contract = PdTxCtrl (Ctx, PD_CTRL_PS_RDY);
+      Ctx->Dp->Contract = PdTxCtrl (Ctx, PD_CTRL_PS_RDY);
     } else {
       PdTxCtrl (Ctx, PD_CTRL_REJECT);
     }
   }
 
-  return Ctx->Contract ? PdRxMsg : PdRxNone;
+  return Ctx->Dp->Contract ? PdRxMsg : PdRxNone;
 }
 
 /*
@@ -675,11 +698,13 @@ PdEnterDp (
 
   Dp->Step = Rk3576DpStepModes;
 
-  if (!PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_ENTER_MODE, ObjPos, NULL, &Ans)) {
-    return;
+  //
+  // A partner that is still in the mode from before a restart may refuse to
+  // enter it again; its answer to DP Status then says that it is.
+  //
+  if (PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_ENTER_MODE, ObjPos, NULL, &Ans)) {
+    Dp->Step = Rk3576DpStepEntered;
   }
-
-  Dp->Step = Rk3576DpStepEntered;
 
   Vdo = UPD_DP_OUR_STATUS;
   if (!PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_DP_STATUS, ObjPos, &Vdo, &Ans)) {
@@ -746,6 +771,25 @@ OtherLineIsRa (
   return Ok && ((St0 & ST0_COMP) == 0);
 }
 
+/*
+ * Everything PdInit and VCONN turned on off again, by a software reset, and
+ * Rp back on the attached line: the state Rk3576Fusb302Probe ends in for a
+ * sink, which is what the port has without this option.  The partner sees
+ * the same 10 ms without Rp as at the probe; VBUS is not touched.
+ */
+STATIC
+VOID
+PdOff (
+  IN UINTN    Base,
+  IN BOOLEAN  Cc1
+  )
+{
+  Fusb302RegWrite (Base, REG_RESET, RESET_SW);
+  MicroSecondDelay (10000);
+  Fusb302RegWrite (Base, REG_POWER, POWER_ALL);
+  Fusb302RegWrite (Base, REG_SWITCHES0, Cc1 ? SW0_PU_EN1 : SW0_PU_EN2);
+}
+
 STATIC
 CONST CHAR8 *
 StepName (
@@ -784,7 +828,9 @@ Rk3576Fusb302DpAltMode (
     return;
   }
 
-  Cc1 = State->Orientation == UsbTypeCOrientationNormal;
+  Cc1      = State->Orientation == UsbTypeCOrientationNormal;
+  Dp->Cc1  = Cc1;
+  Dp->RxId = -1;
   ZeroMem (&Ctx, sizeof (Ctx));
   Ctx.Base = Bus->I2cBase;
   Ctx.Name = Bus->Name;
@@ -809,14 +855,19 @@ Rk3576Fusb302DpAltMode (
 
     Dp->Step = Rk3576DpStepPdInit;
     Rx       = PdContract (&Ctx);
-    if ((Rx == PdRxHardReset) || ((Rx == PdRxNone) && !Ctx.Contract)) {
+    if ((Rx == PdRxHardReset) || ((Rx == PdRxNone) && !Dp->Contract)) {
       //
       // A hard reset from the partner, or no Request at all: a sink that
       // gave up on PD (its SinkWaitCap ran out while VBUS was on through
       // the boot menu) starts over only after VBUS goes away.  A source
       // answers a hard reset the same way (tcpm.c SRC_HARD_RESET_VBUS_OFF).
       //
-      if ((VbusSet == NULL) || Dp->VbusCycled) {
+      // A partner that never acknowledged a message has no PD: a USB disk,
+      // which must not lose its power.
+      //
+      if ((VbusSet == NULL) || Dp->VbusCycled ||
+          ((Rx != PdRxHardReset) && (Dp->CapsAcked == 0)))
+      {
         break;
       }
 
@@ -836,7 +887,7 @@ Rk3576Fusb302DpAltMode (
 
     Dp->Step = Rk3576DpStepContract;
     PdEnterDp (&Ctx);
-    if (!Ctx.Contract) {
+    if (!Dp->Contract) {
       // A Soft_Reset during discovery: once more from the caps.
       continue;
     }
@@ -846,11 +897,12 @@ Rk3576Fusb302DpAltMode (
 
   DEBUG ((
     DEBUG_INFO,
-    "%a DP alt mode: %a; caps sent %u, VCONN %a, VBUS cycled %u; id 0x%08x mode 0x%08x "
+    "%a DP alt mode: %a; caps sent %u acked %u, VCONN %a, VBUS cycled %u; id 0x%08x mode 0x%08x "
     "status 0x%08x config 0x%08x; pin %c, HPD %a\n",
     Bus->Name,
     StepName (Dp->Step),
     Dp->CapsSent,
+    Dp->CapsAcked,
     Dp->Vconn ? "on" : "off",
     Dp->VbusCycled,
     Dp->IdHeader,
@@ -861,5 +913,99 @@ Rk3576Fusb302DpAltMode (
     Dp->Hpd ? "high" : "low"
     ));
 
+  if (!Dp->Configured) {
+    PdOff (Ctx.Base, Cc1);
+    Dp->Vconn = FALSE;
+  }
+
   Fusb302BusClose (Bus, &Saved);
+}
+
+UINT32
+EFIAPI
+Rk3576Fusb302DpService (
+  IN     CONST RK3576_FUSB302_BUS  *Bus,
+  IN OUT RK3576_FUSB302_DP         *Dp
+  )
+{
+  FUSB302_BUS_SAVED  Saved;
+  PD_CTX             Ctx;
+  PD_MSG             Msg;
+  PD_RX              Rx;
+  UINT32             Events;
+  UINT32             Index;
+  BOOLEAN            HpdBefore;
+  BOOLEAN            Ok;
+  UINT8              St0;
+
+  if (Fusb302BusBusy (Bus)) {
+    return RK3576_FUSB302_EVENT_BUSY;
+  }
+
+  ZeroMem (&Ctx, sizeof (Ctx));
+  Ctx.Base  = Bus->I2cBase;
+  Ctx.Name  = Bus->Name;
+  Ctx.Pdo   = UpdSourcePdo ((Bus->VbusMilliAmps != 0) ? Bus->VbusMilliAmps : 500);
+  Ctx.Dp    = Dp;
+  Events    = 0;
+  HpdBefore = Dp->Hpd;
+
+  Fusb302BusOpen (Bus, &Saved);
+
+  //
+  // At most four messages a call: an Attention, a Request after a
+  // Soft_Reset and the like.  Each answer is sent at once.
+  //
+  for (Index = 0; Index < 4; Index++) {
+    Rx = PdRxOne (&Ctx, &Msg);
+    if (Rx == PdRxNone) {
+      break;
+    }
+
+    if (Rx == PdRxHardReset) {
+      Events      |= RK3576_FUSB302_EVENT_HARD_RESET;
+      Dp->Contract = FALSE;
+      break;
+    }
+
+    if (Rx == PdRxError) {
+      break;
+    }
+
+    if (PdUnsolicited (&Ctx, &Msg) == PdRxSoftReset) {
+      // As a source: our caps again, the sink's Request, the contract.
+      PdContract (&Ctx);
+    }
+  }
+
+  if (Dp->Hpd != HpdBefore) {
+    Events |= RK3576_FUSB302_EVENT_HPD_CHANGED;
+  }
+
+  //
+  // Still attached?  The measure block is on the attached line; only the
+  // threshold moves.  Two open readings in a row make a detach; a failed
+  // transfer says nothing about the plug.
+  //
+  St0 = 0;
+  Ok  = Fusb302RegWrite (Ctx.Base, REG_MEASURE, MDAC_1V6);
+  MicroSecondDelay (250);
+  Ok = Ok && Fusb302RegRead (Ctx.Base, REG_STATUS0, &St0);
+  if (Ok) {
+    Dp->DetachCount = ((St0 & ST0_COMP) != 0) ? Dp->DetachCount + 1 : 0;
+    if (Dp->DetachCount >= 2) {
+      Events |= RK3576_FUSB302_EVENT_DETACHED;
+    }
+  }
+
+  if ((Events & (RK3576_FUSB302_EVENT_DETACHED | RK3576_FUSB302_EVENT_HARD_RESET)) != 0) {
+    // The contract and the mode are gone: the chip as a cold boot leaves it.
+    Fusb302RegWrite (Ctx.Base, REG_RESET, RESET_SW);
+    MicroSecondDelay (10000);
+    ZeroMem (Dp, sizeof (*Dp));
+    Dp->PinName = '-';
+  }
+
+  Fusb302BusClose (Bus, &Saved);
+  return Events;
 }

@@ -169,9 +169,17 @@
   # nothing else, forced output for a sink without hot-plug included.
   # "Display Connectors Priority" in setup changes the order.
   #
+  # DP0 last: a DisplayPort monitor on USB-C (DisplayPort Alt Mode, setup
+  # option "USB-C DisplayPort", UsbcDpDisplayDxe).  It is offered only when
+  # the option is on and the alt mode was entered at boot, and HDMI then
+  # waits its 5 s for hot-plug but is not forced connected without it, so:
+  # the DSI screen, else an HDMI monitor that raised hot-plug, else the DP
+  # monitor (docs/usbc-dp.md).  With the option off nothing changes.
+  #
   gRK3588TokenSpaceGuid.PcdDisplayConnectors|{CODE({
     VOP_OUTPUT_IF_MIPI0,
-    VOP_OUTPUT_IF_HDMI0
+    VOP_OUTPUT_IF_HDMI0,
+    VOP_OUTPUT_IF_DP0
   })}
 
   #
@@ -282,9 +290,12 @@
   # woa-rk3576 docs/WIFI.md.
   gRK3576TokenSpaceGuid.PcdAcpiSdioWifiSupported|TRUE
   # USB-C DisplayPort Alt Mode (docs/usbc-dp.md): the option exists on this
-  # board (DP AUX on SBU1/2 biased by GPIO4_C4/C5, schematic v1.4) and is
-  # off by default.
+  # board (DP AUX on SBU1/2 biased by GPIO4_C4/C5, schematic v1.4) and is on
+  # by default.
   gRK3576TokenSpaceGuid.PcdUsbcDpSupported|TRUE
+  gRK3576TokenSpaceGuid.PcdUsbcDpDefault|1
+  # The FUSB302 and the HYM8563 are both on I2C2.
+  gRK3576TokenSpaceGuid.PcdUsbcPortOnRtcBus|TRUE
 !if $(USB_DISK_ENABLE) == TRUE
   # USB disk mode on the USB-C port (docs/dev/usb-disk-mode.md).
   gRK3576TokenSpaceGuid.PcdUsbDevicePortConnector|1
@@ -331,6 +342,9 @@
   $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchKeysDxe.inf
   $(VENDOR_DIRECTORY)/Drivers/TouchKeysDxe/TouchTest.inf
   Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
+
+  # USB-C DisplayPort for the firmware's own screens (docs/usbc-dp.md)
+  Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/UsbcDpDisplayDxe.inf
 
   # RK3576Dxe, FdtPlatformDxe, the PCIe stack and the GMAC stack are common to
   # every RK3576 board and are declared in RK3576Base.dsc.inc.

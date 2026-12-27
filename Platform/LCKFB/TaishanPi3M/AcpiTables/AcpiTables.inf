@@ -68,6 +68,9 @@
   # USB-C port chip SSDT, installed only when enabled in setup
   # (PcdAcpiUsbcPort).
   UsbC.asl
+  # The same port with DisplayPort, installed instead of UsbC.asl when "USB-C
+  # DisplayPort" is enabled in setup (PcdUsbcDp).
+  UsbCDp.asl
   # Hardware watchdog WDAT, installed only when enabled in setup
   # (PcdHwWatchdog).
   $(RK_COMMON_ACPI_DIR)/Wdat.aslc

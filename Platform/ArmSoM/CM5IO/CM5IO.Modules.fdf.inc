@@ -36,3 +36,6 @@
 
   # RK806 power-off at a shutdown (PcdRk806I2cBase in CM5IO.dsc)
   INF Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
+
+  # USB-C DisplayPort for the firmware's own screens (docs/usbc-dp.md)
+  INF Silicon/Rockchip/RK3576/Drivers/UsbcDpDisplayDxe/UsbcDpDisplayDxe.inf

@@ -37,6 +37,7 @@
 #include <Library/GpioLib.h>
 #include <Library/PcdLib.h>
 #include <Library/Rk3576Fusb302Lib.h>
+#include <Library/Rk3576UsbDpPhyLib.h>
 #include <Library/PWMLib.h>
 #include <Library/Rk3576PwmLib.h>
 #include <Library/TimerLib.h>
@@ -454,8 +455,8 @@ UsbTypeCGetOrientation (
  * The USB-C port's VBUS switch: vcc_5v0_typec0 in rk3576-armsom-cm5-io.dts,
  * gpio2 RK_PB6 active high (pinctrl usb_otg0_pwren; on the carrier
  * schematic the net is USB_OTG0_PWREN_H at the CM5 connector).  This
- * firmware leaves it alone except for DisplayPort Alt Mode, where a bus
- * powered adapter needs 5 V before it can answer PD.
+ * firmware turns it on in Usb2PhyResume and leaves it alone except for
+ * DisplayPort Alt Mode and USB disk mode.
  */
 #define CM5IO_TYPEC_VBUS_GROUP  2
 #define CM5IO_TYPEC_VBUS_PIN    GPIO_PIN_PB6
@@ -515,57 +516,136 @@ UsbDevicePortAttached (
  * TYPEC_AUXP/N reach the receptacle's SBU1/SBU2 (carrier schematic V1.1);
  * their bias is sbu1-dc-gpios GPIO4_C4 and sbu2-dc-gpios GPIO4_C5 in the
  * DTS, driven by orientation as mainline phy-rockchip-usbdp.c does:
- * normal sbu1 = 0, sbu2 = 1; flipped the other way round.  VBUS goes on
- * here, only for a sink, by the same rule as the TaishanPi 3M's.
+ * normal sbu1 = 0, sbu2 = 1; flipped the other way round.  They are only
+ * driven once the mode is entered.
+ *
+ * VBUS: without the option this board has its switch on from Usb2PhyResume
+ * on, whatever is plugged in, and so it stays here for a sink and for an
+ * empty port.  For a source (a charger, a PC) it goes off: two 5 V supplies
+ * must not meet.
  */
+STATIC RK3576_FUSB302_DP  mCm5ioDp;
+
+STATIC
+VOID
+Cm5ioSbuSet (
+  IN BOOLEAN  Attached,
+  IN BOOLEAN  Flip
+  )
+{
+  if (Attached) {
+    GpioPinWrite (4, GPIO_PIN_PC4, Flip);
+    GpioPinWrite (4, GPIO_PIN_PC5, !Flip);
+    GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_OUTPUT);
+    GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_OUTPUT);
+    GpioPinSetFunction (4, GPIO_PIN_PC4, 0);
+    GpioPinSetFunction (4, GPIO_PIN_PC5, 0);
+  } else {
+    // Inputs, as a cold boot has them.
+    GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_INPUT);
+    GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_INPUT);
+  }
+}
+
 EFI_STATUS
 EFIAPI
 UsbTypeCDpAltModeEnter (
   IN  UINT32              Port,
+  IN  UINT32              Flags,
   OUT USB_TYPEC_DP_STATE  *State
   )
 {
-  RK3576_FUSB302_DP  Dp;
+  RK3576_FUSB302_DP  *Dp;
   BOOLEAN            Flip;
 
+  Dp                   = &mCm5ioDp;
   State->Active        = FALSE;
   State->Hpd           = FALSE;
   State->PinAssignment = '-';
   State->Orientation   = UsbTypeCOrientationUnknown;
+  State->Source        = FALSE;
+  State->NoDp          = FALSE;
   if ((Port != 0) || !mCm5ioTypeCStateValid) {
     return EFI_SUCCESS;
   }
 
   State->Orientation = mCm5ioTypeCState.Orientation;
-  if ((mCm5ioTypeCState.Partner != Rk3576Fusb302Sink) || !mCm5ioTypeCState.RpPresented) {
+  if (mCm5ioTypeCState.Partner == Rk3576Fusb302Source) {
+    Cm5ioTypeCVbusSet (FALSE);
+    State->Source = TRUE;
     return EFI_SUCCESS;
   }
 
-  Cm5ioTypeCVbusSet (TRUE);
-  MicroSecondDelay (20000);
+  if (((Flags & USB_TYPEC_DP_CHECK_ONLY) != 0) ||
+      (mCm5ioTypeCState.Partner != Rk3576Fusb302Sink) || !mCm5ioTypeCState.RpPresented)
+  {
+    return EFI_SUCCESS;
+  }
+
+  if (!GpioPinReadActual (CM5IO_TYPEC_VBUS_GROUP, CM5IO_TYPEC_VBUS_PIN)) {
+    // Before Usb2PhyResume: a bus powered adapter's controller starts on VBUS.
+    Cm5ioTypeCVbusSet (TRUE);
+    MicroSecondDelay (150000);
+  }
+
+  Rk3576Fusb302DpAltMode (
+    &mCm5ioFusb302Bus,
+    &mCm5ioTypeCState,
+    ((Flags & USB_TYPEC_DP_KEEP_VBUS) != 0) ? NULL : Cm5ioTypeCVbusSet,
+    Dp
+    );
 
   Flip = mCm5ioTypeCState.Orientation == UsbTypeCOrientationReverse;
-  GpioPinWrite (4, GPIO_PIN_PC4, Flip);
-  GpioPinWrite (4, GPIO_PIN_PC5, !Flip);
-  GpioPinSetDirection (4, GPIO_PIN_PC4, GPIO_PIN_OUTPUT);
-  GpioPinSetDirection (4, GPIO_PIN_PC5, GPIO_PIN_OUTPUT);
-  GpioPinSetFunction (4, GPIO_PIN_PC4, 0);
-  GpioPinSetFunction (4, GPIO_PIN_PC5, 0);
+  if (Dp->Configured) {
+    Cm5ioSbuSet (TRUE, Flip);
+  }
 
-  Rk3576Fusb302DpAltMode (&mCm5ioFusb302Bus, &mCm5ioTypeCState, Cm5ioTypeCVbusSet, &Dp);
-  State->Active        = Dp.Configured;
-  State->Hpd           = Dp.Hpd;
-  State->PinAssignment = Dp.PinName;
+  State->Active        = Dp->Configured;
+  State->Hpd           = Dp->Hpd;
+  State->PinAssignment = Dp->PinName;
+  State->NoDp          = (Dp->CapsAcked == 0) || ((Dp->Step == Rk3576DpStepContract) && (Dp->IdHeader != 0));
   DEBUG ((
     DEBUG_INFO,
-    "CM5-IO USB-C DP: %a, pin %c, HPD %u, VBUS GPIO2_B6 on, SBU GPIO4_C4 %u GPIO4_C5 %u\n",
-    Dp.Configured ? "alt mode entered" : "not entered",
-    Dp.PinName,
-    Dp.Hpd,
-    Flip,
-    !Flip
+    "CM5-IO USB-C DP: %a, pin %c, HPD %u, %a\n",
+    Dp->Configured ? "alt mode entered" : (State->NoDp ? "no DisplayPort there" : "not entered"),
+    Dp->PinName,
+    Dp->Hpd,
+    Flip ? "flipped" : "unflipped"
     ));
   return EFI_SUCCESS;
+}
+
+UINT32
+EFIAPI
+UsbTypeCDpService (
+  IN  UINT32   Port,
+  OUT BOOLEAN  *Hpd
+  )
+{
+  UINT32  Events;
+  UINT32  Result;
+
+  *Hpd = mCm5ioDp.Hpd;
+  if ((Port != 0) || !mCm5ioDp.Configured) {
+    return 0;
+  }
+
+  Events = Rk3576Fusb302DpService (&mCm5ioFusb302Bus, &mCm5ioDp);
+  Result = 0;
+  if ((Events & (RK3576_FUSB302_EVENT_DETACHED | RK3576_FUSB302_EVENT_HARD_RESET)) != 0) {
+    Cm5ioSbuSet (FALSE, FALSE);
+    DEBUG ((
+      DEBUG_INFO,
+      "CM5-IO USB-C DP: %a\n",
+      ((Events & RK3576_FUSB302_EVENT_DETACHED) != 0) ? "unplugged" : "partner sent Hard Reset"
+      ));
+    Result = USB_TYPEC_DP_EVENT_GONE;
+  } else if ((Events & RK3576_FUSB302_EVENT_HPD_CHANGED) != 0) {
+    Result = USB_TYPEC_DP_EVENT_HPD;
+  }
+
+  *Hpd = mCm5ioDp.Hpd;
+  return Result;
 }
 
 /*
@@ -617,13 +697,17 @@ Usb2PhyResume (
    * Step 6: USB OTG 5V power enable
    * CM5-IO: GPIO2 PB6 (active-high)
    * (rk3576-armsom-cm5-io.dts: vcc5v0_otg enable-gpios = <&gpio2 RK_PB6 ...>)
+   *
+   * Not against a source: UsbcDpDisplayDxe has measured the port when the
+   * "USB-C DisplayPort" option is on (0 without it).
    */
-  GpioPinWrite (2, GPIO_PIN_PB6, TRUE);
+  GpioPinWrite (2, GPIO_PIN_PB6, (PcdGet32 (PcdUsbcDpBootState) & USBC_DP_BOOT_SOURCE) == 0);
   GpioPinSetDirection (2, GPIO_PIN_PB6, GPIO_PIN_OUTPUT);
 
   DEBUG ((DEBUG_INFO,
     "CM5-IO Usb2PhyResume: SIDDQ off, 1st reset, HS tuning, phy_sus off, "
-    "2nd reset+2ms, OTG 5V (GPIO2_PB6) on\n"));
+    "2nd reset+2ms, OTG 5V (GPIO2_PB6) %a\n",
+    GpioPinReadActual (2, GPIO_PIN_PB6) ? "on" : "off"));
 }
 
 /*

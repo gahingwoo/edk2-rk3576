@@ -542,6 +542,13 @@ FanModeOnPoint (
 #define USBC_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'U', 'S', 'B', 'C', ' ', ' ')
 
 //
+// The USB-C port with DisplayPort (the board's UsbCDp.asl, PDC0 on the
+// FUSB302's I2C bus), with "USB-C DisplayPort" on.  It has the 5 V switch
+// too, so UsbC.asl is not installed beside it.
+//
+#define USBCDP_SSDT_OEM_TABLE_ID  SIGNATURE_64 ('R', 'K', 'U', 'S', 'B', 'C', 'D', 'P')
+
+//
 // UNTESTED EXPERIMENT for the 0x5C bugcheck with CpuIdle.asl ("RKLPI"; see
 // its "Windows: bugcheck 0x5C").  Hypothesis: the HAL refuses an idle state
 // that loses core context because the GTDT names no timer that keeps
@@ -576,6 +583,15 @@ CpuIdleGtdtAlwaysOn (
     DEBUG_ERROR,
     "AcpiPlatform: CPU idle states on: GTDT timers marked Always-On (untested 0x5C experiment)\n"
     ));
+}
+
+STATIC
+BOOLEAN
+UsbcDpOn (
+  VOID
+  )
+{
+  return FixedPcdGetBool (PcdUsbcDpSupported) && (PcdGet8 (PcdUsbcDp) != 0);
 }
 
 STATIC
@@ -764,11 +780,31 @@ AcpiTableCheck (
       return FALSE;
     }
 
+    if (UsbcDpOn ()) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C port driver: part of USB-C DisplayPort\n"));
+      return FALSE;
+    }
+
     //
     // The RTC is on that I2C bus (Hym8563RealTimeClockLib).
     //
     PcdSetBoolS (PcdRtcBusUsedByOs, TRUE);
     DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C port driver on, installing its SSDT (RKCP7302)\n"));
+  }
+
+  if ((AcpiHeader->Signature == EFI_ACPI_6_3_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE) &&
+      (AcpiHeader->OemTableId == USBCDP_SSDT_OEM_TABLE_ID))
+  {
+    if (!UsbcDpOn ()) {
+      DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C DisplayPort off in setup, its SSDT not installed\n"));
+      return FALSE;
+    }
+
+    if (FixedPcdGetBool (PcdUsbcPortOnRtcBus)) {
+      PcdSetBoolS (PcdRtcBusUsedByOs, TRUE);
+    }
+
+    DEBUG ((DEBUG_INFO, "AcpiPlatform: USB-C DisplayPort on, installing its SSDT (RKCP7302)\n"));
   }
 
   if ((AcpiHeader->Signature == EFI_ACPI_5_1_GENERIC_TIMER_DESCRIPTION_TABLE_SIGNATURE) &&

@@ -322,6 +322,14 @@ Fusb302RegReadBurst (
   return Ok;
 }
 
+BOOLEAN
+Fusb302BusBusy (
+  IN CONST RK3576_FUSB302_BUS  *Bus
+  )
+{
+  return (MmioRead32 (Bus->I2cBase + RKI2C_CON) & RKI2C_CON_EN) != 0;
+}
+
 /*
  * The bus as Rk3576Fusb302Probe sets it up, at 375 kHz rather than 100 kHz
  * for the PD exchange (the FUSB302 takes 1 MHz, the TaishanPi 3M's HYM8563
@@ -356,6 +364,11 @@ Fusb302BusClose (
   MmioWrite32 (Bus->I2cBase + RKI2C_IEN, 0);
   MmioWrite32 (Bus->I2cBase + RKI2C_IPD, RKI2C_IPD_ALL);
   MmioWrite32 (Bus->I2cBase + RKI2C_CLKDIV, Saved->ClkDiv);
+  // Our register reads leave MRXRADDR valid; a receive by the other driver of
+  // this controller (the TaishanPi 3M's RTC) must not send our register
+  // number first.  Back to the reset values.
+  MmioWrite32 (Bus->I2cBase + RKI2C_MRXADDR, 0);
+  MmioWrite32 (Bus->I2cBase + RKI2C_MRXRADDR, 0);
   MmioWrite32 (Bus->ClkSelReg, (FieldMask << 16) | Saved->ClkSel);
 }
 

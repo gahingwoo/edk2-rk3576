@@ -44,10 +44,11 @@ typedef struct {
 
 /*
  *   Assumed   the wait in PreInit ended without a sink
- *   DsiFound  a DSI screen is attached: HDMI is not needed and not waited for
+ *   Other     another screen is there, a DSI panel or a DisplayPort monitor
+ *             on USB-C: HDMI is not needed and not waited for
  */
 HPD_INLINE unsigned int
-HpdDetect (const HPD_OPS *Ops, int Assumed, int DsiFound)
+HpdDetect (const HPD_OPS *Ops, int Assumed, int Other)
 {
   unsigned int  Ms;
   unsigned int  High;
@@ -60,7 +61,7 @@ HpdDetect (const HPD_OPS *Ops, int Assumed, int DsiFound)
     return HPD_ASSUMED;
   }
 
-  if (DsiFound) {
+  if (Other) {
     return HPD_ABSENT;
   }
 

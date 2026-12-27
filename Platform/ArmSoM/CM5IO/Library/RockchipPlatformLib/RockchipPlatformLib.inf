@@ -49,3 +49,6 @@
 [FixedPcd]
   gRK3576TokenSpaceGuid.PcdPwmFanPeriodNs
   gRK3576TokenSpaceGuid.PcdAnalogAudioPreset
+
+[Pcd]
+  gRK3576TokenSpaceGuid.PcdUsbcDpBootState         ## CONSUMES (Usb2PhyResume)

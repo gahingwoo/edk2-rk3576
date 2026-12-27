@@ -1061,7 +1061,7 @@ struct DwHdmiQpDevice {
   UINT32                         OutputInterface;
   BOOLEAN                        ForceHpd;
   BOOLEAN                        HpdTimeoutFlag;  /* set when no sink answered: HDMI is treated as connected */
-  BOOLEAN                        DsiFound;        /* a DSI screen was attached at PreInit */
+  BOOLEAN                        OtherFound;      /* another screen was there at PreInit: a DSI panel, or DP on USB-C */
   UINT8                          SignalingMode;
   struct DwHdmiQpI2c             I2c;
 
