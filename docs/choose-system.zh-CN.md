@@ -19,11 +19,12 @@ Windows 10 (eMMC) starts in 5 s
   2  Armbian (NVMe)  via U-Boot
 
   3  Windows 10 (eMMC)  no graphics driver, once
-  4  Setup
-  5  Connect this board's disks to a computer (USB)
+  4  Setup                                           ›
+  5  Connect this board's disks to a computer (USB)  ›
 ```
 
-- 用上下键和 Enter，或数字键 1 到 9，启动对应的一项；轻点或点击它也可以。按键、手指碰屏幕或移动鼠标会停止倒计时。
+- 用上下键和 Enter，或数字键 1 到 9，启动对应的一项；轻点或点击它也可以；轻点列表以外的地方启动选中的一项。按键、手指碰屏幕或移动鼠标会停止倒计时。
+- 带箭头的一项会打开另一个列表或菜单，还不会启动系统（串口上显示为 `>>`）。
 - “不使用显卡驱动，仅一次”（0.7.0 或更新）用于因显卡驱动停止响应的 Windows：这次启动用 Windows 自带的基本显示驱动，下次又用显卡驱动。有两个 Windows 时，会再问是哪一个。只有一个 Windows、没有列表时，在 RK3576 平台配置 > ACPI / 设备树 里把“Windows 使用显卡驱动”设为“仅下次启动关闭”。
 - Esc（双指）打开设置和启动管理器，和平时开机一样。
 - 屏幕够大时，列表上方有板子的名称、固件版本和项目网页的二维码。

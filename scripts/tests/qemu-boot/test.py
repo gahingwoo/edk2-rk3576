@@ -302,7 +302,9 @@ def gpu_off_once_one(m):
     """One Windows: its entry starts it, as before."""
     m.start()
     m.expect(r"3\. Windows 1  no graphics driver, once")
+    m.expect(r"4\. Setup  >>")
     m.expect(DRAWN)
+    need("once  >>" not in m.text, "an arrow on an entry that starts at once")
     m.send("3")
     m.expect(GPU_HIDDEN, refuse=NO_GPU)
     started(m, "Windows 1")
@@ -315,10 +317,10 @@ def gpu_off_back(m):
     m.expect(DRAWN)
     m.send("4")
     m.expect(NO_GPU)
-    m.expect(r"4\. Back to the list")
+    m.expect(r"4\. << Back to the list")
     m.send(UP, ENTER)
     m.expect(PICKER)
-    m.expect(r"> 4\. Windows  no graphics driver, once")
+    m.expect(r"> 4\. Windows  no graphics driver, once  >>")
     m.quiet(9)
     m.refuse("PlatformPickOs: starting")
     m.send(ENTER)
@@ -327,16 +329,32 @@ def gpu_off_back(m):
     m.expect(qemuboot.FRONT_PAGE)
 
 
+def arrow(m, place, index, gap, there=True):
+    """
+    Is there something in the last cell of a row, on a screen that is not
+    turned?  The box is in the middle, its text 12 pixels of the font inside.
+    """
+    width = int(place.group(5))
+    scale, x, y, high = (int(place.group(i)) for i in (7, 10, 11, 12))
+    right = width - x - 12 * scale
+    top = y + index * high + gap * 19 * scale // 2
+    need((lit(m, right - 8 * scale, top + 2, 8 * scale, high - 4) > 0.02) == there,
+         "row %d has %s arrow" % (index + 1, "no" if there else "an"))
+
+
 @case("gpu-off-touch", attached=True, systems=2, panel=(800, 1280, 0), language=b"zh-Hans\0", picker_timeout=30)
 def gpu_off_touch(m):
     """Both lists on the panel, with a finger, in Chinese."""
     m.start()
-    m.expect(PLACE)
+    place = m.expect(PLACE)
     m.expect(DRAWN)
     m.screenshot("picker")
+    arrow(m, place, 1, 0, there=False)
+    for index in (2, 3, 4):
+        arrow(m, place, index, 1)
     m.send("3")
     place = m.expect(PLACE)
-    m.expect("\u8fd4\u56de\u5217\u8868")
+    m.expect("<< \u8fd4\u56de\u5217\u8868")
     m.expect(DRAWN)
     m.screenshot("which")
     m.touch(*row(m, place, 1))
@@ -350,13 +368,13 @@ def gpu_off_once(m):
     m.start()
     m.expect(r"1\. (Windows \d) \((?:NVMe|USB)\)")
     name = m.expect(r"2\. (Windows \d) \((?:NVMe|USB)\)").group(1)
-    m.expect(r"3\. Windows  no graphics driver, once")
+    m.expect(r"3\. Windows  no graphics driver, once  >>")
     m.expect(DRAWN)
     m.screenshot("picker")
     m.send("3")
     m.expect(NO_GPU)
     m.expect(r"2\. " + name)
-    m.expect(r"3\. Back to the list")
+    m.expect(r"3\. << Back to the list")
     m.expect(DRAWN)
     m.screenshot("which")
     m.send(DOWN, ENTER)
@@ -380,7 +398,7 @@ def gpu_off_in_setup(m):
     """Off already: no entry for it, and the actions follow the systems."""
     m.start()
     m.expect(SHOWN % 2)
-    m.expect(r"3\. Setup", refuse="no graphics driver")
+    m.expect(r"3\. Setup  >>", refuse="no graphics driver")
 
 
 def nine(m):
@@ -1109,18 +1127,28 @@ def row(m, place, index):
 
 @case("touch-picker", attached=True, systems=3, picker_timeout=30)
 def touch_picker(m):
-    """A drag moves, a tap beside the list does nothing, a tap on an entry starts it."""
+    """A drag moves, a tap on an entry starts it."""
     m.start()
     m.expect(r"TouchKeys: Goodix .*on-screen keyboard yes")
     place = m.expect(PLACE)
     m.expect(DRAWN)
     m.touch(*at(m, 640, 200), to=at(m, 640, 290))
     m.expect(r"> 2\. ", timeout=10)
-    m.touch(*at(m, 20, 500))
-    m.quiet(2)
-    m.refuse("PlatformPickOs: starting")
     name = re.search(r"3\. (Windows \d) ", m.text).group(1)
     m.touch(*row(m, place, 2))
+    started(m, name)
+
+
+@case("touch-picker-beside", attached=True, systems=3, picker_timeout=30)
+def touch_picker_beside(m):
+    """A tap beside the entries starts the highlighted one."""
+    m.start()
+    m.expect(PLACE)
+    m.expect(DRAWN)
+    m.touch(*at(m, 640, 200), to=at(m, 640, 290))
+    m.expect(r"> 2\. ", timeout=10)
+    name = re.search(r"2\. (Windows \d) ", m.text).group(1)
+    m.touch(*at(m, 20, 500))
     started(m, name)
 
 

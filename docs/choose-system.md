@@ -24,12 +24,15 @@ Windows 10 (eMMC) starts in 5 s
   2  Armbian (NVMe)  via U-Boot
 
   3  Windows 10 (eMMC)  no graphics driver, once
-  4  Setup
-  5  Connect this board's disks to a computer (USB)
+  4  Setup                                           ›
+  5  Connect this board's disks to a computer (USB)  ›
 ```
 
 - Up/Down and Enter, or the keys 1 to 9, start an entry. So does a tap or a
-  click on it. A key, a finger or the mouse stops the countdown.
+  click on it; a tap beside the list starts the highlighted one. A key, a
+  finger or the mouse stops the countdown.
+- An entry with an arrow opens another list or a menu and starts nothing yet
+  (`>>` on a serial console).
 - "no graphics driver, once" (0.7.0 or later) is for a Windows that hangs
   because of its graphics driver: this start uses the basic display driver of
   Windows, the next one the graphics driver again. With two Windows, the entry

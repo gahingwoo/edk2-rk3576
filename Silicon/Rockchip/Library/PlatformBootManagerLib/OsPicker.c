@@ -20,6 +20,10 @@
  *  and the list is back when they are left.  It is never the default, and
  *  the countdown never starts it.
  *
+ *  An entry that opens a list or a menu instead of starting something has an
+ *  arrow at the right: the graphics driver with two Windows, Setup, USB disk
+ *  mode.
+ *
  *  How it looks, and the keys, touches and clicks, are SystemListLib's
  *  (edk2-extras): on a screen glyphs of a size that suits it and the boot
  *  logo above the list, on a serial console plain text.
@@ -1096,7 +1100,7 @@ PickerAskNoGpu (
     PickerAddEntry (&Entries, Systems[Which[Index]].Name, PickerDoStart);
   }
 
-  PickerAddEntry (&Entries, PickerText (PickerToList), PickerDoBack);
+  PickerAddEntry (&Entries, PickerText (PickerToList), PickerDoBack)->Mark = SystemListBack;
   Entries.Items[Count].NewGroup = TRUE;
 
   CopyMem (&List, First, sizeof (List));
@@ -1387,12 +1391,14 @@ PickerShow (
                                       );
     Item->Note      = PickerText (PickerNoGpu);
     Item->ShortNote = PickerText (PickerNoGpuShort);
+    Item->Mark      = (NoGpuCount == 1) ? SystemListNoMark : SystemListOpens;
   }
 
-  PickerAddEntry (&Entries, PickerText (PickerSetup), PickerDoSetup);
+  PickerAddEntry (&Entries, PickerText (PickerSetup), PickerDoSetup)->Mark = SystemListOpens;
   if (PlatformUsbDiskBuilt ()) {
     Item            = PickerAddEntry (&Entries, PickerText (PickerUsbDisk), PickerDoUsbDisk);
     Item->ShortName = PickerText (PickerUsbDiskShort);
+    Item->Mark      = SystemListOpens;
   }
 
   Entries.Items[Index].NewGroup = TRUE;
