@@ -277,8 +277,38 @@ SetupConfigTableVariables (
                   &Size,
                   &Var8
                   );
-  if (EFI_ERROR (Status)) {
+  //
+  // Firmware 0.7.1 and older stored their default, off, at the first start.  A
+  // board whose default is on now takes it once: UsbcDpDefault is the default
+  // the stored setting was last given.  What the user sets after that stays.
+  //
+  Size    = sizeof (UINT8);
+  VarFrom = 0;
+  if (EFI_ERROR (gRT->GetVariable (
+                        L"UsbcDpDefault",
+                        &gRK3576DxeFormSetGuid,
+                        NULL,
+                        &Size,
+                        &VarFrom
+                        )))
+  {
+    VarFrom = 0;
+  }
+
+  if (EFI_ERROR (Status) || (VarFrom != FixedPcdGet8 (PcdUsbcDpDefault))) {
     Status = PcdSet8S (PcdUsbcDp, FixedPcdGet8 (PcdUsbcDpDefault));
+    SETTING_STORED (Status);
+  }
+
+  if (VarFrom != FixedPcdGet8 (PcdUsbcDpDefault)) {
+    VarFrom = FixedPcdGet8 (PcdUsbcDpDefault);
+    Status  = gRT->SetVariable (
+                     L"UsbcDpDefault",
+                     &gRK3576DxeFormSetGuid,
+                     EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                     sizeof (VarFrom),
+                     &VarFrom
+                     );
     SETTING_STORED (Status);
   }
 
