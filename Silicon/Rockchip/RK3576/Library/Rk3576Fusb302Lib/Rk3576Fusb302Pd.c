@@ -698,11 +698,13 @@ PdEnterDp (
 
   Dp->Step = Rk3576DpStepModes;
 
-  if (!PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_ENTER_MODE, ObjPos, NULL, &Ans)) {
-    return;
+  //
+  // A partner that is still in the mode from before a restart may refuse to
+  // enter it again; its answer to DP Status then says that it is.
+  //
+  if (PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_ENTER_MODE, ObjPos, NULL, &Ans)) {
+    Dp->Step = Rk3576DpStepEntered;
   }
-
-  Dp->Step = Rk3576DpStepEntered;
 
   Vdo = UPD_DP_OUR_STATUS;
   if (!PdVdm (Ctx, UPD_SVID_DP, UPD_VDM_DP_STATUS, ObjPos, &Vdo, &Ans)) {

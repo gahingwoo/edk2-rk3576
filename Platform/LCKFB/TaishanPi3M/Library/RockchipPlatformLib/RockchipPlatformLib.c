@@ -595,7 +595,21 @@ UsbTypeCGetOrientation (
   // ExitBootServices; a driver that asks first is UsbcDpDisplayDxe, at
   // boot, entering DisplayPort Alt Mode for the firmware's picture.
   //
-  return Tspi3mTypeCProbeAndPower (mTspiTypeCStateValid ? "ExitBootServices" : "boot, for DP alt mode");
+  if (mTspiTypeCStateValid) {
+    return Tspi3mTypeCProbeAndPower ("ExitBootServices");
+  }
+
+  //
+  // As UsbPortPowerEnable does: a VBUS left on by the OS before a restart
+  // goes off first, which also ends that OS's PD contract and alt mode.
+  // Longer than there, so that a monitor's PD controller notices.
+  //
+  if (GpioPinReadActual (TSPI_TYPEC_VBUS_GROUP, TSPI_TYPEC_VBUS_PIN)) {
+    Tspi3mTypeCVbusSet (FALSE);
+    MicroSecondDelay (300000);
+  }
+
+  return Tspi3mTypeCProbeAndPower ("boot, for DP alt mode");
 }
 
 /*
