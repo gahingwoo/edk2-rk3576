@@ -2144,6 +2144,9 @@ DwHdmiQpSetup (
 
   /* ── STEP 7b: Disable scrambling ────────────────────────────────────── */
   /*
+   * Off for every mode here; above 340 MHz step 10a turns it on, once the
+   * lanes run.
+   *
    * BSP dw_hdmi_qp_setup() writes 0 to SCRAMB_CONFIG0 for TMDS rates
    * at or below 340 MHz (no scrambling required).  The reset value is 0 but
    * writing it explicitly guarantees we're not inheriting stale state from a
@@ -2249,6 +2252,50 @@ DwHdmiQpSetup (
   HDMI_TRACE ("Setup: [10] Lanes OK: PHY_RDY + PLL_LOCK_DONE\n");
   HDMI_DUMP_REG ("  HDPTX_STATUS postLN", 0x26032000UL + 0x80);
   HDMI_DUMP_REG ("  CMU_STATUS  postLN ", Hdmi->Base + CMU_STATUS);
+
+  /* ── STEP 10a: scrambling above 340 MHz ──────────────────────────────── */
+  /*
+   * HDMI 2.0: above 340 MHz the TMDS clock runs at 1/40 of the bit rate
+   * (HdptxRopllTmdsModeConfig has just set the clock lane so) and the data is
+   * scrambled.  The sink is told both over SCDC, then the controller's
+   * scrambler goes on; the sink takes up to 100 ms to lock.  Without this a
+   * 3840x2160 monitor shows no picture.  Mainline dw_hdmi_qp_set_scrambling().
+   * LcdGraphicsOutputDxe offers such modes only to a sink with SCDC.
+   */
+  if (HdmiMode && (BitRate > 3400000) && SinkInfo->HdmiInfo.ScdcSupported) {
+    EFI_STATUS  ScrSt = EFI_DEVICE_ERROR;
+    UINT8       SinkVersion = 0;
+    UINT8       ScrReadback = 0;
+    UINT32      ScrRetry;
+
+    if (!EFI_ERROR (DwHdmiScdcRead (Hdmi, SCDC_SINK_VERSION, &SinkVersion))) {
+      DwHdmiScdcWrite (Hdmi, SCDC_SOURCE_VERSION, MIN (SinkVersion, 1));
+    }
+
+    for (ScrRetry = 0; ScrRetry < 3; ScrRetry++) {
+      ScrSt = DwHdmiScdcWrite (
+                Hdmi,
+                SCDC_TMDS_CONFIG,
+                SCDC_TMDS_BIT_CLOCK_RATIO_BY_40 | SCDC_SCRAMBLING_ENABLE
+                );
+      if (!EFI_ERROR (ScrSt)) {
+        break;
+      }
+
+      MicroSecondDelay (2000);
+    }
+
+    DwHdmiQpRegWrite (Hdmi, SCRAMB_EN, SCRAMB_CONFIG0);
+    MicroSecondDelay (100 * 1000);
+
+    DwHdmiScdcRead (Hdmi, SCDC_SCRAMBLER_STATUS, &ScrReadback);
+    DEBUG ((
+      DEBUG_INFO,
+      "[RK3576-HDMI] Setup: [10a] scrambling on, SCDC write %r, sink scrambler status 0x%02x\n",
+      ScrSt,
+      ScrReadback
+      ));
+  }
 
   /* ── STEP 10e: settle after the lanes report ready ───────────────────── */
   /*

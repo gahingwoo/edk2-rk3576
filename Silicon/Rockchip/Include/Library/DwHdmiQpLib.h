@@ -187,6 +187,7 @@
 #define HDCP14_STATUS1     0x938
 /* Scrambler Registers */
 #define SCRAMB_CONFIG0  0x960
+#define SCRAMB_EN       BIT(0)
 /* Video Configuration Registers */
 #define LINK_CONFIG0       0x968
 #define OPMODE_FRL_4LANES  BIT(8)
