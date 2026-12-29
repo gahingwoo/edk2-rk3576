@@ -1,0 +1,96 @@
+name: new board
+
+# scripts/new-board.py (docs/porting.md): makes two boards that do not exist
+# and builds their firmware, one as the script leaves it and one with what it
+# leaves off turned on.  Nothing is kept or published.
+
+on:
+  push:
+    paths:
+      - 'scripts/new-board.py'
+      - 'scripts/new-board/**'
+      - '.github/workflows/new-board.yml'
+      - 'scripts/build.sh'
+      - 'scripts/package.sh'
+      - 'Platform/LCKFB/TaishanPi3M/Library/**'
+      - 'Silicon/Rockchip/Include/Library/RockchipPlatformLib.h'
+      - 'Silicon/Rockchip/*.inc'
+      - 'Silicon/Rockchip/RK3576/*'
+  pull_request:
+    paths:
+      - 'scripts/new-board.py'
+      - 'scripts/new-board/**'
+      - '.github/workflows/new-board.yml'
+  schedule:
+    - cron: '11 4 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-board-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Made-up board, ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: eMMC, as made
+            args: '"Made Up One" --vendor Example --medium emmc'
+            id: madeupone
+            images: out/MadeUpOne/MadeUpOne-emmc.img out/MadeUpOne/MadeUpOne-sdcard.img
+            model: Example Made Up One
+          - name: SPI NOR, everything on
+            args: '"Made Up Two" --vendor Example --medium spi --dts rk3576-nanopi-m5'
+            id: madeuptwo
+            images: out/MadeUpTwo/MadeUpTwo-spi.img
+            model: FriendlyElec NanoPi M5
+            all: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up host (EDK2, BaseTools, core patches, kernel device trees)
+        run: yes | scripts/setup-host.sh
+      - name: Make the board
+        run: |
+          scripts/new-board.py ${{ matrix.args }}
+          git status --short
+          test -z "$(git diff --name-only -- boards Platform Silicon devicetree)"
+          scripts/new-board.py --check ${{ matrix.id }} || true
+      - name: Turn on what the script leaves off
+        # Only to see that it compiles
+        if: matrix.all
+        run: |
+          set -eu
+          cd Platform/Example/MadeUpTwo
+          sed -i -E '/DEFINE (RK3576_GMAC|RK3576_PCIE|RK_RTC8563|RK_I2C)_ENABLE /s/FALSE/TRUE/' MadeUpTwo.dsc
+          sed -i 's/PcdRk806I2cBase|0$/PcdRk806I2cBase|0x2AC40000/; s/PcdPwmFanSpeedDefault|0$/PcdPwmFanSpeedDefault|100/; s/ClusterClockHz|0$/ClusterClockHz|1608000000/' MadeUpTwo.dsc
+          sed -i 's,// include ("Gmac0.asl"),include ("Gmac0.asl"),' AcpiTables/Dsdt.asl
+          sed -i 's/= NOT_SET;/= { 0, GPIO_PIN_PD3, ACTIVE_HIGH };/; s,/\* \(GpioPinSetFunction (3, GPIO_PIN_PA4, 3);\) \*/,\1,' Library/RockchipPlatformLib/RockchipPlatformLib.c
+          test "$(grep -cE '_ENABLE +\= TRUE' MadeUpTwo.dsc)" -ge 18
+          ! grep -q 'NOT_SET;' Library/RockchipPlatformLib/RockchipPlatformLib.c
+      - run: scripts/build.sh ${{ matrix.id }}
+      - run: scripts/package.sh ${{ matrix.id }}
+      - name: The images are there, and are this board's
+        run: |
+          set -eu
+          for img in ${{ matrix.images }}; do
+            test "$(stat -c %s "$img")" -ge $((16 << 20))
+          done
+          build="$(dirname "$(find Build/MadeUp* -name BL33_AP_UEFI.Fv)")"
+          ls -l out/*/ "$build/BL33_AP_UEFI.Fv"
+          # the firmware inside the image is the one just built
+          python3 - "$build/BL33_AP_UEFI.Fv" ${{ matrix.images }} <<'EOF'
+          import sys
+          fv = open(sys.argv[1], 'rb').read()
+          for name in sys.argv[2:]:
+              assert fv in open(name, 'rb').read(), f'{name} does not hold {sys.argv[1]}'
+          EOF
+          dtb="$(find Build/MadeUp* -name '*-uefi.dtb' | head -1)"
+          test "$(fdtget "$dtb" / model)" = '${{ matrix.model }}'
+          grep -aq '${{ matrix.model }}' "$build/FVMAIN.Fv"

@@ -71,6 +71,7 @@ for mk in "$HERE"/*/Makefile Silicon/Rockchip/*/*/HostTest/Makefile; do
 done
 run settings-list   python3 scripts/test_features.py
 run emmc-image      python3 scripts/test_emmc_fit.py
+run new-board       python3 scripts/test_new_board.py
 run kd-bugcheck     python3 scripts/test_kd_bugcheck.py
 run network-time    env EDK2_DIR="$(python3 "$HERE/fwcheck/acpi.py" headers)" \
     Silicon/Rockchip/Drivers/NetworkTimeSyncDxe/HostTest/run.sh

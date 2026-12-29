@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * @VENDORNAME@ @NAME@: a device tree without board data.
+ * Made by scripts/new-board.py: serial console, eMMC and SD card only.
+ * It names no supply, so Linux changes no voltage, and the CPU keeps the
+ * clock the firmware set.
+ */
+
+/* NEW-BOARD[linux]: use the board's own mainline file: run scripts/new-board.py again with --dts, or #include it here */
+/dts-v1/;
+
+#include "rk3576.dtsi"
+
+/ {
+	model = "@VENDORNAME@ @NAME@";
+	compatible = "rockchip,rk3576";
+
+	chosen {
+		stdout-path = "serial0:1500000n8";
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&sdhci {
+	bus-width = <8>;
+	cap-mmc-highspeed;
+	max-frequency = <52000000>;
+	no-sd;
+	no-sdio;
+	non-removable;
+	status = "@EMMC_DTS@";
+};
+
+&sdmmc {
+	broken-cd;
+	bus-width = <4>;
+	cap-sd-highspeed;
+	disable-wp;
+	max-frequency = <50000000>;
+	no-mmc;
+	no-sdio;
+	/* Without the slot's power pin and card detect: boards use them for other things */
+	pinctrl-0 = <&sdmmc0_clk &sdmmc0_cmd &sdmmc0_bus4>;
+	status = "okay";
+};
+
+&cpu_l0 { /delete-property/ operating-points-v2; };
+&cpu_l1 { /delete-property/ operating-points-v2; };
+&cpu_l2 { /delete-property/ operating-points-v2; };
+&cpu_l3 { /delete-property/ operating-points-v2; };
+&cpu_b0 { /delete-property/ operating-points-v2; };
+&cpu_b1 { /delete-property/ operating-points-v2; };
+&cpu_b2 { /delete-property/ operating-points-v2; };
+&cpu_b3 { /delete-property/ operating-points-v2; };

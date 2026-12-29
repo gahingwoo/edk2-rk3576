@@ -174,8 +174,8 @@ READ_LOCK_STATUS   = TRUE
   # This was force-disabled while the only host-bridge library available was
   # RK3588's, which touches PCIe MMIO at 0xFD8D_xxxx. That is unmapped on RK3576, so
   # it took a data abort (translation fault L2, ESR=0x96000046).  Rk3576PciHostBridgeLib
-  # is what the DSC chain resolves now, so PCIe is enabled.
-  DEFINE RK3576_PCIE_ENABLE = TRUE
+  # is what the DSC chain resolves now, so PCIe is enabled
+  # unless the board's DSC says no (default in RK3576Base.dsc.inc).
 !if $(RK3576_PCIE_ENABLE) == TRUE
   INF ArmPkg/Drivers/ArmPciCpuIo2Dxe/ArmPciCpuIo2Dxe.inf
   INF MdeModulePkg/Bus/Pci/PciBusDxe/PciBusDxe.inf

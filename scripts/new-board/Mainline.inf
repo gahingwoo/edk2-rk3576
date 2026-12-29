@@ -1,0 +1,21 @@
+## @file
+#  Device tree of the @VENDORNAME@ @NAME@, compiled from source.
+#  Made by scripts/new-board.py.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = DeviceTree-Mainline
+  # RockchipPlatformLib.c has the same GUID
+  FILE_GUID                      = @GUID_DTB@
+  MODULE_TYPE                    = USER_DEFINED
+  VERSION_STRING                 = 1.0
+
+[Sources]
+  devicetree/mainline/@DT@-uefi.dts
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Rockchip/RockchipPkg.dec

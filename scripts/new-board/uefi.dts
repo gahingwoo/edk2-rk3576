@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * @VENDORNAME@ @NAME@: the device tree the firmware hands to Linux.
+ * Made by scripts/new-board.py.  Additions to the kernel's file go here.
+ */
+
+#include "@DT@.dts"
