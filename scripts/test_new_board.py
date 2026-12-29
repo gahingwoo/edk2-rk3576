@@ -96,7 +96,7 @@ class NewBoard(unittest.TestCase):
     def test_nothing_unfilled(self):
         for files in self.made.values():
             for name, text in files.items():
-                self.assertNotRegex(text, r"@[A-Z_]+@", name)
+                self.assertNotRegex(text, r"%[A-Z_]+%", name)
 
     def test_guids_are_new(self):
         old = {g.lower() for v in self.before.values() for g in GUID.findall(v.decode("utf-8", "ignore"))}

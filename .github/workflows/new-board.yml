@@ -67,13 +67,25 @@ jobs:
         if: matrix.all
         run: |
           set -eu
-          cd Platform/Example/MadeUpTwo
-          sed -i -E '/DEFINE (RK3576_GMAC|RK3576_PCIE|RK_RTC8563|RK_I2C)_ENABLE /s/FALSE/TRUE/' MadeUpTwo.dsc
-          sed -i 's/PcdRk806I2cBase|0$/PcdRk806I2cBase|0x2AC40000/; s/PcdPwmFanSpeedDefault|0$/PcdPwmFanSpeedDefault|100/; s/ClusterClockHz|0$/ClusterClockHz|1608000000/' MadeUpTwo.dsc
-          sed -i 's,// include ("Gmac0.asl"),include ("Gmac0.asl"),' AcpiTables/Dsdt.asl
-          sed -i 's/= NOT_SET;/= { 0, GPIO_PIN_PD3, ACTIVE_HIGH };/; s,/\* \(GpioPinSetFunction (3, GPIO_PIN_PA4, 3);\) \*/,\1,' Library/RockchipPlatformLib/RockchipPlatformLib.c
-          test "$(grep -cE '_ENABLE +\= TRUE' MadeUpTwo.dsc)" -ge 18
-          ! grep -q 'NOT_SET;' Library/RockchipPlatformLib/RockchipPlatformLib.c
+          python3 - <<'EOF'
+          import re
+          def edit(name, *changes):
+              name = 'Platform/Example/MadeUpTwo/' + name
+              text = open(name).read()
+              for old, new, count in changes:
+                  text, n = re.subn(old, new, text, flags=re.M)
+                  assert n == count, f'{name}: {old}: {n} times, not {count}'
+              open(name, 'w').write(text)
+          edit('MadeUpTwo.dsc',
+               (r'((?:RK3576_GMAC|RK3576_PCIE|RK_RTC8563|RK_I2C)_ENABLE +=) FALSE', r'\1 TRUE', 4),
+               (r'PcdRk806I2cBase\|0$', 'PcdRk806I2cBase|0x2AC40000', 1),
+               (r'PcdPwmFanSpeedDefault\|0$', 'PcdPwmFanSpeedDefault|100', 1),
+               (r'ClusterClockHz\|0$', 'ClusterClockHz|1608000000', 2))
+          edit('AcpiTables/Dsdt.asl', (r'// (include \("Gmac0.asl"\))', r'\1', 1))
+          edit('Library/RockchipPlatformLib/RockchipPlatformLib.c',
+               (r'= NOT_SET;', '= { 0, GPIO_PIN_PD3, ACTIVE_HIGH };', 9),
+               (r'/\* (GpioPinSetFunction \(3, GPIO_PIN_PA4, 3\);) \*/', r'\1', 1))
+          EOF
       - run: scripts/build.sh ${{ matrix.id }}
       - run: scripts/package.sh ${{ matrix.id }}
       - name: The images are there, and are this board's

@@ -1,5 +1,5 @@
 ## @file
-#  RockchipPlatformLib for the @VENDORNAME@ @NAME@ (RK3576)
+#  RockchipPlatformLib for the %VENDORNAME% %NAME% (RK3576)
 #  Made by scripts/new-board.py.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -8,7 +8,7 @@
 [Defines]
   INF_VERSION                    = 0x0001001A
   BASE_NAME                      = RockchipPlatformLib
-  FILE_GUID                      = @GUID_LIB@
+  FILE_GUID                      = %GUID_LIB%
   MODULE_TYPE                    = BASE
   VERSION_STRING                 = 1.0
   LIBRARY_CLASS                  = RockchipPlatformLib

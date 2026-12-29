@@ -149,7 +149,7 @@ def create(a):
     }
 
     def fill(template):
-        text = re.sub(r"@([A-Z_]+)@", lambda m: words[m[1]], read(f"{TEMPLATES}/{template}"))
+        text = re.sub(r"%([A-Z_]+)%", lambda m: words[m[1]], read(f"{TEMPLATES}/{template}"))
         return text.rstrip("\n") + "\n"
 
     files = {
@@ -245,9 +245,9 @@ def check(board):
             print(f"[{step}] {place}\n    {text}")
     print(f"\n{len(found)} open. Look each one up, set it, then delete its NEW-BOARD line." if found
           else "nothing open")
-    pins = dts_pins(conf["DEVICE_TREE_NAME"] + ".dts")
+    pins = dts_pins(conf["DEVICE_TREE_NAME"] + "-uefi.dts")
     if pins:
-        print(f"\nPins in {conf['DEVICE_TREE_NAME']}.dts, to compare with the schematic:")
+        print("\nPins in the board's device tree, to compare with the schematic:")
         for place, node, prop, pin in pins:
             print(f"  {pin:<34} {node} {prop}  ({place.rsplit('/', 1)[1]})")
     elif found:

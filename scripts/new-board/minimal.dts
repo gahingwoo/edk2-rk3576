@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * @VENDORNAME@ @NAME@: a device tree without board data.
+ * %VENDORNAME% %NAME%: a device tree without board data.
  * Made by scripts/new-board.py: serial console, eMMC and SD card only.
  * It names no supply, so Linux changes no voltage, and the CPU keeps the
  * clock the firmware set.
  */
 
-/* NEW-BOARD[linux]: use the board's own mainline file: run scripts/new-board.py again with --dts, or #include it here */
+/* NEW-BOARD[linux]: in %DT%-uefi.dts include the board's own mainline file, then delete this one */
 /dts-v1/;
 
+#include <dt-bindings/gpio/gpio.h>
 #include "rk3576.dtsi"
 
 / {
-	model = "@VENDORNAME@ @NAME@";
+	model = "%VENDORNAME% %NAME%";
 	compatible = "rockchip,rk3576";
 
 	chosen {
@@ -31,7 +32,7 @@
 	no-sd;
 	no-sdio;
 	non-removable;
-	status = "@EMMC_DTS@";
+	status = "%EMMC_DTS%";
 };
 
 &sdmmc {

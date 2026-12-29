@@ -1,6 +1,6 @@
 /** @file
  *
- *  Board code for the @VENDORNAME@ @NAME@ (RK3576)
+ *  Board code for the %VENDORNAME% %NAME% (RK3576)
  *  Made by scripts/new-board.py.
  *
  *  Copyright (c) 2021, Rockchip Limited.
@@ -23,7 +23,7 @@
  * The pins of this board.  NOT_SET is never driven.
  *
  * "gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>" in a device tree is
- * { 0, GPIO_PIN_PD3, ACTIVE_HIGH } here.  "scripts/new-board.py --check @ID@"
+ * { 0, GPIO_PIN_PD3, ACTIVE_HIGH } here.  "scripts/new-board.py --check %ID%"
  * lists the pins of the board's device tree in this form.  A wrong pin can
  * short an output or switch a supply on: compare with the schematic.
  */
@@ -223,7 +223,7 @@ PlatformEarlyInit (
   VOID
   )
 {
-  DEBUG ((DEBUG_ERROR, "Board: @VENDORNAME@ @NAME@\n"));
+  DEBUG ((DEBUG_ERROR, "Board: %VENDORNAME% %NAME%\n"));
   BoardPinSet (&mPowerLed, TRUE);
 }
 
@@ -234,7 +234,7 @@ PlatformGetDtbFileGuid (
   )
 {
   /* FILE_GUID in DeviceTree/Mainline.inf, the only device tree here */
-  STATIC CONST EFI_GUID  MainlineDtb = @GUID_DTB_C@;
+  STATIC CONST EFI_GUID  MainlineDtb = %GUID_DTB_C%;
 
   return &MainlineDtb;
 }
@@ -346,5 +346,5 @@ SetCPULittleVoltage (
 
 /*
  * The rest belongs to the chip, not to the board, and is the same in every
- * board here (@SOC_FROM@).
+ * board here (%SOC_FROM%).
  */

@@ -43,6 +43,8 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> OS
 - [Settings reference](settings.md): every setup option, its UEFI variable
   and its default per board (generated)
 - [Gallery](gallery.md)
+- [Another RK3576 board](porting.md): start this firmware on a board that is
+  not in the list
 - For developers: [building](dev/building.md), [architecture](dev/architecture.md),
   [image layout](dev/image-layout.md), [hardware](dev/hardware.md),
   [ACPI](dev/acpi.md), [testing](dev/testing.md), [releasing](dev/releasing.md)

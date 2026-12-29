@@ -38,7 +38,7 @@ BootROM -> U-Boot SPL -> TF-A BL31 -> EDK2 (BL33) -> 操作系统
 - CM5-IO：Linux（从 NVMe 启动 Fedora），从 eMMC 启动 Windows 11 23H2 能进桌面。
 - TaishanPi 3M：Windows 11 23H2：GPU、DSI 触摸屏、HDMI、音频、Wi-Fi、蓝牙、NPU、视频解码和 H.264 编码；Armbian edge [有限制](docs/linux.zh-CN.md#jlclab-lckfb-taishanpi-3m)。
 
-每个构建里有什么：[板子功能](docs/BOARD-FEATURES.zh-CN.md)。串口：1500000 8N1。
+其他 RK3576 板子：[怎样装上这个固件](docs/porting.zh-CN.md)。每个构建里有什么：[板子功能](docs/BOARD-FEATURES.zh-CN.md)。串口：1500000 8N1。
 
 ## 上手
 
@@ -73,7 +73,7 @@ scripts/package.sh cm5io      # 输出到 out/CM5IO/
 
 想改点什么？看[参与进来](CONTRIBUTING.zh-CN.md)：一个晚上就能编译、测试、刷写并提交。
 
-开发文档：[总览](docs/dev/overview.md)（英文）、[编译](docs/dev/building.zh-CN.md)、[架构](docs/dev/architecture.zh-CN.md)、[映像布局](docs/dev/image-layout.zh-CN.md)、
+开发文档：[其他板子](docs/porting.zh-CN.md)、[总览](docs/dev/overview.md)（英文）、[编译](docs/dev/building.zh-CN.md)、[架构](docs/dev/architecture.zh-CN.md)、[映像布局](docs/dev/image-layout.zh-CN.md)、
 [硬件](docs/dev/hardware.zh-CN.md)、[ACPI](docs/dev/acpi.zh-CN.md)、[测试](docs/dev/testing.zh-CN.md)、[发布](docs/dev/releasing.zh-CN.md)、
 [核心补丁](patches/README.zh-CN.md)。
 

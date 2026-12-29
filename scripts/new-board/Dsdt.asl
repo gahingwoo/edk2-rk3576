@@ -1,6 +1,6 @@
 /** @file
  *
- *  What Windows sees of the @VENDORNAME@ @NAME@ (RK3576)
+ *  What Windows sees of the %VENDORNAME% %NAME% (RK3576)
  *  Made by scripts/new-board.py.  Only devices of the chip that need nothing
  *  from the board.
  *
@@ -26,7 +26,7 @@ DefinitionBlock ("Dsdt.aml", "DSDT", 2, "RKCP  ", "RK3576  ", 2)
     // Hidden from Windows while the firmware found nothing on PCIe
     include ("Pcie.asl")
 
-@EMMC_ASL@
+%EMMC_ASL%
     include ("Sdhc.asl")
     include ("Gpio.asl")
     include ("Dma.asl")

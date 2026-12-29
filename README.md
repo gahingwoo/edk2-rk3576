@@ -42,6 +42,7 @@ What has run, on one unit of each board ([testing](docs/dev/testing.md)):
 - TaishanPi 3M: Windows 11 23H2 with GPU, DSI touch screen, HDMI, audio,
   Wi-Fi, Bluetooth, NPU, video decoding and H.264 encoding; Armbian edge [with limits](docs/linux.md#jlclab-lckfb-taishanpi-3m).
 
+Another RK3576 board: [how to start it](docs/porting.md).
 What each build contains: [board features](docs/BOARD-FEATURES.md).
 Serial console: 1500000 8N1.
 
@@ -89,7 +90,7 @@ scripts/package.sh cm5io      # -> out/CM5IO/
 Want to change something? [CONTRIBUTING](CONTRIBUTING.md): build, test, flash and
 send it in one evening.
 
-[Overview](docs/dev/overview.md) · [Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
+[Another board](docs/porting.md) · [Overview](docs/dev/overview.md) · [Building](docs/dev/building.md) · [Architecture](docs/dev/architecture.md) ·
 [Image layout](docs/dev/image-layout.md) · [Hardware](docs/dev/hardware.md) ·
 [ACPI](docs/dev/acpi.md) · [Testing](docs/dev/testing.md) ·
 [Releasing](docs/dev/releasing.md) · [Core patches](patches/README.md)

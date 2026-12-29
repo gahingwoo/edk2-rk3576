@@ -1,6 +1,6 @@
 ## @file
 #
-#  UEFI platform description for the @VENDORNAME@ @NAME@ (RK3576)
+#  UEFI platform description for the %VENDORNAME% %NAME% (RK3576)
 #
 #  Made by scripts/new-board.py.  Only what the board's circuit decides is
 #  here; the rest is in Silicon/Rockchip/RK3576/RK3576Base.dsc.inc.
@@ -13,9 +13,9 @@
 ##
 
 [Defines]
-  PLATFORM_NAME                  = @PLAT@
-  PLATFORM_VENDOR                = @VENDOR@
-  PLATFORM_GUID                  = @GUID_PLATFORM@
+  PLATFORM_NAME                  = %PLAT%
+  PLATFORM_VENDOR                = %VENDOR%
+  PLATFORM_GUID                  = %GUID_PLATFORM%
   PLATFORM_VERSION               = 0.1
   DSC_SPECIFICATION              = 0x00010019
   OUTPUT_DIRECTORY               = Build/$(PLATFORM_NAME)
@@ -25,14 +25,14 @@
   BUILD_TARGETS                  = DEBUG|RELEASE
   SKUID_IDENTIFIER               = DEFAULT
   FLASH_DEFINITION               = Silicon/Rockchip/RK3576/RK3576.fdf
-  RK_PLATFORM_FVMAIN_MODULES     = $(PLATFORM_DIRECTORY)/@PLAT@.Modules.fdf.inc
+  RK_PLATFORM_FVMAIN_MODULES     = $(PLATFORM_DIRECTORY)/%PLAT%.Modules.fdf.inc
   FIRMWARE_VER                   = "0.1"
 
   # NEW-BOARD[storage]: SD slot and eMMC: TRUE only for what is soldered on (device tree: &sdmmc, &sdhci "okay")
   # The eMMC shares its pins with the SPI NOR: never TRUE on a board that
   # starts from SPI NOR.  TRUE without an eMMC costs minutes at every start.
   DEFINE RK_SD_ENABLE            = TRUE
-  DEFINE RK_EMMC_ENABLE          = @EMMC@
+  DEFINE RK_EMMC_ENABLE          = %EMMC%
   DEFINE RK_NOR_FLASH_ENABLE     = TRUE
   DEFINE RK_FVB_ENABLE           = TRUE
 
@@ -73,15 +73,15 @@
 
 [PcdsFixedAtBuild.common]
   # What the menu and an operating system call the board
-  gRockchipTokenSpaceGuid.PcdPlatformName|"@NAME@"
-  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"@VENDORNAME@"
-  gRockchipTokenSpaceGuid.PcdFamilyName|"@NAME@"
-  gRockchipTokenSpaceGuid.PcdDeviceTreeName|"@DT@"
+  gRockchipTokenSpaceGuid.PcdPlatformName|"%NAME%"
+  gRockchipTokenSpaceGuid.PcdPlatformVendorName|"%VENDORNAME%"
+  gRockchipTokenSpaceGuid.PcdFamilyName|"%NAME%"
+  gRockchipTokenSpaceGuid.PcdDeviceTreeName|"%DT%"
 
   # Where the settings are kept; follows from the image layout
-  gRockchipTokenSpaceGuid.PcdNvStoragePreferSpiFlash|@NV_SPI@
-  gRockchipTokenSpaceGuid.PcdRkFvbNvStorageSpiOffset|@NV_OFFSET@
-@FIT_ADDRESS@
+  gRockchipTokenSpaceGuid.PcdNvStoragePreferSpiFlash|%NV_SPI%
+  gRockchipTokenSpaceGuid.PcdRkFvbNvStorageSpiOffset|%NV_OFFSET%
+%FIT_ADDRESS%
   # NEW-BOARD[storage]: the card-detect pin is not trusted: FALSE if &sdmmc has cd-gpios GPIO0 RK_PA7 or sdmmc0_det
   gRockchipTokenSpaceGuid.PcdRkSdmmcCardDetectBroken|TRUE
 
@@ -133,7 +133,7 @@
 [Components.common]
   $(PLATFORM_DIRECTORY)/AcpiTables/AcpiTables.inf
   $(PLATFORM_DIRECTORY)/DeviceTree/Mainline.inf
-  @LOGO@
+  %LOGO%
   Silicon/Rockchip/RK3576/Drivers/RK3576AcpiPlatformDxe/RK3576AcpiPlatformDxe.inf
   # Does nothing while PcdRk806I2cBase is 0
   Silicon/Rockchip/RK3576/Drivers/Rk806I2cPowerOffDxe/Rk806I2cPowerOffDxe.inf
