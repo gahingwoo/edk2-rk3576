@@ -16,6 +16,7 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiLib.h>
+#include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Protocol/RockchipCrtcProtocol.h>
 #include <Library/DwHdmiQpLib.h>
@@ -871,6 +872,9 @@ DwHdmiI2cWrite (
   return EFI_SUCCESS;
 }
 
+/* A transfer is running: the timer of DwHdmiQpScramblingTimer() keeps off. */
+STATIC BOOLEAN  mI2cBusy = FALSE;
+
 STATIC
 EFI_STATUS
 DwHdmiQpI2cXfer (
@@ -911,6 +915,8 @@ DwHdmiQpI2cXfer (
       return EFI_UNSUPPORTED;
     }
   }
+
+  mI2cBusy = TRUE;
 
   /* Unmute DONE and ERROR interrupts */
   DwHdmiQpRegMod (
@@ -976,6 +982,8 @@ DwHdmiQpI2cXfer (
     I2CM_OP_DONE_MASK_N | I2CM_NACK_RCVD_MASK_N,
     MAINUNIT_1_INT_MASK_N
     );
+
+  mI2cBusy = FALSE;
 
   return Status;
 }
@@ -1093,6 +1101,115 @@ DwHdmiScdcWrite (
   };
 
   return DwHdmiQpI2cXfer (Hdmi, Msgs, ARRAY_SIZE (Msgs));
+}
+
+/* The output that sends scrambled data, NULL for none. */
+STATIC struct DwHdmiQpDevice  *mScrambledHdmi = NULL;
+STATIC EFI_EVENT              mScramblingTimer = NULL;
+STATIC UINT32                 mScramblingLost  = 0;    /* checks in a row without the lock */
+
+#define SCDC_TMDS_CONFIG_SCRAMBLED  (SCDC_TMDS_BIT_CLOCK_RATIO_BY_40 | SCDC_SCRAMBLING_ENABLE)
+
+/*
+ * Wait until the sink has locked to the scrambled data, at most 200 ms (HDMI
+ * 2.0: 100 ms), and tell it again when it has not.  A monitor that was asleep
+ * forgets its SCDC settings while it wakes up.
+ */
+STATIC
+BOOLEAN
+DwHdmiQpWaitScrambling (
+  IN struct DwHdmiQpDevice  *Hdmi,
+  IN UINT32                 Tries
+  )
+{
+  UINT32  Try;
+  UINT32  Ms;
+  UINT8   Status;
+
+  for (Try = 1; Try <= Tries; Try++) {
+    for (Ms = 0; Ms < 200; Ms += 20) {
+      MicroSecondDelay (20 * 1000);
+      Status = 0;
+      if (!EFI_ERROR (DwHdmiScdcRead (Hdmi, SCDC_SCRAMBLER_STATUS, &Status)) &&
+          ((Status & SCDC_SCRAMBLING_STATUS) != 0))
+      {
+        DEBUG ((DEBUG_INFO, "[RK3576-HDMI] scrambling: sink locked, try %u, %u ms\n", Try, Ms + 20));
+        return TRUE;
+      }
+    }
+
+    DwHdmiScdcWrite (Hdmi, SCDC_TMDS_CONFIG, SCDC_TMDS_CONFIG_SCRAMBLED);
+  }
+
+  DEBUG ((DEBUG_WARN, "[RK3576-HDMI] scrambling: sink not locked after %u tries\n", Tries));
+  return FALSE;
+}
+
+/*
+ * Until the OS takes over: a sink that lost the scrambling is told again.  An
+ * OS without a driver for the display keeps this picture for good.
+ */
+STATIC
+VOID
+EFIAPI
+DwHdmiQpScramblingTimer (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  UINT8  Status = 0;
+
+  if ((mScrambledHdmi == NULL) || mI2cBusy ||
+      EFI_ERROR (DwHdmiScdcRead (mScrambledHdmi, SCDC_SCRAMBLER_STATUS, &Status)))
+  {
+    return;
+  }
+
+  if ((Status & SCDC_SCRAMBLING_STATUS) != 0) {
+    if (mScramblingLost != 0) {
+      DEBUG ((DEBUG_INFO, "[RK3576-HDMI] scrambling: sink locked again\n"));
+      mScramblingLost = 0;
+    }
+
+    return;
+  }
+
+  /* Some monitors never report the lock: not for more than 30 s. */
+  if (mScramblingLost >= 60) {
+    return;
+  }
+
+  if (mScramblingLost++ == 0) {
+    DEBUG ((DEBUG_WARN, "[RK3576-HDMI] scrambling: sink lost it, telling it again\n"));
+  }
+
+  DwHdmiScdcWrite (mScrambledHdmi, SCDC_TMDS_CONFIG, SCDC_TMDS_CONFIG_SCRAMBLED);
+}
+
+STATIC
+VOID
+DwHdmiQpWatchScrambling (
+  IN struct DwHdmiQpDevice  *Hdmi
+  )
+{
+  EFI_STATUS  Status;
+
+  mScramblingLost = 0;
+  mScrambledHdmi  = Hdmi;
+  if (mScramblingTimer != NULL) {
+    return;
+  }
+
+  Status = gBS->CreateEvent (
+                  EVT_TIMER | EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  DwHdmiQpScramblingTimer,
+                  NULL,
+                  &mScramblingTimer
+                  );
+  if (!EFI_ERROR (Status)) {
+    gBS->SetTimer (mScramblingTimer, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (500));
+  }
 }
 
 STATIC
@@ -1738,6 +1855,8 @@ DwHdmiQpSetup (
 
   BitRate = ConnectorState->DisplayMode.Clock * 10;
 
+  mScrambledHdmi = NULL;
+
   HDMI_TRACE (
     "Setup: ENTRY id=%u clk_kHz=%u BitRate=%u sink_isHdmi=%u scdc=%u\n",
     Hdmi->Id,
@@ -2258,14 +2377,13 @@ DwHdmiQpSetup (
    * HDMI 2.0: above 340 MHz the TMDS clock runs at 1/40 of the bit rate
    * (HdptxRopllTmdsModeConfig has just set the clock lane so) and the data is
    * scrambled.  The sink is told both over SCDC, then the controller's
-   * scrambler goes on; the sink takes up to 100 ms to lock.  Without this a
-   * 3840x2160 monitor shows no picture.  Mainline dw_hdmi_qp_set_scrambling().
+   * scrambler goes on.  Without this a 3840x2160 monitor shows no picture.
+   * Mainline dw_hdmi_qp_set_scrambling().
    * LcdGraphicsOutputDxe offers such modes only to a sink with SCDC.
    */
   if (HdmiMode && (BitRate > 3400000) && SinkInfo->HdmiInfo.ScdcSupported) {
     EFI_STATUS  ScrSt = EFI_DEVICE_ERROR;
     UINT8       SinkVersion = 0;
-    UINT8       ScrReadback = 0;
     UINT32      ScrRetry;
 
     if (!EFI_ERROR (DwHdmiScdcRead (Hdmi, SCDC_SINK_VERSION, &SinkVersion))) {
@@ -2276,7 +2394,7 @@ DwHdmiQpSetup (
       ScrSt = DwHdmiScdcWrite (
                 Hdmi,
                 SCDC_TMDS_CONFIG,
-                SCDC_TMDS_BIT_CLOCK_RATIO_BY_40 | SCDC_SCRAMBLING_ENABLE
+                SCDC_TMDS_CONFIG_SCRAMBLED
                 );
       if (!EFI_ERROR (ScrSt)) {
         break;
@@ -2286,15 +2404,9 @@ DwHdmiQpSetup (
     }
 
     DwHdmiQpRegWrite (Hdmi, SCRAMB_EN, SCRAMB_CONFIG0);
-    MicroSecondDelay (100 * 1000);
-
-    DwHdmiScdcRead (Hdmi, SCDC_SCRAMBLER_STATUS, &ScrReadback);
-    DEBUG ((
-      DEBUG_INFO,
-      "[RK3576-HDMI] Setup: [10a] scrambling on, SCDC write %r, sink scrambler status 0x%02x\n",
-      ScrSt,
-      ScrReadback
-      ));
+    DEBUG ((DEBUG_INFO, "[RK3576-HDMI] Setup: [10a] scrambling on, SCDC write %r\n", ScrSt));
+    DwHdmiQpWaitScrambling (Hdmi, 5);
+    DwHdmiQpWatchScrambling (Hdmi);
   }
 
   /* ── STEP 10e: settle after the lanes report ready ───────────────────── */
