@@ -14,6 +14,7 @@
 #define RK3576_MEM_BASIC_REGION     1
 #define RK3576_MEM_RUNTIME_REGION   2
 #define RK3576_MEM_RESERVED_REGION  3
+#define RK3576_MEM_BOOT_REGION      4   /* the firmware's until ExitBootServices, the OS's after */
 
 typedef struct {
   CONST CHAR16    *Name;
